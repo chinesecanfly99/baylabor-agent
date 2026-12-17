@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>湾劳智核 · 运营管理</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7f9;color:#19334a;font:14px/1.6 system-ui,"Microsoft YaHei",sans-serif}
+main,header>div{margin:auto;width:min(1120px,94vw)}header{background:#102c3d;color:white}header>div,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header>div{min-height:68px}
+b{font-size:17px}section,article{background:white;border:1px solid #dfebee;border-radius:16px;padding:22px;margin-bottom:18px}
+h1,h2,p{margin:0 0 10px}h1{font-size:24px}h2{font-size:16px}main{padding:26px 0}small,p,label{color:#526879}
+button,input,select{font:inherit;padding:10px 14px;border:1px solid #cbdce2;border-radius:9px;min-width:0}
+button{background:#fff;color:#19334a;cursor:pointer;font-weight:600}button.primary{background:#08766e;color:white;border-color:#08766e}
+button:hover{filter:brightness(.95)}button:disabled{opacity:.5;cursor:not-allowed}input:not([type=checkbox]),select{width:100%;display:block;margin-top:6px;color:#132c42;background:white}
+label{display:block;margin:12px 0}input[type=checkbox]{accent-color:#08766e;width:17px;height:17px;vertical-align:middle}
+#auth{max-width:420px;margin:9vh auto;padding:34px}#auth button{width:100%;margin-top:12px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}article{padding:16px}article strong{display:block;color:#086e68;font-size:24px;overflow-wrap:anywhere}
+#hint{margin:0 0 14px;color:#8c520e;overflow-wrap:anywhere}#notice{position:sticky;top:10px;background:#173749;color:white;border-radius:9px;padding:10px 14px;z-index:2}
+#notice:empty{display:none}#mode{display:inline-block;background:#e3f5ef;color:#095d50;padding:5px 12px;border-radius:20px;margin-bottom:12px}
+table{border-collapse:collapse;width:100%;font-size:13px;text-align:left}td,th{border-bottom:1px solid #edf2f4;padding:11px 9px;white-space:nowrap}th{background:#f4f8fb}td:last-child{max-width:42ch;white-space:normal;overflow-wrap:anywhere}
+.scroll{overflow:auto;max-height:360px}#session{color:#cce0ec}.inset{padding:14px;background:#f4f8fb;border-radius:10px}
+@media(max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}section{padding:14px}header>div{padding:10px 0}article{margin-bottom:6px}article strong{font-size:19px}#auth{padding:24px}}
+</style>
+<header><div><b>湾劳智核　/　运营管理</b><span id="session"></span></div></header>
+<main>
+<p role="status" id="notice"></p>
+<section id="auth">
+<h1>登录管理后台</h1><p>仅供运营与维护人员使用</p>
+<form id="login" method="post">
+<label>访问角色<select id="role" autocomplete="username"><option value="admin">管理员</option><option value="viewer">只读查看者</option></select></label>
+<label>管理密码<input id="password" type="password" autocomplete="current-password" placeholder="输入此角色的后台密码" required maxlength="512"></label>
+<button class="primary">登录</button>
+</form>
+</section>
+<div id="dashboard" hidden>
+<div class="row"><h1>今日运行情况</h1><div><button id="refresh">刷新</button> <button id="logout">退出登录</button></div></div>
+<div id="mode"></div>
+<div class="grid" id="stats"></div>
+<p id="hint"></p>
+<section><h2>模型与每日限额</h2>
+<form id="settings">
+<div class="grid">
+<label>快速模型<input id="fast" maxlength="96" autocomplete="off"></label>
+<label>复杂问题模型<input id="flagship" maxlength="96" autocomplete="off"></label>
+<label>全站调用上限<input id="daily" type="number" min="0" max="100000" required></label>
+<label>每账号或游客上限<input id="per_user" type="number" min="0" max="10000" required></label>
+</div>
+<p>模型留空沿用部署设置。只填当前平台的模型 ID。密钥和接口地址仅在 Render 环境变量维护。</p>
+<div class="row"><label><input id="enabled" type="checkbox"> 允许在线模型调用</label><label><input id="sponsor" type="checkbox"> 公共知识页展示 BOSS 直聘示例广告</label>
+<div><button id="check" type="button">测试快速模型</button> <button class="primary" id="save">保存设置</button></div></div>
+<small>北京时间零点重置。失败和测试也计入限额。同一网络上限为个人限额的三倍。关闭模型或额度用尽后继续提供规则核查。</small>
+</form></section>
+<section><h2>商业验证 · 今日</h2><div class="grid" id="business"></div>
+<p id="funnel"></p><small>仅统计公共知识页展示、点击和匿名意向，未接入收款或广告结算。测试数据不代表成交或收入。</small></section>
+<section><div class="row"><h2>模型请求 · 最近 60 条</h2><label><input type="checkbox" id="failed"> 仅看异常</label></div>
+<div class="scroll"><table><thead><tr><th>北京时间</th><th>功能</th><th>模型</th><th>状态</th><th>毫秒</th><th>输入 / 输出</th><th>估算成本</th></tr></thead><tbody id="calls"></tbody></table></div>
+<small>DeepSeek 按高峰期未命中缓存的单价估算，缺少用量或价格时显示「—」。实际扣费以平台账单为准。请求成功后内容仍须通过核查才能展示。</small></section>
+<section><h2>操作审计 · 最近 60 条</h2><div class="scroll"><table><thead><tr><th>北京时间</th><th>角色</th><th>操作</th><th>结果</th><th>配置变更</th></tr></thead><tbody id="events"></tbody></table></div><small>运行记录最多保留 30 天，不含咨询原文、上传文件、密码和密钥。</small></section>
+</div>
+</main>
+<script>
+const el=id=>document.getElementById(id);
+const show=t=>el('notice').textContent=t;
+const labels={admin:'管理员',viewer:'只读',visitor:'访客',system:'系统',consult:'权益核查',document:'材料核查',paycheck:'工资体检',coach:'谈判教练',legacy:'其他工作流',test:'连通测试',login:'登录',logout:'退出',ok:'成功',denied:'拒绝',unconfigured:'未启用',update_limits_models:'更新设置',saved:'已保存',pending:'处理中',user_limit:'个人限额',site_limit:'全站限额',network_limit:'网络限额',rejected_output:'退回规则',guidance:'核查建议',timeout:'超时',unavailable:'服务不可用',invalid_json:'返回格式异常'};
+const tag=s=>Object.hasOwn(labels,s)?labels[s]:s;
+function lock(){el('auth').hidden=false;el('dashboard').hidden=true;el('session').textContent='';el('password').value='';}
+async function api(path,method='GET',data){
+ const r=await fetch(path,{method,cache:'no-store',headers:{'Content-Type':'application/json','X-BayLabor-Admin':'1'},body:data?JSON.stringify(data):undefined});
+ const value=await r.json();
+ if(r.status===401)lock();
+ if(!r.ok)throw new Error(typeof value.detail==='string'?value.detail:'请检查模型 ID 和限额格式');
+ return value;
+}
+function cards(id,items){
+ const area=el(id);area.replaceChildren();
+ for(const [name,v] of items){const row=document.createElement('article');row.textContent=name;const n=document.createElement('strong');n.textContent=v;row.append(n);area.append(row)}
+}
+function table(id,rows){
+ const area=el(id);area.replaceChildren();
+ for(const row of rows.length?rows:[['还没有记录']]){
+ const tr=document.createElement('tr');for(const v of row){const td=document.createElement('td');td.textContent=v??'—';tr.append(td)}area.append(tr)}
+}
+const when=t=>new Date(t*1000).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false});
+const cash=n=>n==null?'—':'¥'+n.toFixed(6);
+let log=[];
+function draw(){table('calls',log.filter(r=>!el('failed').checked||!['ok','pending'].includes(r.result)).map(r=>[when(r.stamp),tag(r.feature),r.model,tag(r.result),r.ms,(r.input??'—')+' / '+(r.output??'—'),cash(r.cost)]))}
+async function load(){
+ const {role,gateway:g,policy:p,totals:t,calls,events,storage_custom,interest:b}=await api('/api/ops/summary');
+ el('dashboard').hidden=true;el('auth').hidden=true;el('session').textContent=tag(role)+' · 登录有效期一小时';
+ el('mode').textContent=(!g.api_key_configured?'规则模式 · 未配置模型密钥':g.provider+(p.enabled?' · 密钥已配置':' · 在线模型已暂停'));
+ el('hint').textContent=storage_custom?'请确认运行数据库所在目录已持久化。':'当前使用实例本地数据库。重新部署或重建实例可能清空限额计数、设置和日志。';
+ cards('stats',[['已请求 / 全站限额',t.calls+' / '+p.daily],['请求异常',t.errors||0],['平均耗时',t.avg_ms==null?'—':t.avg_ms+' ms'],['已估价 '+t.priced+' 次',cash(t.cost)]]);
+ for(const k of ['fast','flagship','daily','per_user'])el(k).value=p[k];
+ for(const k of ['fast','flagship'])el(k).placeholder=g.api_key_configured?g[k+'_model']:'随平台自动匹配';
+ for(const k of ['enabled','sponsor'])el(k).checked=p[k];
+ for(const c of el('settings').elements)c.disabled=role!=='admin';
+ el('check').disabled=role!=='admin'||!g.api_key_configured||!p.enabled;
+ el('save').textContent=role==='admin'?'保存设置':'只读权限';
+ cards('business',[['广告展示',b.ad_view||0],['广告点击',b.ad_click||0],['个人材料包意向',b.individual||0],['机构试用意向',b.team||0]]);
+ el('funnel').textContent='广告点击率 '+(b.ad_view?((b.ad_click||0)*100/b.ad_view).toFixed(1)+'%':'—')+'　分享操作 '+(b.share||0)+' 次　方案展示 '+(b.plan_view||0)+' 次';
+ log=calls;draw();table('events',events.map(r=>[when(r.stamp),tag(r.actor),tag(r.action),tag(r.result),r.detail||'—']));
+ el('dashboard').hidden=false;
+}
+function action(fn){return async ev=>{ev?.preventDefault();show('');try{await fn()}catch(e){show(e.message)}}}
+el('login').onsubmit=action(async()=>{const password=el('password').value;el('password').value='';await api('/api/ops/login','POST',{role:el('role').value,password});await load()});
+el('refresh').onclick=action(load);
+el('logout').onclick=action(async()=>{await api('/api/ops/logout','POST');location.replace('/admin')});
+el('failed').onchange=draw;
+el('settings').onsubmit=action(async()=>{const p={};for(const k of ['fast','flagship'])p[k]=el(k).value.trim();for(const k of ['daily','per_user'])p[k]=Number(el(k).value);for(const k of ['enabled','sponsor'])p[k]=el(k).checked;await api('/api/ops/policy','PUT',p);await load();show('设置已生效')});
+el('check').onclick=action(async()=>{if(!confirm('将用已保存的快速模型发送一次测试请求，可能产生费用。继续吗？'))return;el('check').disabled=true;const x=await api('/api/v2/settings/llm/test','POST');await load();show(x.reachable?'连接成功，耗时 '+x.latency_ms+' ms':'未通过测试，请检查设置、限额及最近记录')});
+load().catch(()=>lock());
+</script></html>

@@ -457,8 +457,8 @@ function statusLabelI18n(st){
 // 5. Full Static & UI Control Dictionary (ALL 5 Views!)
 const I18N = {
   "zh-CN": {
-    docTitle:"BayLabor Guard 湾劳智核 v3.3 — 个人 AI 劳动权益顾问",
-    uiBrand:"BayLabor Guard 湾劳智核", uiVerPill:"v3.3 个人权益顾问",
+    docTitle:"BayLabor Guard 湾劳智核 v3.4 — 个人 AI 劳动权益顾问",
+    uiBrand:"BayLabor Guard 湾劳智核", uiVerPill:"v3.4 个人权益顾问",
     "tab-advisor":"🛡️ 个人权益顾问", "tab-paycheck":"💰 每月工资体检", "tab-tools":"🗣️ 谈判教练 & Offer对比",
     "tab-knowledge":"📚 公共职业知识", "tab-privacy":"🔐 隐私与提醒",
     lblRegion:"地区", lblLang:"语言", optRegUnset:"未选择", optRegHk:"🇭🇰 香港", optRegPrc:"🇨🇳 内地",
@@ -522,8 +522,8 @@ const I18N = {
     lblRemNotes:"备注（选填）", phRemNotes:"仅个人备忘", btnAddRem:"➕ 添加提醒"
   },
   "zh-HK": {
-    docTitle:"BayLabor Guard 灣勞智核 v3.3 — 個人 AI 勞動權益顧問",
-    uiBrand:"BayLabor Guard 灣勞智核", uiVerPill:"v3.3 個人權益顧問",
+    docTitle:"BayLabor Guard 灣勞智核 v3.4 — 個人 AI 勞動權益顧問",
+    uiBrand:"BayLabor Guard 灣勞智核", uiVerPill:"v3.4 個人權益顧問",
     "tab-advisor":"🛡️ 個人權益顧問", "tab-paycheck":"💰 每月工資體檢", "tab-tools":"🗣️ 談判教練 & Offer對比",
     "tab-knowledge":"📚 公共職業知識", "tab-privacy":"🔐 私隱與提醒",
     lblRegion:"地區", lblLang:"語言", optRegUnset:"未選擇", optRegHk:"🇭🇰 香港", optRegPrc:"🇨🇳 內地",
@@ -587,8 +587,8 @@ const I18N = {
     lblRemNotes:"備註（選填）", phRemNotes:"僅個人備忘", btnAddRem:"➕ 新增提醒"
   },
   "en": {
-    docTitle:"BayLabor Guard v3.3 — Personal AI Labor Rights Advisor",
-    uiBrand:"BayLabor Guard", uiVerPill:"v3.3 Worker Advisor",
+    docTitle:"BayLabor Guard v3.4 — Personal AI Labor Rights Advisor",
+    uiBrand:"BayLabor Guard", uiVerPill:"v3.4 Worker Advisor",
     "tab-advisor":"🛡️ Rights Advisor", "tab-paycheck":"💰 Monthly Paycheck", "tab-tools":"🗣️ Coach & Offer",
     "tab-knowledge":"📚 Public Guides", "tab-privacy":"🔐 Privacy & Alerts",
     lblRegion:"Region", lblLang:"Lang", optRegUnset:"Select", optRegHk:"🇭🇰 Hong Kong", optRegPrc:"🇨🇳 Mainland",
@@ -679,23 +679,7 @@ function renderPublicKnowledgeBody(){
         </ul>
       </div>
     </div>
-    <div class="item-box" style="margin-top:12px">
-      <strong>💡 Forever-Free Core &amp; Unvalidated Pricing Hypotheses (No Live Billing or Ad SDKs Connected)</strong>
-      <ul style="margin:6px 0 0;padding-left:18px;font-size:12.5px">
-        <li><strong>Forever Free:</strong> Core rights screening, proactive missed-item discovery, verification checklists, and official HK/Mainland free aid channels.</li>
-        <li><strong>Unvalidated Pricing Hypotheses:</strong> Single deep report pack <code>HKD 9.9–39.9</code> (hypothesis); monthly paycheck tracker membership <code>HKD 15–29/month</code> (hypothesis).</li>
-        <li><strong>Institutional B2B2C Direction:</strong> Bulk toolkits for university career centers, trade unions, and legal-aid NGOs.</li>
-      </ul>
-    </div>
-    <div class="sponsor-mock" id="standaloneSponsorMockup">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-        <span class="pill p-amber">[Static Mockup · Non-Personalized Sponsor Slot]</span>
-        <span style="font-size:11.5px;color:var(--soft)">Shown ONLY on Public Guides · Strictly isolated from personal cases &amp; privacy</span>
-      </div>
-      <p style="margin:8px 0 0;font-size:12.5px;color:var(--muted)">
-        Example static sponsor slot: GBA Graduate Employment Compliance Open Course / Public Worker Rights Handbook (static placeholder only; zero ad SDKs or trackers; personal cases, uploads, results, reports, and privacy views remain 100% ad-free).
-      </p>
-    </div>`;
+`;
     return;
   }
   const zhHtml = renderPublicKnowledgeBody.original;

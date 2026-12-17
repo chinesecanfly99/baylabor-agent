@@ -7,8 +7,11 @@ services:
     envVars:
       - key: PYTHONPATH
         value: /app/src
-      # Render Secret Slots (sync: false -> preserved safely across every auto-deploy, never in Git!)
-      # Fill SCNET_API_KEY after SCNet.AI USD 300 voucher arrives, OR DASHSCOPE_API_KEY / DEEPSEEK_API_KEY
+      # Configure secrets in Render only. Use one provider and separate staff passwords.
+      - key: BAYLABOR_ADMIN_PASSWORD
+        sync: false
+      - key: BAYLABOR_VIEWER_PASSWORD
+        sync: false
       - key: SCNET_API_KEY
         sync: false
       - key: DASHSCOPE_API_KEY
@@ -16,8 +19,8 @@ services:
       - key: DEEPSEEK_API_KEY
         sync: false
       - key: SCNET_BASE_URL
-        value: https://api.scnet.cn/api/llm/v1
+        value: https://api.scnet.ai/api/llm/v1
       - key: BAYLABOR_FLAGSHIP_MODEL
-        value: DeepSeek-R1
+        value: Qwen3.8-Max
       - key: BAYLABOR_FAST_MODEL
-        value: Qwen2.5-7B-Instruct
+        value: Qwen3.8-Flash

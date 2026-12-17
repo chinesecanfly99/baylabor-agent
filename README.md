@@ -1,8 +1,14 @@
 # BayLabor Guard（湾劳智核）
 
-## v3.3 个人劳动权益顾问
+## v3.4 个人劳动权益顾问
 
 [打开应用](https://baylabor-guard-oc-ss-1139.onrender.com/) · [查看服务版本](https://baylabor-guard-oc-ss-1139.onrender.com/health)
+
+[职场指南](https://baylabor-guard-oc-ss-1139.onrender.com/guides) · [运营后台](https://baylabor-guard-oc-ss-1139.onrender.com/admin) · [部署和账号接入](DEPLOY_GUIDE.md)
+
+从一个问题、合同或工资单开始。先显示核查结果，再按需补充本案的取证建议和 HR 沟通稿。点「带着这句话去演练」即可进入 3D 谈判教练。听写与朗读取决于浏览器和系统支持，朗读默认关闭。
+
+单份报告和清单继续免费提供。VIP 材料包开放试用，含清单、沟通草稿及跟进表；有工资记录时另含跨月对照 CSV。没有接入真实付费、商业赞助或自动续订。
 
 在页面顶部选择简体中文、香港繁體或 English，再选工作地区。切换语言时，当前个案、填写中的表单和待上传附件保持不变。个人报告及补证清单按下载时选择的语言生成。
 

@@ -8,7 +8,6 @@ from fastapi.testclient import TestClient
 
 from baylabor.api import app
 from baylabor.worker_advisor import _extract_worker_numbers as parse
-from baylabor.worker_archive import get_dossier_if_exists
 from baylabor.worker_paycheck_check import _extract_payslip_components_from_text as read_pay
 
 BASE = "/api/v3/worker/"
@@ -78,7 +77,7 @@ def test_same_facts_three_languages(case,lang,text):
     assert "Personal employment review" in en and not re.search(r"[\u3400-\u9fff]",en)
     assert "個人勞工權益" in hk and "服務月數" in hk and "僱主" in hk and "個人" not in cn
     assert "HKD" not in en+hk and case[1] in en and f"v{v}" in en+hk
-    assert get_dossier_if_exists(case[1])["version"]==v
+    assert case[0].get(BASE+"dossiers/"+case[1]).json()["dossier"]["version"]==v
 
 @pytest.mark.parametrize("lang",["en","zh-HK"])
 def test_revision_history_and_downloads(case,lang):

@@ -36,9 +36,15 @@ def main():
         p.set_default_timeout(4100)
         p.goto('https://test.invalid/')
         def wait(ms=210): p.wait_for_timeout(ms)
-        def click(q):p.click(q);wait()
+        def click(q):
+            if q.startswith('#demoBtn'):
+                if not p.is_visible('#demoToggle'):p.click('#newQuick')
+                if not p.is_visible(q):p.click('#demoToggle')
+            if q in ('#caseRename','#caseKeep') and not p.is_visible(q):p.click('#caseHistoryJump')
+            p.click(q);wait()
         def case():return p.evaluate('activeDossierId')
         def select(d):
+            if not p.is_visible('#caseFind'):p.click('#caseHistoryJump')
             p.locator('.dos-item[onclick*="'+d+'"]').first.click();wait()
         def check(k,v):
             passed[k]=bool(v);print(k, bool(v),flush=True)
@@ -46,9 +52,11 @@ def main():
         a=case()
         check('sz', '30,000' in p.inner_text('#cardsMount'))
         click('#tab-tools')
+        click('#offerSwitch')
         p.fill('#ofALbl','DEMO-WORK-ALPHA');p.fill('#ofABase','30501');p.fill('#ofBBase','19802')
         click('#btnOfferRun')
         check('offer_loaded','DEMO-WORK-ALPHA' in p.inner_text('#offerOut'))
+        click('#coachSwitch')
         p.fill("#coachInput","DRAFT-COACH-A")
         click('#tab-paycheck'); p.fill('#pkContractBase','14141')
         click('#tab-privacy'); p.fill('#remTitle','ALPHA-MEMO')
@@ -92,6 +100,7 @@ def main():
         p.fill('#caseFind','ALPHA')
         check('title_search',p.locator('.dos-item').count()==1 and '案例 ALPHA' in p.locator('.dos-title').first.inner_text())
         p.fill('#caseFind','')
+        p.keyboard.press('Escape')
         p.fill('#chatInput','DRAFT-DO-NOT-STORE')
         p.evaluate("""() => {
             const items=new DataTransfer();
@@ -101,6 +110,7 @@ def main():
         check('drop', 'demo-file-ONLY' in p.inner_text('#fileBarText'))
         p.once('dialog',lambda dialog:dialog.accept())
         click('#caseKeep')
+        p.keyboard.press('Escape')
         data=p.evaluate('JSON.stringify(localStorage)')
         check('only_opted_text',('LATE-TEST' in data and 'demo-file-ONLY' not in data and 'DRAFT-DO-NOT-STORE' not in data and 'DEMO-WORK-ALPHA' not in data and '14/18/20/18' not in data))
         p.select_option('#langSel','zh-CN')
@@ -117,6 +127,7 @@ def main():
         wait()
         check('no_autoload', p.input_value('#chatInput')=='' and not p.is_visible('#fileBar') and 'LATE-TEST' not in p.inner_text('#chatFeed'))
         check('retention_opt_in',p.locator('.dos-item').count()==2 and '案例 ALPHA' in p.inner_text('#dossierList'))
+        click('#caseHistoryJump')
         p.locator('.dos-item',has_text='案例 ALPHA').first.click()
         wait()
         check('history_review_only','LATE-TEST' in p.inner_text('#chatFeed') and p.is_visible('#caseBanner') and not p.is_enabled('#btnExportFormal') and case()!=a)
@@ -131,6 +142,25 @@ def main():
         p.evaluate('scrollTo(0,0)')
         wait()
 
+        click('#newQuick')
+        p.fill('#chatInput','我在深圳工作三年，月薪一万，公司给我三万让我离职。')
+        click('#btnSend')
+        draft=p.inner_text('.actionPlan blockquote')
+        click('.actionPlan .rehearse')
+        check('coach_handoff',p.input_value('#coachInput')==draft and p.is_visible('#studio'))
+        check('voice_off_default',not p.is_checked('#readAloud'))
+        check('stage_ready',p.evaluate("!!document.querySelector('#avatar').getContext('webgl') || !!document.querySelector('#flatBay svg')"))
+        click('#btnCoachSend')
+        check('text_reply',len(p.inner_text('#coachFeed .hr-q'))>15)
+        click('#tab-knowledge')
+        check('sample_only',p.is_visible('#bossSlot') and p.get_attribute('#bossSlot a','referrerpolicy')=='no-referrer')
+        click('#tab-advisor')
+        check('clean_case',not p.is_visible('#bossSlot'))
+        with p.expect_download() as kit:
+            p.once('dialog',lambda dialog:dialog.accept())
+            p.click('#panelCards .kit')
+        import zipfile
+        check('zip',zipfile.is_zipfile(kit.value.path()))
         check('no_browser_errors',not errors)
         print(str(errors)[:120])
         b.close()

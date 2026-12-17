@@ -1,4 +1,4 @@
-"""BayLabor Guard (湾劳智核) v3.3 — Worker-First Unified Personal AI Labor Rights Advisor Frontend.
+"""BayLabor Guard (湾劳智核) v3.4 — Worker-First Unified Personal AI Labor Rights Advisor Frontend.
 
 Upgrades in v3.3 (14_湾劳智核v3.3英文及香港繁體体验):
 - Complete full-flow localization across Simplified CN (`zh-CN`), natural Hong Kong Traditional (`zh-HK`),
@@ -16,6 +16,7 @@ Upgrades in v3.3 (14_湾劳智核v3.3英文及香港繁體体验):
 """
 from __future__ import annotations
 
+from pathlib import Path
 from .ui_i18n import UI_I18N_JS
 
 _CONSOLE_HTML_TEMPLATE = r"""<!doctype html>
@@ -24,7 +25,7 @@ _CONSOLE_HTML_TEMPLATE = r"""<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f766e'/%3E%3Ctext x='50%25' y='55%25' text-anchor='middle' dominant-baseline='middle' font-size='18' fill='white'%3E%F0%9F%9B%A1%3C/text%3E%3C/svg%3E">
-<title>BayLabor Guard 湾劳智核 v3.3 — 个人 AI 劳动权益顾问</title>
+<title>BayLabor Guard 湾劳智核 v3.4 — 个人 AI 劳动权益顾问</title>
 <style>
   :root{
     --bg:#f4f7fb; --card:#ffffff; --ink:#0f172a; --muted:#475569; --soft:#64748b; --border:#e2e8f0;
@@ -189,14 +190,15 @@ _CONSOLE_HTML_TEMPLATE = r"""<!doctype html>
     body.case-chat .chat-feed{height:clamp(180px,36dvh,480px)}
     .status-strip{gap:5px}
   }
+__WORKER_CSS__
 </style>
 </head>
 <body>
 <header class="topbar">
   <div class="brand">
-    <span>🛡️</span>
+    <svg width="33" height="33" viewBox="0 0 36 36" fill="none" aria-hidden="true"><rect x="1" y="1" width="34" height="34" rx="11" fill="#12675E"/><path d="M8 10c1 13 8 18 10 18s10-6 10-18c-5 0-8-2-10-3-2 1-6 3-10 3z" stroke="#cfffe0" stroke-width="2"/><path d="m13 17 4 4 6-7" stroke="white" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
     <span id="uiBrand">BayLabor Guard 湾劳智核</span>
-    <span class="ver-pill" id="uiVerPill">v3.3 个人权益顾问</span>
+    <span class="ver-pill" id="uiVerPill">v3.4 个人权益顾问</span>
   </div>
   <nav class="nav-tabs">
     <button class="ntab active" id="tab-advisor" onclick="switchTab('advisor')">🛡️ 个人权益顾问</button>
@@ -237,6 +239,7 @@ _CONSOLE_HTML_TEMPLATE = r"""<!doctype html>
 <main class="view show" id="view-advisor">
   <div class="wrap">
     <section class="hero">
+      <div id="buddyHome"></div>
       <div>
         <h1 id="heroTitle">公司有 HR，你也应该有。</h1>
         <p id="heroSub">你只问一个问题，我帮你主动查清「你没想到、但可能改变结果」的关键权益项。支持香港与内地五城，姓名与身份证号先本地脱敏，缺证不猜、矛盾先停。</p>
@@ -249,9 +252,10 @@ _CONSOLE_HTML_TEMPLATE = r"""<!doctype html>
     </section>
 
     <div class="status-strip">
+      <button class="quiet" id="newQuick" onclick="createNewDossier()"></button>
       <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
         <button class="btn btn-ghost btn-sm" id="caseView" onclick="toggleCaseView()">轻对话</button>
-        <button class="btn btn-ghost btn-sm" id="caseHistoryJump" onclick="byId('caseFind').focus()">切换对话</button>
+        <button class="btn btn-ghost btn-sm" id="caseHistoryJump" onclick="toggleHistory()">切换对话</button>
         <span class="pill p-teal" id="stripDossier">当前案卷：wrk_main_1</span>
         <span class="pill p-blue" id="stripRegion">地区：未选择</span>
         <span class="pill p-gray" id="stripPolicy">规则版本：待选定地区</span>
@@ -295,7 +299,8 @@ _CONSOLE_HTML_TEMPLATE = r"""<!doctype html>
         </div>
 
         <div id="caseBanner" hidden></div>
-        <div class="chat-feed" id="chatFeed"></div>
+        <div class="chat-feed" id="chatFeed" aria-live="polite"></div>
+        <div id="working" role="status" hidden></div>
 
         <div class="composer">
           <div class="file-bar" id="fileBar">
@@ -305,8 +310,14 @@ _CONSOLE_HTML_TEMPLATE = r"""<!doctype html>
           <div class="comp-row">
             <input type="file" id="workerFileInput" style="display:none" accept=".txt,.docx,.pdf,.png,.jpg,.jpeg" onchange="onWorkerFileSelect(event)">
             <button class="btn btn-ghost" id="btnAttach" title="Upload contract or payslip (.txt/.docx/.pdf)" onclick="document.getElementById('workerFileInput').click()">📎</button>
+            <button type="button" class="quiet" id="voice" onclick="dictate()"></button>
+            <button type="button" class="quiet" id="moreOptions" onclick="togglePrefs()" aria-expanded="false"></button>
             <textarea id="chatInput" placeholder="直接用大白话说，例如：我在深圳工作三年，月薪一万，公司提出给三万让我离职，应该接受吗？" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing&&event.keyCode!==229){event.preventDefault();sendWorkerConsult();}"></textarea>
             <button class="btn btn-teal" id="btnSend" onclick="sendWorkerConsult()">发送 ↵</button>
+          </div>
+          <div id="preferences" hidden>
+            <select id="objective" class="inp"><option value="next"></option><option value="evidence"></option><option value="negotiation"></option></select>
+            <label><input type="checkbox" id="useAI" autocomplete="off"> <span id="aiText"></span></label>
           </div>
           <div id="caseHint"></div>
           <div class="demo-row" id="demoChips">
@@ -330,6 +341,7 @@ _CONSOLE_HTML_TEMPLATE = r"""<!doctype html>
             <button class="btn btn-teal btn-sm" id="btnExportFormal" onclick="exportPersonalDocx('personal_report')" disabled>📄 导出个人权益报告 (.docx)</button>
             <button class="btn btn-ghost btn-sm" id="btnExportMissing" onclick="exportPersonalDocx('missing_checklist')">📋 导出待补证清单 (.docx)</button>
           </div>
+          <button class="kit soft" onclick="downloadKit()"></button>
           <div class="audit-foot" id="auditFoot"></div>
         </div>
       </section>
@@ -427,7 +439,7 @@ _CONSOLE_HTML_TEMPLATE = r"""<!doctype html>
         <div id="paycheckResultMount"></div>
         <hr style="border:0;border-top:1px solid var(--border);margin:13px 0">
         <h3 style="margin:0 0 7px;font-size:14px" id="payHistTitle">🗓️ 本案卷已归档月份（支持逐月删除）</h3>
-        <div id="paycheckHistoryMount"></div>
+        <div id="paycheckHistoryMount"></div><button class="kit soft" onclick="downloadKit()"></button>
       </section>
     </div>
   </div>
@@ -436,6 +448,7 @@ _CONSOLE_HTML_TEMPLATE = r"""<!doctype html>
 <!-- ==================== VIEW 3: NEGOTIATION COACH & OFFER COMPARATOR ==================== -->
 <main class="view" id="view-tools">
   <div class="wrap">
+    <div class="switchStudio"><button id="coachSwitch" class="selected" onclick="selectStudio(false)"></button><button id="offerSwitch" onclick="selectStudio(true)"></button></div>
     <div class="grid2">
       <section class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
@@ -445,11 +458,21 @@ _CONSOLE_HTML_TEMPLATE = r"""<!doctype html>
         <p style="margin:0 0 10px;font-size:12.5px;color:var(--muted)" id="coachSub">
           结合案卷事实与上一轮回应动态演练，不预设离职发起方、不生成固定比例底线、不揣测对方心理、不作胜诉承诺；凭证冲突未清时自动暂停金额谈判。
         </p>
+        <div id="studio">
+          <canvas id="avatar"></canvas><div id="flatBay"></div><span id="avatarHint"></span>
+          <div id="stageControls">
+            <label><input id="readAloud" type="checkbox" autocomplete="off"> <span id="voiceLabel"></span></label>
+            <select id="voiceList" aria-label="Voice"></select><button id="replay" onclick="speakReply()"></button>
+            <button id="silence" onclick="stopSpeaking()"></button>
+          </div>
+        </div>
         <div id="coachFeed" style="min-height:175px;max-height:360px;overflow-y:auto;border:1px solid var(--border);border-radius:10px;padding:10px;background:#fafcff;margin-bottom:9px"></div>
         <div class="comp-row">
           <textarea id="coachInput" placeholder="输入你的回应或 HR 刚说的话..."></textarea>
           <button class="btn btn-teal" id="btnCoachSend" onclick="sendCoachTurn()">演练 ↵</button>
         </div>
+        <button class="soft" id="micCoach" onclick="dictate('coachInput')"></button>
+        <button class="soft" id="coachAssist" onclick="helpWithAI()"></button>
       </section>
 
       <section class="card">
@@ -515,7 +538,7 @@ _CONSOLE_HTML_TEMPLATE = r"""<!doctype html>
 <main class="view" id="view-knowledge">
   <div class="wrap">
     <section class="card">
-      <h2 style="margin:0 0 8px;font-size:16.5px" id="knwTitle">📚 港深公共职业权益知识页（免费公开 · 与个人案卷完全隔离）</h2>
+      <button class="soft" style="float:right;margin-top:0" id="shareGuide" onclick="shareGuide()"></button><h2 style="margin:0 0 16px;font-size:21px" id="knwTitle">📚 港深公共职业权益知识页（免费公开 · 与个人案卷完全隔离）</h2>
       <div id="knwBodyMount"><div class="grid2">
     <div class="item-box">
       <strong>🇭🇰 香港关键法定节点（Cap.57 &amp; Cap.608）</strong>
@@ -536,23 +559,8 @@ _CONSOLE_HTML_TEMPLATE = r"""<!doctype html>
       </ul>
     </div>
   </div>
-  <div class="item-box" style="margin-top:12px">
-    <strong>💡 公益免费与待验证商业化假设（公开透明 · 当前未接入真实收费或广告 SDK）</strong>
-    <ul style="margin:6px 0 0;padding-left:18px;font-size:12.5px">
-      <li><strong>永久免费：</strong>基础劳动权益核查、主动遗漏排查、待补证清单与香港/内地官方援助指引。</li>
-      <li><strong>待验证定价假设：</strong>单次深度报告 <code>HKD 9.9–39.9</code>（待验证假设）；月度工资体检会员 <code>HKD 15–29/月</code>（待验证假设）。</li>
-      <li><strong>机构采购方向：</strong>高校就业指导中心、职工工会、公益法律援助机构批量采购。</li>
-    </ul>
   </div>
-  <div class="sponsor-mock" id="standaloneSponsorMockup">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-      <span class="pill p-amber">【模拟样式 · 非个性化静态赞助位】</span>
-      <span style="font-size:11.5px;color:var(--soft)">仅展示于纯公共知识页 · 与个人案卷/隐私提醒完全分离</span>
-    </div>
-    <p style="margin:8px 0 0;font-size:12.5px;color:var(--muted)">
-      示例静态赞助位：大湾区应届生入职合规公开课 / 公益职场法律科普手册（通用静态样式；未接入任何广告 SDK 或跟踪器；个人案件、上传、结论、报告与隐私页严禁出现任何广告）。
-    </p>
-  </div></div>
+  <div id="publicOptions"></div>
     </section>
   </div>
 </main>
@@ -608,10 +616,32 @@ _CONSOLE_HTML_TEMPLATE = r"""<!doctype html>
   </div>
 </main>
 
+<button id="buddy" aria-label="小湾" aria-expanded="false" onclick="toggleGuide()">
+<svg viewBox="0 0 110 106" aria-hidden="true"><defs>
+<linearGradient id="shell" x2=".3" y2="1"><stop stop-color="#fff"/><stop offset=".66" stop-color="#e4f6f3"/><stop offset="1" stop-color="#9ecac5"/></linearGradient>
+<linearGradient id="screen" x2="0" y2="1"><stop stop-color="#28615e"/><stop offset="1" stop-color="#0a3136"/></linearGradient></defs>
+<ellipse cx="55" cy="98" rx="31" ry="5" fill="#035c5d" opacity=".11"/>
+<g class="float"><path d="M54 29Q51 9 38 13" stroke="#13766b" stroke-width="4" fill="none"/><path d="M52 22Q51 1 77 6Q74 19 52 22" fill="#27b78a"/><circle cx="37" cy="12" r="5" fill="#ffb653"/>
+<path d="M32 69Q17 69 13 84Q19 94 32 80M79 66Q98 71 98 54Q108 48 105 66Q98 82 80 81" fill="#78cec1" stroke="#448f88" stroke-width="1.4"/>
+<path d="M32 68Q20 98 42 95L55 92L69 95Q91 96 78 68" fill="url(#shell)" stroke="#a5cbc6"/>
+<path d="M45 76L55 79L65 76Q65 88 55 89Q45 88 45 76" fill="#11877b"/><path d="m51 82 3 3 5-5" fill="none" stroke="white" stroke-width="2"/>
+<rect x="5" y="37" width="100" height="27" rx="13" fill="#35aa98"/><rect x="12" y="19" width="86" height="57" rx="27" fill="url(#shell)" stroke="#b1cfcd"/>
+<rect x="20" y="28" width="70" height="40" rx="20" fill="url(#screen)"/>
+<g id="eyes" fill="#c7fff1"><rect x="36" y="39" width="7" height="14" rx="4"/><rect x="67" y="39" width="7" height="14" rx="4"/></g>
+<path d="M49 53q6 8 12 0" stroke="#a3ffdd" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M30 55h6m38 0h6" stroke="#ffb990" stroke-width="3" stroke-linecap="round"/></g></svg></button>
+<aside id="guidePanel" hidden>
+<div class="guideHead"><strong id="buddyName"></strong><button class="quiet" id="muteBuddy" onclick="hideBuddy()"></button><button class="quiet" onclick="toggleGuide()">✕</button></div>
+<div id="guideBody"></div>
+<button id="guideAction" class="btn btn-teal" onclick="guideAction()"></button>
+<button id="guideAI" class="quiet" onclick="helpWithAI()"></button>
+</aside>
+<button id="showBuddy" class="quiet" onclick="returnBuddy()" hidden></button>
 <div class="toast" id="toast"></div>
 
 <script>
 let currentLang = "zh-CN";
+const spaceTag = document.body.dataset.space || "guest";
+const workerFetch = (url,options={})=>fetch(url,{...options,headers:{...options.headers,"X-BayLabor-Space":spaceTag}});
 __UI_I18N_JS__
 
 
@@ -655,8 +685,9 @@ function parkCase(){
   d.draft={fields,pendingFile,conflictChoices,conflictCustomDrafts,coachTurnIdx};
 }
 function activateCase(d){
-  if(!caseIsActive(d)) parkCase();
+  if(!caseIsActive(d)){ stopVoice(); stopSpeaking(); parkCase(); }
   activeDossierId=d.dossier_id;
+  document.body.classList.remove("history-open");
   const tmp=d.draft || {};
   const fields=tmp.fields || initialFieldValues;
   for(const el of formFields) el.value=fields[el.id] ?? initialFieldValues[el.id];
@@ -670,7 +701,7 @@ function activateCase(d){
   byId("caseFind").value="";
   syncAllViewsForDossier(d);
 }
-const transcriptPrefix="baylabor.text.v1.";
+const transcriptPrefix=spaceTag==="guest"?"baylabor.text.v1.":"baylabor.account."+spaceTag+".";
 function storageNotice(){
   showToast(caseText("浏览器无法更新记录，请检查存储设置。","瀏覽器無法更新記錄，請檢查儲存設定。","Could not update this browser's storage. Check site settings."));
 }
@@ -698,6 +729,7 @@ window.addEventListener("storage",ev=>{
     if(d.keepText && (!ev.key || ev.key===transcriptPrefix+d.localKey)) d.keepText=false;
   }
   renderDossierList();
+  refreshExperience(localDossiers[activeDossierId]);
   syncHeaderWithDossier();
 });
 function loadLocalTexts(){
@@ -726,6 +758,7 @@ function setTextPreference(){
     if(ok){ d.localKey=d.localKey || freshCaseId();d.keepText=true;storeText(d); }
   }else forgetText(d);
   renderDossierList();
+  refreshExperience(d);
   syncHeaderWithDossier();
 }
 function renameActiveCase(){
@@ -933,6 +966,7 @@ function syncAllViewsForDossier(d){
     return;
   }
   renderDossierList();
+  refreshExperience(d);
   syncHeaderWithDossier();
   renderChatFeed(d);
   renderCards(d);
@@ -970,7 +1004,7 @@ async function selectDossier(id){
   if(!d.lastMeta && !Object.keys(d.paychecks).length && !d.reminders.length) return;
   const before=d.dossierVersion;
   try {
-    const r = await fetch("/api/v3/worker/dossiers/" + encodeURIComponent(id));
+    const r = await workerFetch("/api/v3/worker/dossiers/" + encodeURIComponent(id));
     if(r.ok){
       const j = await r.json();
       if(j.dossier && d.dossierVersion===before && j.dossier.version>=before){
@@ -999,7 +1033,7 @@ async function deleteOneDossier(id){
     const next=Object.keys(localDossiers)[0];
     if(next) activateCase(localDossiers[next]); else createNewDossier();
   }else renderDossierList();
-  const r=await fetch("/api/v3/worker/dossiers/"+encodeURIComponent(id),{method:"DELETE"}).catch(()=>null);
+  const r=await workerFetch("/api/v3/worker/dossiers/"+encodeURIComponent(id),{method:"DELETE"}).catch(()=>null);
   if(r && r.ok) showToastKey("del_dossier");
   else showToast(caseText("已清除本机对话，服务端删除待确认。","已清除本機對話，伺服器刪除待確認。","Local chat removed. Server deletion could not be confirmed."));
 }
@@ -1031,13 +1065,14 @@ async function syncDossierRegionToServer(juris, city, silentMsg){
   if(changed){
     d.cards = [];
     d.canExportFormal = false;
+    d.lastMeta=null; d.coachTurns=[]; stopSpeaking();
     d.paychecks = {};
     d.lastPaycheckObj = null;
     conflictChoices = {};
     conflictCustomDrafts = {};
   }
   try {
-    const r = await fetch("/api/v3/worker/dossiers/region", {
+    const r = await workerFetch("/api/v3/worker/dossiers/region", {
       method:"POST", headers:{"Content-Type":"application/json"},
       body: JSON.stringify({dossier_id: activeDossierId, jurisdiction: juris, city: d.city})
     });
@@ -1060,6 +1095,7 @@ async function syncDossierRegionToServer(juris, city, silentMsg){
 function applyUiLang(lang, silent){
   // Strictly UI language switch: NEVER modifies dossier region/city/version, NEVER re-sends API requests,
   // and NEVER clears user drafts, pending attachments, conflict choices, or half-filled form inputs!
+  stopVoice();stopSpeaking();
   currentLang = I18N[lang] ? lang : "zh-CN";
   document.documentElement.lang = currentLang;
   document.getElementById("langSel").value = currentLang;
@@ -1104,6 +1140,7 @@ function applyUiLang(lang, silent){
   const plBox = document.getElementById("privLifecycleBox");
   if(plBox && dict.privLifecycleHtml) plBox.innerHTML = dict.privLifecycleHtml;
   renderPublicKnowledgeBody();
+  drawGuidePage();
 
   // Re-render ALL dynamic data-driven views cleanly from raw stored objects!
   syncAllViewsForDossier(ensureLocalDossier(activeDossierId));
@@ -1119,11 +1156,18 @@ function toggleLargeFont(){
 }
 
 function switchTab(name){
+  stopVoice();
+  document.body.classList.remove('history-open');
+  if(name==='knowledge')loadGuidePage();
   ["advisor","paycheck","tools","knowledge","privacy"].forEach(t => {
     document.getElementById("view-"+t).classList.toggle("show", t===name);
     document.getElementById("tab-"+t).classList.toggle("active", t===name);
   });
   syncHeaderWithDossier();
+  if(!byId("guidePanel").hidden) guideContext();
+  window.scrollTo(0,0);
+  stageOpen(name==='tools'&&byId('coachSwitch').classList.contains('selected'));
+  dock();
 }
 
 function quickStartFocus(focus){
@@ -1172,12 +1216,7 @@ function formatRichText(raw){
 function renderChatFeed(d){
   const feed = document.getElementById("chatFeed");
   if(!d.messages.length){
-    feed.innerHTML = `<div class="msg msg-a">
-      <strong>${esc(currentLang==="en" ? "👋 Hi! I'm your personal AI Labor Rights Advisor." : L("👋 你好！我是你的个人 AI 劳动权益顾问。"))}</strong><br>
-      ${esc(currentLang==="en"
-        ? "Pick your work region (Hong Kong or Mainland 5 cities) above, then ask in plain words or click 📎 to upload a contract/payslip (.txt/.docx/.pdf). You can also test any built-in synthetic demo below."
-        : L("先在顶部选好工作地区（香港 / 内地五城），直接用大白话提问或点击 📎 上传材料；也可点下方「🧪 示例」在独立示例案卷中体验。"))}
-    </div>`;
+    feed.replaceChildren();
     return;
   }
   feed.innerHTML = d.messages.map(m => {
@@ -1209,12 +1248,13 @@ function renderChatFeed(d){
         const dispQ = currentLang === "en" ? enTranslateQuestion(q, null) : L(q);
         if(seenQs.has(dispQ)) return "";
         seenQs.add(dispQ);
-        return `<button class="qchip" onclick="prefillQuestion('${esc(dispQ).replace(/'/g,"\\'")}')">💬 ${esc(dispQ)}</button>`;
+        return `<button class="qchip" onclick="prefillQuestion(this.textContent.slice(2).trim())">💬 ${esc(dispQ)}</button>`;
       }).join("") + `</div>`;
     }
-    return `<div class="msg msg-a">${formatRichText(bodyText)}${origDetails}${qHtml}</div>`;
+    return `<div class="msg msg-a">${formatRichText(bodyText)}${origDetails}${planHtml(m.responseData)}${qHtml}</div>`;
   }).join("");
-  feed.scrollTop = feed.scrollHeight;
+  const last=feed.lastElementChild;
+  feed.scrollTop=last?Math.max(0,last.offsetTop-4):0;
 }
 
 function prefillQuestion(q){
@@ -1227,6 +1267,8 @@ async function sendWorkerConsult(opts){
   const o = opts || {};
   const d = ensureLocalDossier(activeDossierId);
   const inp = document.getElementById("chatInput");
+  if(d.busy) return;
+  stopVoice();
   const msg = (o.message != null ? o.message : inp.value).trim();
   const focus = o.task_focus || document.getElementById("taskFocusSel").value;
   if(!msg && !pendingFile){
@@ -1240,6 +1282,7 @@ async function sendWorkerConsult(opts){
   if(o.message == null) inp.value = "";
   renderChatFeed(d);
 
+  d.busy=true;refreshExperience(d);
   let data = null;
   try {
     if(pendingFile && !o.confirmed_overrides){
@@ -1251,9 +1294,11 @@ async function sendWorkerConsult(opts){
       fd.append("task_focus", focus);
       fd.append("save_to_archive", d.saveConsent ? "true" : "false");
       fd.append("ui_lang", currentLang);
+      addChoices(fd,d);
       fd.append("file", pendingFile);
       clearPendingFile();
-      const r = await fetch("/api/v3/worker/consult-with-file", {method:"POST", body: fd});
+      const r = await workerFetch("/api/v3/worker/consult-with-file", {method:"POST", body: fd});
+      if(!r.ok)throw Error("request");
       data = await r.json();
     } else {
       const payload = {
@@ -1267,25 +1312,29 @@ async function sendWorkerConsult(opts){
         use_sample: Boolean(o.use_sample),
         resume_pending: Boolean(o.resume_pending),
         save_to_archive: Boolean(d.saveConsent),
+        ...choices(d),
         ui_lang: currentLang
       };
       if(o.file_name && o.file_text){
         payload.file_name = o.file_name;
         payload.file_text = o.file_text;
       }
-      const r = await fetch("/api/v3/worker/consult", {
+      const r = await workerFetch("/api/v3/worker/consult", {
         method:"POST", headers:{"Content-Type":"application/json"},
         body: JSON.stringify(payload)
       });
+      if(!r.ok)throw Error("request");
       data = await r.json();
     }
   } catch(err){
+    d.busy=false;
     d.messages.push({role:"assistant", isSystemMsg:true, sysType:"network_error"});
     storeText(d);
     syncAllViewsForDossier(d);
     return;
   }
 
+  d.busy=false;
   if(localDossiers[d.dossier_id]!==d || (data.dossier_id && data.dossier_id!==d.dossier_id)) return;
   if(data.jurisdiction && data.jurisdiction !== "UNSET"){
     d.jurisdiction = data.jurisdiction;
@@ -1304,6 +1353,7 @@ async function sendWorkerConsult(opts){
     rawQuestions: data.prioritized_questions || [],
     responseData: data
   });
+  getFollowUp(d,data,false);
   storeText(d);
   syncAllViewsForDossier(d);
 }
@@ -1889,7 +1939,7 @@ async function exportPersonalDocx(kind){
     if(d.jurisdiction && d.jurisdiction !== "UNSET") body.expected_jurisdiction = d.jurisdiction;
     if(d.business_date) body.expected_business_date = d.business_date;
   }
-  const r = await fetch("/api/v3/worker/report.docx", {
+  const r = await workerFetch("/api/v3/worker/report.docx", {
     method:"POST", headers:{"Content-Type":"application/json"},
     body: JSON.stringify(body)
   });
@@ -1924,7 +1974,7 @@ function renderPaycheckResult(d){
   if(obj.kind === "extraction_warning"){
     mount.innerHTML = renderExtractionWarnCard("⚠️ 无法提取工资单文字层", obj.data);
   } else {
-    mount.innerHTML = renderPaycheckCard("💰 " + (obj.data.wage_period || "待确认工资期") + " 工资核查结论", obj.data);
+    mount.innerHTML = planHtml(obj.data)+renderPaycheckCard("💰 " + (obj.data.wage_period || "待确认工资期") + " 工资核查结论", obj.data);
   }
 }
 
@@ -1935,7 +1985,7 @@ async function loadPaycheckDemo1011(){
   await syncDossierRegionToServer("PRC", "深圳", true);
   if(!caseIsActive(d)) return;
 
-  await fetch("/api/v3/worker/paycheck-check", {
+  await workerFetch("/api/v3/worker/paycheck-check", {
     method:"POST", headers:{"Content-Type":"application/json"},
     body: JSON.stringify({
       dossier_id: activeDossierId, wage_period: "2026-10", jurisdiction: "PRC", city: "深圳",
@@ -1993,9 +2043,10 @@ async function submitPaycheckCheck(isSample, confirmedOverrides){
     written_adjustment_status: document.getElementById("pkWrittenAdjStatus").value,
     absence_or_adjustment_note: document.getElementById("pkAbsNote").value.trim() || null,
     confirmed_overrides: confirmedOverrides || {},
+    ...choices(d),
     use_sample: Boolean(isSample)
   };
-  const r = await fetch("/api/v3/worker/paycheck-check", {
+  const r = await workerFetch("/api/v3/worker/paycheck-check", {
     method:"POST", headers:{"Content-Type":"application/json"},
     body: JSON.stringify(payload)
   });
@@ -2006,6 +2057,7 @@ async function submitPaycheckCheck(isSample, confirmedOverrides){
   }
   const pc = await r.json();
   d.lastPaycheckObj = {kind: "paycheck", data: pc};
+  getFollowUp(d,pc,true);
   if(pc.dossier_version) d.dossierVersion = pc.dossier_version;
   d.canExportFormal = Boolean(pc.can_export_formal_report);
   if(pc.wage_period) d.paychecks[pc.wage_period] = pc;
@@ -2019,7 +2071,7 @@ async function resolvePaycheckConflict(period, fieldKey, val){
   const ov = {};
   ov[fieldKey] = val;
   if(fieldKey === "wage_period") document.getElementById("pkPeriod").value = String(val);
-  const r = await fetch("/api/v3/worker/paycheck-check", {
+  const r = await workerFetch("/api/v3/worker/paycheck-check", {
     method:"POST", headers:{"Content-Type":"application/json"},
     body: JSON.stringify({
       dossier_id: activeDossierId,
@@ -2032,6 +2084,7 @@ async function resolvePaycheckConflict(period, fieldKey, val){
   if(r.ok){
     const pc = await r.json();
     d.lastPaycheckObj = {kind: "paycheck", data: pc};
+  getFollowUp(d,pc,true);
     if(pc.dossier_version) d.dossierVersion = pc.dossier_version;
     d.canExportFormal = Boolean(pc.can_export_formal_report);
     if(pc.wage_period) d.paychecks[pc.wage_period] = pc;
@@ -2078,9 +2131,10 @@ async function uploadPaycheckFile(ev){
   if(adjSt && adjSt !== "unknown") fd.append("written_adjustment_status", adjSt);
   const note = document.getElementById("pkAbsNote").value.trim();
   if(note) fd.append("absence_or_adjustment_note", note);
+  addChoices(fd,d);
   fd.append("file", f);
   ev.target.value = "";
-  const r = await fetch("/api/v3/worker/paycheck-check/upload", {method:"POST", body: fd});
+  const r = await workerFetch("/api/v3/worker/paycheck-check/upload", {method:"POST", body: fd});
   if(!r.ok){
     showToastKey("invalid_period");
     return;
@@ -2092,6 +2146,7 @@ async function uploadPaycheckFile(ev){
     return;
   }
   d.lastPaycheckObj = {kind: "paycheck", data: res};
+  getFollowUp(d,res,true);
   if(res.dossier_version) d.dossierVersion = res.dossier_version;
   d.canExportFormal = Boolean(res.can_export_formal_report);
   if(res.wage_period) d.paychecks[res.wage_period] = res;
@@ -2118,7 +2173,7 @@ function renderPaycheckHistory(d){
 
 async function deletePaycheckMonth(period){
   const d = ensureLocalDossier(activeDossierId);
-  await fetch("/api/v3/worker/dossiers/" + encodeURIComponent(activeDossierId) + "/paychecks/" + encodeURIComponent(period), {method:"DELETE"});
+  await workerFetch("/api/v3/worker/dossiers/" + encodeURIComponent(activeDossierId) + "/paychecks/" + encodeURIComponent(period), {method:"DELETE"});
 
   delete d.paychecks[period];
   d.lastPaycheckObj = null;
@@ -2169,7 +2224,7 @@ function renderCoachFeed(d){
       <div><span class="pill ${paused?'p-rose':'p-blue'} pill-wrap">${esc(modeLbl)}</span></div>
       <div style="font-size:12.5px;margin-top:6px"><strong>🎯 ${esc(isEn ? "Simulated HR Challenge" : L("模拟 HR 追问"))}：</strong>${esc(challenge)}</div>
       <div class="hr-q"><strong>💬 ${esc(isEn ? "Suggested Calm Reply Draft" : L("建议沟通草稿"))}：</strong>${esc(draft)}
-        <button class="btn btn-ghost btn-sm" style="margin-left:6px" onclick="copyPlainText('${esc(draft).replace(/'/g,"\\'")}')">📋 ${esc(isEn ? "Copy" : L("复制"))}</button>
+        <button class="btn btn-ghost btn-sm" style="margin-left:6px" onclick="copyCoach(this)">📋 ${esc(isEn ? "Copy" : L("复制"))}</button>
       </div>
       <div style="font-size:12px;margin-top:6px;color:var(--muted)"><strong>📎 ${esc(isEn ? "Evidence Gaps" : L("举证缺口"))}：</strong>${esc(gaps.join(isEn ? "; " : "；"))}</div>
       <div style="font-size:12px;margin-top:4px;color:var(--teal)"><strong>💡 ${esc(isEn ? "Phrasing Tips" : L("表达建议"))}：</strong>${esc(tips.join(isEn ? "; " : "；"))}</div>
@@ -2184,15 +2239,23 @@ async function sendCoachTurn(){
   const inp = document.getElementById("coachInput");
   const txt = inp.value.trim();
   if(!txt){ showToastKey("coach_need_input"); return; }
-  inp.value = "";
   const d = ensureLocalDossier(activeDossierId);
-  const r = await fetch("/api/v3/worker/coach", {
+  if(d.coachBusy)return;
+  inp.value = "";
+  stopSpeaking();stopVoice();d.coachBusy=true;
+  byId('btnCoachSend').disabled=true;
+  try{
+  const r = await workerFetch("/api/v3/worker/coach", {
     method:"POST", headers:{"Content-Type":"application/json"},
-    body: JSON.stringify({dossier_id: activeDossierId, user_reply: txt, turn_index: coachTurnIdx++, use_live_llm: true})
+    body: JSON.stringify({dossier_id: activeDossierId, user_reply: txt, turn_index: Math.min(8,coachTurnIdx++), ...choices(d)})
   });
+  if(!r.ok)throw Error();
   const res = await r.json();
   d.coachTurns.push(res);
-  if(caseIsActive(d)) renderCoachFeed(d);
+  if(caseIsActive(d)){renderCoachFeed(d);speakReply()}
+  }catch{
+    if(caseIsActive(d)){if(!inp.value)inp.value=txt;showToast(tr("演练未完成，请重试","演練未完成，請重試","Could not finish. Try again."))}
+  }finally{d.coachBusy=false;if(caseIsActive(d))byId("btnCoachSend").disabled=false}
 }
 
 function renderOfferResult(){
@@ -2249,7 +2312,7 @@ async function runOfferCompare(){
       monthly_commute_cost: numOrNull("ofBComm")
     }
   };
-  const r = await fetch("/api/v3/worker/offer-compare", {
+  const r = await workerFetch("/api/v3/worker/offer-compare", {
     method:"POST", headers:{"Content-Type":"application/json"},
     body: JSON.stringify(payload)
   });
@@ -2263,7 +2326,7 @@ async function toggleSaveConsent(){
   const val = document.getElementById("chkSaveConsent").checked;
   const d = ensureLocalDossier(activeDossierId);
   d.saveConsent = val;
-  const r = await fetch("/api/v3/worker/dossiers/" + encodeURIComponent(activeDossierId) + "/consent?save_consent=" + (val?"true":"false"), {method:"POST"});
+  const r = await workerFetch("/api/v3/worker/dossiers/" + encodeURIComponent(activeDossierId) + "/consent?save_consent=" + (val?"true":"false"), {method:"POST"});
   if(r.ok){
     const j = await r.json();
     if(j.dossier && j.dossier.version) d.dossierVersion = j.dossier.version;
@@ -2277,7 +2340,7 @@ async function clearAllPersonalData(){
   const localOk=items.map(forgetText).every(Boolean);
   items.forEach(d=>delete localDossiers[d.dossier_id]);
   createNewDossier(freshCaseId());
-  const res=await Promise.all(items.map(d=>fetch("/api/v3/worker/dossiers/"+encodeURIComponent(d.dossier_id),{method:"DELETE"}).catch(()=>null)));
+  const res=await Promise.all(items.map(d=>workerFetch("/api/v3/worker/dossiers/"+encodeURIComponent(d.dossier_id),{method:"DELETE"}).catch(()=>null)));
   if(!localOk || !res.every(r=>r && r.ok)){
     showToast(caseText("部分记录未能确认清除。","部分記錄未能確認清除。","Some deletions could not be confirmed."));return;
   }
@@ -2289,7 +2352,7 @@ async function addPersonalReminder(){
   const title = document.getElementById("remTitle").value.trim();
   const due = document.getElementById("remDate").value;
   if(!title || !due){ showToastKey("rem_need_fields"); return; }
-  const r = await fetch("/api/v3/worker/reminders", {
+  const r = await workerFetch("/api/v3/worker/reminders", {
     method:"POST", headers:{"Content-Type":"application/json"},
     body: JSON.stringify({
       dossier_id: activeDossierId,
@@ -2338,7 +2401,7 @@ function renderReminders(d){
 
 async function removeReminder(rid){
   const d = ensureLocalDossier(activeDossierId);
-  await fetch("/api/v3/worker/dossiers/" + encodeURIComponent(activeDossierId) + "/reminders/" + encodeURIComponent(rid), {method:"DELETE"});
+  await workerFetch("/api/v3/worker/dossiers/" + encodeURIComponent(activeDossierId) + "/reminders/" + encodeURIComponent(rid), {method:"DELETE"});
 
   d.reminders = (d.reminders || []).filter(r => r.reminder_id !== rid);
   if(caseIsActive(d)) renderReminders(d);
@@ -2354,12 +2417,20 @@ function copyPlainText(txt){
 }
 
 /* ==================== BOOTSTRAP ==================== */
+__STAGE_JS__
+__WORKER_JS__
 renderPublicKnowledgeBody();
 loadLocalTexts();
 createNewDossier(activeDossierId);
+applyUiLang("zh-CN",true);
+initExperience();initStudio();refreshExperience(localDossiers[activeDossierId]);
+if(location.pathname==="/guides")switchTab("knowledge");
 </script>
 </body>
 </html>
 """
 
 CONSOLE_HTML = _CONSOLE_HTML_TEMPLATE.replace("__UI_I18N_JS__", UI_I18N_JS)
+
+for slot, filename in (("__STAGE_JS__", "coach_stage.js"), ("__WORKER_CSS__", "experience.css"), ("__WORKER_JS__", "experience.js")):
+    CONSOLE_HTML = CONSOLE_HTML.replace(slot, Path(__file__).with_name(filename).read_text(encoding="utf-8"))

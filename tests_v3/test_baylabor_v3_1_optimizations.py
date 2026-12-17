@@ -252,7 +252,8 @@ def test_v31_09_pure_knowledge_vs_privacy_split_blank_reminder_date_and_english_
     m_knw = re.search(r'<main class="view" id="view-knowledge">.*?</main>', html, re.S)
     assert m_priv and m_knw
     assert "sponsor-mock" not in m_priv.group(0) and "赞助位" not in m_priv.group(0)
-    assert "sponsor-mock" in m_knw.group(0) and "remTitle" not in m_knw.group(0)
+    assert 'id="publicOptions"' in m_knw.group(0) and "remTitle" not in m_knw.group(0)
+    assert 'id="publicOptions"' not in m_priv.group(0)
     assert 'value="2026-05-15"' not in html
 
     r_en = client.post("/api/v3/worker/consult", json={

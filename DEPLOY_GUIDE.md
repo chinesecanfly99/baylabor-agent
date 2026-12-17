@@ -1,18 +1,51 @@
-# BayLabor Guard v2.3 — 3 分钟公网 HTTPS 部署指南（供评委随时在线核验）
+# BayLabor Guard v3.4 部署与运营
+
+## 首次启用
+
+在 [Render 控制台](https://dashboard.render.com/) 打开对应服务的 Environment，保存并重新部署。所有密钥和密码都只填在服务端，泄露过的值请先到签发平台撤销。
+
+| 变量 | 用途 |
+| --- | --- |
+| `BAYLABOR_ADMIN_PASSWORD` | 开通管理员。单独生成至少 16 位的随机密码。未填时管理员不能登录 |
+| `BAYLABOR_VIEWER_PASSWORD` | 可选。只读运营人员使用另一枚独立的随机密码 |
+| `DEEPSEEK_API_KEY` | 可选。新密钥仅在后端使用，留空时可用规则核查 |
+| `DEEPSEEK_FAST_MODEL` / `DEEPSEEK_FLAGSHIP_MODEL` | 默认 `deepseek-flash` / `deepseek-v4-pro`，详见 [DeepSeek 文档](https://api-docs.deepseek.com/zh-cn/) |
+| `SCNET_API_KEY` / `SCNET_BASE_URL` | 改用 SCNet 时填写。比赛控制台为 [SCNet.AI](https://www.scnet.ai/ac/openapi/doc/2.0/zh/moduleapi/tutorial/quickstart.html)，对应 `https://api.scnet.ai/api/llm/v1` |
+| `BAYLABOR_FAST_MODEL` / `BAYLABOR_FLAGSHIP_MODEL` | SCNet 平台授权的模型 ID。更换供应商时核对实际额度 |
+
+建议每次只设一家的密钥。旧 Render 实例可能保留历史环境变量，请核对接口地址和模型 ID。应用只使用一个工作进程。普通用户无需填写密钥。
+
+1. 访问 `/admin`，用管理员密码登录。默认全站每天 100 次，每个已验证账号或匿名浏览器 10 次，同一网络 30 次。北京时间零点重置。可改为零或关闭模型。测试调用和失败请求也计入限额。账号的标识由身份服务生成，匿名浏览器的记录依赖会话，清除 Cookie 会改变访客标识。共享出口可能合并计数。
+2. 先在供应商设置可用预算。后台可切换同一平台的两个模型，填写 ID 后保存。点「测试快速模型」会发送一次可能计费的请求。`/health` 仅显示配置状态。模型请求经统一限额和用量记录处理。价格取 [DeepSeek 高峰期未命中缓存价](https://api-docs.deepseek.com/zh-cn/quick_start/pricing) 估算，非真实账单。报警、统计及模型切换均不能取代供应商侧的费用控制。
+3. 以虚构情况测试。「AI 辅助」按案卷主动开启。程序先核算，再单独生成说明，不把模型文本写入核算或正式报告。网络故障、信息冲突、额度耗尽或输出校验未通过时保留规则结果。请在上传前去掉身份信息。浏览器听写或朗读可能使用外部服务。
+4. 管理员能修改模型与限额，查看者只能查看统计。管理会话有效期一小时。后台记录角色、操作、配置变更和调用摘要。服务端不在运营数据库存放用户原文。后台查看最近 60 条请求和操作，写入时清理 30 天前的记录。
+5. `/guides` 可独立分享。BOSS 直聘仅为可关闭的广告示例，没有合作关系、追踪脚本或结算。展示按当页首次达到半屏可见比例计算，匿名点击与方案意向按当页去重。商业验证应使用有效展示、广告合作单价和实际结算；当前计数可受刷新、重复访问等影响，不能用于结算。VIP 为开放体验，HK$19 只是调研价格。
+
+### 数据保留
+
+运营数据在 `.baylabor/operations.sqlite3`。如已有持久卷可设置 `BAYLABOR_OPS_DB` 为卷内的完整文件路径。[Render 免费实例](https://render.com/docs/free) 的本地文件会随实例重建消失，包括限额、模型覆盖、广告开关和审计。正式运营前应使用持久存储并配置备份。多副本部署还需共享会话、额度及案卷存储。活跃案卷在单进程内存，按用户隔离，重启失效。浏览器文字回看单独征得同意，不自动恢复核算。
+
+### 微信与手机号的统一接入约定
+
+默认游客模式。配置 `BAYLABOR_AUTH_URL`、`BAYLABOR_PUBLIC_URL`（均为固定 HTTPS 地址）、`BAYLABOR_AUTH_CLIENT` 和 `BAYLABOR_AUTH_SECRET` 后显示登录选项。依赖自有身份服务完成微信授权、短信验证、账户绑定和防滥用，不能直接把微信或短信服务网址填入。
+
+- 入口为 `/account/start/phone` 和 `/account/start/wechat`。身份服务的 `/authorize` 接收 method、client_id、redirect_uri、state、S256 PKCE 参数，使用 form_post 回调 `/account/finish`。授权流程五分钟内一次有效。
+- 后端向同一身份服务的 `/token` 提交授权码、回调地址和校验值，以客户端认证取访问令牌。通过 `/userinfo` 获取稳定的匿名 sub。两个渠道的已验证账号关联由身份服务负责，不按昵称或用户自行填写的号码合并。
+- 普通用户会话有效期八小时，不授予后台权限。退出后回到游客模式。未提供真实短信服务、微信应用和身份服务配置时，只能用模拟身份验证接入流程。
 
 > **为什么需要公网链接？**  
 > 初赛与总决赛评委在数码港审阅提案时，无法访问你电脑上的 `http://127.0.0.1:8000`。推荐以下两种**零成本、带 HTTPS 证书**的公网发布方式（二选一，或双保险并用）：
 
 ---
 
-## 方案 A（推荐 · 永久在线）：Render / Railway 免费 Docker 云部署
+## Render Docker 云部署
 
 1. 将 `repo_v2/` 推送到一个干净的 GitHub 仓库（如 `baylabor-guard-v2`，确保 `.env` 在 `.gitignore` 中，绝不提交密钥！）。
 2. 登录 [Render.com](https://render.com/)（支持 GitHub 一键登录）→ 点击 **New +** → **Blueprint**（或 **Web Service**），选中仓库。
 3. Render 会自动识别仓库根目录的 [`render.yaml`](./render.yaml) 和 [`Dockerfile`](./Dockerfile)，3 分钟后自动签发公网 HTTPS 链接，例如：
    `https://baylabor-guard-oc-ss-1139.onrender.com`
 4. 验证健康检查：`https://<你的域名>/health` 返回 `{"status":"ok", "mcp_tools_count":6}` 即上线成功！
-5. **激活海光 SCNet.AI 算力后**：在 Render 后台的 `Environment` 页面填入 `SCNET_API_KEY`（或在系统右上角「⚙️ 设置 · API网关」直接在线热配置测试）。
+5. 仅在后台环境变量配置供应商密钥，旧版在线输入密钥接口已停用。
 
 ---
 
@@ -30,7 +63,7 @@
 拿到海光 **SCNet.AI USD 300** Key 后，在 `repo_v2/` 目录执行：
 ```powershell
 $env:SCNET_API_KEY="你的SCNetKey"
-$env:SCNET_BASE_URL="https://api.scnet.cn/api/llm/v1"
+$env:SCNET_BASE_URL="https://api.scnet.ai/api/llm/v1"
 .\.venv\Scripts\python.exe eval_v2\run_live_llm_benchmark.py
 ```
 结果将自动生成到 `eval_v2/reports/live_llm_vs_baylabor_benchmark.md`，可直接回填至计划书第 8 页！

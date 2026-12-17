@@ -19,6 +19,20 @@ from baylabor.schemas import AnalyzeRequest, EvidenceDocument, HKCaseInput, Rehe
 client = TestClient(app)
 
 
+@pytest.fixture(autouse=True)
+def staff_access(monkeypatch, tmp_path):
+    import secrets
+    password = secrets.token_urlsafe(24)
+    monkeypatch.setenv("BAYLABOR_OPS_DB", str(tmp_path / "v2.sqlite3"))
+    monkeypatch.setenv("BAYLABOR_ADMIN_PASSWORD", password)
+    client.headers["x-baylabor-admin"] = "1"
+    assert client.post("/api/ops/login", json={"role": "admin", "password": password}).status_code == 200
+    yield
+    client.post("/api/ops/logout")
+    client.cookies.clear()
+
+
+
 def test_hk_mpf_abolition_cross_transition_split_and_ermc_boundary():
     """Verify exact 1 May 2025 MPF offsetting abolition split: ERMC offsets pre-transition ONLY."""
     inp = HKCaseInput(
@@ -589,21 +603,17 @@ def test_hsip_pre_payroll_compliance_firewall_and_sentinel():
     assert len(d["proactive_sentinel_pings"]) >= 2
 
 
-def test_byok_llm_gateway_tenant_adaptation_gbk_csv_and_feedback_loop():
+def test_byok_llm_gateway_tenant_adaptation_gbk_csv_and_feedback_loop(monkeypatch):
     from baylabor.llm_router import resolve_llm_config
     from baylabor.platform_settings import reset_platform_settings_for_tests
 
     reset_platform_settings_for_tests()
     try:
-        # 1. BYOK LLM hot config: masks key, resolves instantly, clears safely
-        r_set = client.post("/api/v2/settings/llm", json={
-            "provider": "scnet",
-            "base_url": "https://api.scnet.cn/api/llm/v1",
-            "api_key": "sk-scnet-secret-demo-9999",
-            "flagship_model": "DeepSeek-R1",
-            "fast_model": "Qwen2.5-7B-Instruct",
-            "enabled": True,
-        })
+        # Browser-side credential updates retired. Only deployment secrets are read.
+        assert client.post("/api/v2/settings/llm", json={}).status_code == 410
+        monkeypatch.setenv("SCNET_API_KEY", "sk-scnet-secret-demo-9999")
+        monkeypatch.setenv("BAYLABOR_FLAGSHIP_MODEL", "DeepSeek-R1")
+        r_set = client.get("/api/v2/settings")
         assert r_set.status_code == 200
         lg = r_set.json()["llm_gateway"]
         assert lg["api_key_configured"] is True
@@ -613,7 +623,7 @@ def test_byok_llm_gateway_tenant_adaptation_gbk_csv_and_feedback_loop():
         assert eff is not None and eff["model"] == "DeepSeek-R1"
 
         # Clear key -> returns cleanly to local deterministic fallback & ping explains safely
-        client.post("/api/v2/settings/llm", json={"provider": "scnet", "api_key": "__CLEAR__", "enabled": True})
+        monkeypatch.delenv("SCNET_API_KEY")
         r_ping = client.post("/api/v2/settings/llm/test")
         assert r_ping.status_code == 200 and r_ping.json()["mode"] == "deterministic_fallback"
 

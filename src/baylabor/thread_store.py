@@ -9,17 +9,18 @@ and ZERO raw PII persisted!
 from __future__ import annotations
 
 from threading import Lock
+from .operations import owner
 from typing import Any
 
 
 _LOCK = Lock()
-_THREAD_STATES: dict[str, dict[str, Any]] = {}
+_THREAD_STATES: dict[tuple[str, str, str], dict[str, Any]] = {}
 
 
 def get_thread_state(tenant_id: str, thread_id: str | None) -> dict[str, Any]:
     if not thread_id:
         return {}
-    key = f"{tenant_id}::{thread_id}"
+    key = (owner.get(), tenant_id, thread_id)
     with _LOCK:
         return dict(_THREAD_STATES.get(key, {}))
 
@@ -27,7 +28,7 @@ def get_thread_state(tenant_id: str, thread_id: str | None) -> dict[str, Any]:
 def save_thread_state(tenant_id: str, thread_id: str | None, patch: dict[str, Any]) -> dict[str, Any]:
     if not thread_id:
         return {}
-    key = f"{tenant_id}::{thread_id}"
+    key = (owner.get(), tenant_id, thread_id)
     with _LOCK:
         cur = _THREAD_STATES.setdefault(key, {})
         for k, v in patch.items():
@@ -37,7 +38,7 @@ def save_thread_state(tenant_id: str, thread_id: str | None, patch: dict[str, An
 
 
 def delete_thread_state(tenant_id: str, thread_id: str) -> bool:
-    key = f"{tenant_id}::{thread_id}"
+    key = (owner.get(), tenant_id, thread_id)
     with _LOCK:
         return _THREAD_STATES.pop(key, None) is not None
 

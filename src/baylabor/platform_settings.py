@@ -27,15 +27,15 @@ from .privacy_vault import EphemeralPrivacyVault
 PROVIDER_PRESETS: dict[str, dict[str, str]] = {
     "scnet": {
         "label": "海光 SCNet.AI MaaS（赛事 USD 300 算力券默认推荐）",
-        "base_url": "https://api.scnet.cn/api/llm/v1",
-        "flagship_model": "DeepSeek-R1",
-        "fast_model": "Qwen2.5-7B-Instruct",
+        "base_url": "https://api.scnet.ai/api/llm/v1",
+        "flagship_model": "Qwen3.8-Max",
+        "fast_model": "Qwen3.8-Flash",
     },
     "deepseek": {
         "label": "DeepSeek 官方 API",
-        "base_url": "https://api.deepseek.com/v1",
-        "flagship_model": "deepseek-chat",
-        "fast_model": "deepseek-chat",
+        "base_url": "https://api.deepseek.com",
+        "flagship_model": "deepseek-v4-pro",
+        "fast_model": "deepseek-flash",
     },
     "qwen": {
         "label": "阿里云通义千问 / 百炼（DashScope OpenAI 兼容）",
@@ -164,11 +164,9 @@ def get_runtime_llm_credentials(tier: str = "flagship") -> dict[str, str] | None
     elif ds_key:
         env_provider = "deepseek"
         env_base = (os.environ.get("DEEPSEEK_BASE_URL") or PROVIDER_PRESETS["deepseek"]["base_url"]).rstrip("/")
-        env_model = (
-            (os.environ.get("BAYLABOR_FAST_MODEL") or PROVIDER_PRESETS["deepseek"]["fast_model"])
-            if tier == "fast"
-            else (os.environ.get("BAYLABOR_FLAGSHIP_MODEL") or PROVIDER_PRESETS["deepseek"]["flagship_model"])
-        )
+        # Never reuse the Blueprint's SCNet model IDs for another provider.
+        env_model = (os.environ.get("DEEPSEEK_FAST_MODEL" if tier == "fast" else "DEEPSEEK_FLAGSHIP_MODEL")
+                     or PROVIDER_PRESETS["deepseek"]["fast_model" if tier == "fast" else "flagship_model"])
     elif oa_key and not arb_key:
         env_provider = "openai"
         env_base = (os.environ.get("OPENAI_BASE_URL") or PROVIDER_PRESETS["openai"]["base_url"]).rstrip("/")
@@ -248,88 +246,14 @@ def get_public_llm_config() -> dict[str, Any]:
         }
 
 
-def test_llm_connectivity(timeout: int = 6) -> dict[str, Any]:
-    """Perform a live lightweight 1-token connectivity & latency probe against configured LLM gateway."""
-    t0 = time.perf_counter()
-    cfg = get_runtime_llm_credentials("fast")
-    if cfg is None:
-        res = {
-            "reachable": False,
-            "mode": "deterministic_fallback",
-            "latency_ms": round((time.perf_counter() - t0) * 1000.0, 2),
-            "provider": "none",
-            "model": "local_neuro_symbolic_kernel",
-            "detail": "尚未填入外部大模型 API Key：系统当前以 100% 本地确定性神经符号模式安全运行（0幻觉、零成本、毫秒级响应）。填入 SCNet.AI / DeepSeek Key 后可即时热切换真模型！",
-        }
-        with _LOCK:
-            _LLM_RUNTIME["last_ping"] = res
-        return res
-
-    ping_payload: dict[str, Any] = {
-        "model": cfg["model"],
-        "max_tokens": 8,
-        "temperature": 0.0,
-        "messages": [{"role": "user", "content": "Reply OK"}],
-    }
-    if "dashscope" in cfg["base_url"]:
-        ping_payload["enable_thinking"] = False
-    body = json.dumps(ping_payload).encode("utf-8")
-    req = urllib.request.Request(
-        f"{cfg['base_url']}/chat/completions",
-        data=body,
-        headers={"Content-Type": "application/json", "Authorization": f"Bearer {cfg['api_key']}"},
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            raw = json.loads(resp.read().decode("utf-8"))
-        reply = raw.get("choices", [{}])[0].get("message", {}).get("content", "OK")
-        res = {
-            "reachable": True,
-            "mode": "live_llm_connected",
-            "latency_ms": round((time.perf_counter() - t0) * 1000.0, 2),
-            "provider": cfg["provider"],
-            "model": cfg["model"],
-            "detail": f"连通成功！远端模型返回：{str(reply)[:40]}（已就绪，所有发往该模型的文本将强制先过本地 PII 脱敏金库）",
-        }
-    except urllib.error.HTTPError as exc:
-        err_code = ""
-        try:
-            err_body = exc.read().decode("utf-8", errors="ignore")[:500]
-            err_json = json.loads(err_body)
-            err_code = str(err_json.get("error", {}).get("code") or err_json.get("code") or "")
-        except Exception:
-            err_code = ""
-        if "Arrearage" in err_code or "overdue" in err_code.lower():
-            hint = "HTTP 400 (Arrearage 账户欠费/免费额度已用完)：请给百炼账户充值或切换 SCNet.AI 算力 Key；当前已自动 Fail-Closed 保护，本地确定性内核零中断运行。"
-        elif exc.code == 401:
-            hint = "HTTP 401 鉴权失败（API Key 无效或与接口地址不匹配）：已自动 Fail-Closed 保护，本地确定性内核继续服务。"
-        elif exc.code == 429:
-            hint = "HTTP 429 触发上游并发/配额限流：已自动 Fail-Closed 保护，本地确定性内核继续服务。"
-        else:
-            suffix = f" ({err_code})" if err_code else ""
-            hint = f"HTTP {exc.code}{suffix} 鉴权或模型名异常：已自动 Fail-Closed 保护，系统继续由本地确定性内核提供服务。"
-        res = {
-            "reachable": False,
-            "mode": "deterministic_fallback",
-            "latency_ms": round((time.perf_counter() - t0) * 1000.0, 2),
-            "provider": cfg["provider"],
-            "model": cfg["model"],
-            "error_code": err_code or f"HTTP_{exc.code}",
-            "detail": hint,
-        }
-    except Exception as exc:
-        res = {
-            "reachable": False,
-            "mode": "deterministic_fallback",
-            "latency_ms": round((time.perf_counter() - t0) * 1000.0, 2),
-            "provider": cfg["provider"],
-            "model": cfg["model"],
-            "detail": f"网络不可达或超时（{type(exc).__name__}）：已自动触发 Fail-Closed 降级，本地引擎零中断运行。",
-        }
-    with _LOCK:
-        _LLM_RUNTIME["last_ping"] = res
-    return res
+def test_llm_connectivity(timeout: int = 8) -> dict[str, Any]:
+    """Use the same quota and log path as ordinary requests."""
+    from .llm_router import call_chat_json
+    start = time.perf_counter()
+    reply, mode = call_chat_json('Return only a JSON object {"ok":true}.', 'Service check.', 'fast', timeout)
+    ok = bool(reply and reply.get("ok") is True)
+    return {"reachable": ok, "mode": "live_llm_connected" if ok else "deterministic_fallback",
+            "latency_ms": round((time.perf_counter() - start)*1000), "status": mode}
 
 
 def get_tenant_settings() -> dict[str, Any]:

@@ -65,7 +65,6 @@ from .platform_settings import (
     test_im_webhook,
     test_llm_connectivity,
     triage_feedback_ticket,
-    update_llm_gateway_config,
     update_tenant_settings,
 )
 from .policy_registry import list_all_policies
@@ -82,7 +81,9 @@ from .supervisor_agent import run_pre_payroll_gateway, run_supervisor_turn
 from .thread_store import delete_thread_state
 from .ui_html import CONSOLE_HTML
 from .war_room import run_three_agent_war_room
-from .worker_advisor import run_worker_consultation
+from . import admin, accounts
+from .case_kit import build_kit
+from .worker_guidance import guided_consult, guided_paycheck, follow_up
 from .worker_archive import (
     SUPPORTED_PRC_CITIES,
     add_dossier_reminder,
@@ -127,6 +128,9 @@ app = FastAPI(
     version=__version__,
 )
 
+app.include_router(admin.router)
+app.include_router(accounts.router)
+
 _RATE_BUCKETS: dict[str, deque[float]] = defaultdict(deque)
 RATE_LIMIT_MAX = 180
 RATE_LIMIT_WINDOW = 60.0
@@ -144,7 +148,7 @@ async def security_and_rate_limit_middleware(request: Request, call_next):
         return JSONResponse(status_code=429, content={"error": "rate_limit_exceeded", "message": "Too many requests"})
     bucket.append(now)
 
-    response = await call_next(request)
+    response = await admin.boundary(request, call_next)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "no-referrer"
@@ -246,15 +250,6 @@ class PrePayrollGatewayRequest(BaseModel):
     batch_name: str = Field(default="港深跨境发薪合规复核批次", max_length=160)
     csv_text: str | None = Field(default=None, max_length=200000)
     use_sample: bool = False
-
-
-class LLMGatewayUpdateRequest(BaseModel):
-    provider: str = Field(default="scnet", max_length=40)
-    base_url: str | None = Field(default=None, max_length=300)
-    api_key: str | None = Field(default=None, max_length=300)
-    flagship_model: str | None = Field(default=None, max_length=120)
-    fast_model: str | None = Field(default=None, max_length=120)
-    enabled: bool = True
 
 
 class TenantSettingsUpdateRequest(BaseModel):
@@ -405,7 +400,7 @@ async def api_contract_redline_upload(
     low = filename.lower()
     if not (low.endswith(".docx") or low.endswith(".pdf") or low.endswith(".txt")):
         raise HTTPException(status_code=400, detail="仅支持上传 .docx / .pdf / .txt 合同文件")
-    raw_bytes = await file.read()
+    raw_bytes = await file.read(MAX_UPLOAD_BYTES + 1)
     if len(raw_bytes) > MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail="文件超过 5MB 上限")
     t0 = time.perf_counter()
@@ -466,7 +461,7 @@ async def api_roster_scan_upload(
     filename = file.filename or "roster.csv"
     if not filename.lower().endswith(".csv"):
         raise HTTPException(status_code=400, detail="请上传标准 .csv 格式的排班考勤花名册")
-    raw_bytes = await file.read()
+    raw_bytes = await file.read(MAX_UPLOAD_BYTES + 1)
     if len(raw_bytes) > MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail="CSV 文件超过 5MB 上限")
     csv_text = decode_csv_bytes(raw_bytes)
@@ -591,7 +586,7 @@ async def api_worker_evidence_upload(file: UploadFile = File(...)) -> dict[str, 
     low = filename.lower()
     if not (low.endswith(".docx") or low.endswith(".pdf") or low.endswith(".txt")):
         raise HTTPException(status_code=400, detail="请上传 .docx / .pdf / .txt 格式的合同、工资单或解雇通知文件")
-    raw_bytes = await file.read()
+    raw_bytes = await file.read(MAX_UPLOAD_BYTES + 1)
     if len(raw_bytes) > MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail="文件超过 5MB 上限")
     t0 = time.perf_counter()
@@ -765,7 +760,7 @@ async def api_agent_turn_with_file(
     low = filename.lower()
     if not (low.endswith(".docx") or low.endswith(".pdf") or low.endswith(".csv") or low.endswith(".txt")):
         raise HTTPException(status_code=400, detail="仅支持上传 .docx / .pdf / .csv / .txt 文件")
-    raw_bytes = await file.read()
+    raw_bytes = await file.read(MAX_UPLOAD_BYTES + 1)
     if len(raw_bytes) > MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail="文件超过 5MB 上限")
     if low.endswith(".csv"):
@@ -816,16 +811,8 @@ async def api_update_tenant_settings(req: TenantSettingsUpdateRequest) -> dict[s
 
 
 @app.post("/api/v2/settings/llm")
-async def api_update_llm_gateway(req: LLMGatewayUpdateRequest) -> dict[str, Any]:
-    cfg = update_llm_gateway_config(
-        provider=req.provider,
-        base_url=req.base_url,
-        api_key=req.api_key,
-        flagship_model=req.flagship_model,
-        fast_model=req.fast_model,
-        enabled=req.enabled,
-    )
-    return {"llm_gateway": cfg}
+async def retired_llm_update():
+    raise HTTPException(410, "密钥及地址仅由部署环境配置。请在管理页切换模型。")
 
 
 @app.post("/api/v2/settings/llm/test")
@@ -911,9 +898,18 @@ async def api_v3_clear_all_dossiers() -> dict[str, Any]:
     return {"ok": True, "cleared_count": clear_all_dossiers()}
 
 
+class FollowUpRequest(BaseModel):
+    token: str = Field(max_length=64)
+
+
+@app.post("/api/v3/worker/follow-up")
+def api_follow_up(req: FollowUpRequest):
+    return {"action_plan": follow_up(req.token)}
+
+
 @app.post("/api/v3/worker/consult")
 async def api_v3_worker_consult(req: WorkerConsultRequest) -> dict[str, Any]:
-    return await asyncio.to_thread(run_worker_consultation, req)
+    return await asyncio.to_thread(guided_consult, req)
 
 
 @app.post("/api/v3/worker/consult-with-file")
@@ -926,10 +922,13 @@ async def api_v3_worker_consult_with_file(
     task_focus: str = Form("auto"),
     ui_lang: str | None = Form(None),
     save_to_archive: bool = Form(True),
+    defer_guidance: bool = Form(False),
+    use_live_llm: bool = Form(False),
+    guidance_goal: str = Form("next"),
     file: UploadFile = File(...),
 ) -> dict[str, Any]:
     filename = file.filename or "upload.txt"
-    raw_bytes = await file.read()
+    raw_bytes = await file.read(MAX_UPLOAD_BYTES + 1)
     lang = ui_lang if ui_lang in ("en", "zh-HK", "zh-CN") else None
     if len(raw_bytes) > MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail={
@@ -971,8 +970,11 @@ async def api_v3_worker_consult_with_file(
         file_name=filename,
         file_text=ext["extracted_text"],
         save_to_archive=save_to_archive,
+        defer_guidance=defer_guidance,
+        use_live_llm=use_live_llm,
+        guidance_goal=guidance_goal if guidance_goal in ("evidence", "negotiation") else "next",
     )
-    res = await asyncio.to_thread(run_worker_consultation, consult_req)
+    res = await asyncio.to_thread(guided_consult, consult_req)
     res["extraction"] = {
         "extraction_status": ext["extraction_status"],
         "filename": filename,
@@ -1011,7 +1013,7 @@ async def api_v3_worker_contract_upload(
     file: UploadFile = File(...),
 ) -> dict[str, Any]:
     filename = file.filename or "contract.txt"
-    raw_bytes = await file.read()
+    raw_bytes = await file.read(MAX_UPLOAD_BYTES + 1)
     if len(raw_bytes) > MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail="文件超过 5MB 上限")
     ext = await asyncio.to_thread(extract_personal_document_honestly, filename, raw_bytes)
@@ -1032,13 +1034,17 @@ async def api_v3_worker_contract_upload(
 
 @app.post("/api/v3/worker/paycheck-check")
 async def api_v3_worker_paycheck_check(req: PaycheckEntryInput) -> dict[str, Any]:
-    return await asyncio.to_thread(run_personal_paycheck_check, req, True)
+    return await asyncio.to_thread(guided_paycheck, req)
 
 
 @app.post("/api/v3/worker/paycheck-check/upload")
 async def api_v3_worker_paycheck_upload(
     dossier_id: str = Form("wrk_default"),
     wage_period: str | None = Form(None),
+    defer_guidance: bool = Form(False),
+    ui_lang: str | None = Form(None),
+    use_live_llm: bool = Form(False),
+    guidance_goal: str = Form("next"),
     jurisdiction: str = Form("UNSET"),
     city: str | None = Form(None),
     contract_basic_salary: float | None = Form(None),
@@ -1056,7 +1062,7 @@ async def api_v3_worker_paycheck_upload(
     file: UploadFile = File(...),
 ) -> dict[str, Any]:
     filename = file.filename or "payslip.txt"
-    raw_bytes = await file.read()
+    raw_bytes = await file.read(MAX_UPLOAD_BYTES + 1)
     if len(raw_bytes) > MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail="文件超过 5MB 上限")
     clean_wp = (wage_period or "").strip() or None
@@ -1071,6 +1077,10 @@ async def api_v3_worker_paycheck_upload(
     inp = PaycheckEntryInput(
         dossier_id=dossier_id,
         wage_period=clean_wp,
+        defer_guidance=defer_guidance,
+        ui_lang=ui_lang if ui_lang in ("en", "zh-HK", "zh-CN") else None,
+        use_live_llm=use_live_llm,
+        guidance_goal=guidance_goal if guidance_goal in ("evidence", "negotiation") else "next",
         jurisdiction=eff_j,
         city=city,
         contract_basic_salary=contract_basic_salary,
@@ -1088,7 +1098,7 @@ async def api_v3_worker_paycheck_upload(
         raw_document_text=ext["extracted_text"],
         filename=filename,
     )
-    res = await asyncio.to_thread(run_personal_paycheck_check, inp, True)
+    res = await asyncio.to_thread(guided_paycheck, inp)
     res["extraction"] = {"extraction_status": ext["extraction_status"], "filename": filename, "message": ext["message"]}
     return res
 
@@ -1096,6 +1106,21 @@ async def api_v3_worker_paycheck_upload(
 @app.delete("/api/v3/worker/dossiers/{dossier_id}/paychecks/{wage_period}")
 async def api_v3_delete_paycheck_month(dossier_id: str, wage_period: str) -> dict[str, Any]:
     return {"ok": True, "removed": delete_paycheck_month(dossier_id, wage_period)}
+
+
+@app.post("/api/v3/worker/vip-preview.zip")
+def kit_preview(req: PersonalReportExportRequest):
+    case = get_dossier_if_exists(req.dossier_id)
+    if not case:
+        raise HTTPException(404, "empty")
+    if req.expected_version and req.expected_version != case.get("version"):
+        raise HTTPException(409, "version")
+    try:
+        data = build_kit(case, req.ui_lang)
+    except ValueError as exc:
+        raise HTTPException(409, "pending" if str(exc) == "pending" else "empty")
+    return Response(data, media_type="application/zip",
+                    headers={"Content-Disposition": 'attachment; filename="BayLabor-case-kit.zip"'})
 
 
 @app.post("/api/v3/worker/report.docx")
@@ -1139,6 +1164,7 @@ async def api_v3_worker_coach(req: WorkerCoachRequest) -> dict[str, Any]:
         req.user_reply,
         req.turn_index,
         req.use_live_llm,
+        req.ui_lang,
     )
 
 
@@ -1164,6 +1190,11 @@ async def api_v3_delete_reminder(dossier_id: str, reminder_id: str) -> dict[str,
     return {"ok": True, "removed": delete_dossier_reminder(dossier_id, reminder_id)}
 
 
+@app.get("/guides", response_class=HTMLResponse)
 @app.get("/", response_class=HTMLResponse)
-async def console_home() -> HTMLResponse:
-    return HTMLResponse(CONSOLE_HTML)
+async def console_home(request: Request) -> HTMLResponse:
+    space = (accounts.account(request) or "guest")[:16]
+    flags = f'data-space="{space}" data-auth="{int(bool(accounts.config()))}"'
+    available = get_public_llm_config()["api_key_configured"]
+    flags += f' data-model="{int(available)}"'
+    return HTMLResponse(CONSOLE_HTML.replace("<body>", "<body " + flags + ">", 1))

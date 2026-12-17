@@ -19,7 +19,14 @@ VerificationStatus = Literal["已核实", "条件性估算", "待补资料", "�
 FieldSource = Literal["user_input", "uploaded_document", "confirmed_by_user", "llm_extracted_unverified", "sample_demo"]
 
 
-class PaycheckEntryInput(BaseModel):
+class AdviceOptions(BaseModel):
+    defer_guidance: bool = False
+    ui_lang: Literal["zh-CN", "zh-HK", "en"] | None = None
+    use_live_llm: bool = False
+    guidance_goal: Literal["next", "evidence", "negotiation"] = "next"
+
+
+class PaycheckEntryInput(AdviceOptions):
     dossier_id: str = Field(..., min_length=1, max_length=80)
     wage_period: str | None = Field(
         default=None,
@@ -54,7 +61,7 @@ class PaycheckEntryInput(BaseModel):
     use_sample: bool = False
 
 
-class WorkerConsultRequest(BaseModel):
+class WorkerConsultRequest(AdviceOptions):
     dossier_id: str = Field(default="wrk_default", min_length=1, max_length=80)
     message: str = Field(..., min_length=1, max_length=12000)
     jurisdiction: WorkerJurisdiction = "UNSET"
@@ -68,7 +75,6 @@ class WorkerConsultRequest(BaseModel):
     use_sample: bool = False
     resume_pending: bool = False
     save_to_archive: bool = True
-    ui_lang: Literal["zh-CN", "zh-HK", "en"] | None = None
 
 
 class WorkerRegionUpdateRequest(BaseModel):
@@ -87,11 +93,10 @@ class WorkerContractCheckRequest(BaseModel):
     use_sample: bool = False
 
 
-class WorkerCoachRequest(BaseModel):
+class WorkerCoachRequest(AdviceOptions):
     dossier_id: str = Field(..., min_length=1, max_length=80)
     user_reply: str = Field(..., min_length=1, max_length=4000)
     turn_index: int = Field(default=1, ge=1, le=8)
-    use_live_llm: bool = True
 
 
 class OfferItemInput(BaseModel):

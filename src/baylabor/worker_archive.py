@@ -20,6 +20,9 @@ from __future__ import annotations
 import copy
 import re
 import uuid
+import time
+
+from .operations import owner
 from datetime import date, datetime, timezone
 from threading import Lock
 from typing import Any
@@ -36,8 +39,21 @@ CITY_ALIAS_MAP = {
 }
 
 _LOCK = Lock()
-_DOSSIERS: dict[str, dict[str, Any]] = {}
-_EPHEMERAL_SESSIONS: dict[str, dict[str, Any]] = {}
+_spaces = {}
+_last_sweep = 0.0
+
+
+def _stores():
+    """Called under _LOCK. Active state and archive are private to this browser."""
+    global _last_sweep
+    now = time.monotonic()
+    if now - _last_sweep > 300:
+        for k in [k for k, (_, _, touched) in _spaces.items() if touched < now - 86400]:
+            del _spaces[k]
+        _last_sweep = now
+    archived, active, _ = _spaces.get(owner.get(), ({}, {}, now))
+    _spaces[owner.get()] = archived, active, now
+    return archived, active
 
 
 def normalize_prc_city(raw_city: str | None) -> str | None:
@@ -173,6 +189,7 @@ def get_or_create_dossier(dossier_id: str) -> dict[str, Any]:
     """Return the archived dossier view (when save_consent=False, archived monetary summary stays None)."""
     did = (dossier_id or "wrk_default").strip() or "wrk_default"
     with _LOCK:
+        _DOSSIERS, _EPHEMERAL_SESSIONS = _stores()
         if did not in _DOSSIERS:
             _DOSSIERS[did] = _new_dossier(did)
         return copy.deepcopy(_DOSSIERS[did])
@@ -182,6 +199,7 @@ def get_working_dossier(dossier_id: str) -> dict[str, Any]:
     """Return the active working session state (used by advisor, coach & DOCX export so screen == export!)."""
     did = (dossier_id or "wrk_default").strip() or "wrk_default"
     with _LOCK:
+        _DOSSIERS, _EPHEMERAL_SESSIONS = _stores()
         base = _DOSSIERS.setdefault(did, _new_dossier(did))
         sess = _EPHEMERAL_SESSIONS.get(did)
         if sess is None:
@@ -198,6 +216,7 @@ def get_dossier_if_exists(dossier_id: str) -> dict[str, Any] | None:
     if not did:
         return None
     with _LOCK:
+        _DOSSIERS, _EPHEMERAL_SESSIONS = _stores()
         if did not in _DOSSIERS and did not in _EPHEMERAL_SESSIONS:
             return None
         base = _DOSSIERS.get(did)
@@ -213,6 +232,7 @@ def get_dossier_if_exists(dossier_id: str) -> dict[str, Any] | None:
 
 def list_dossiers() -> list[dict[str, Any]]:
     with _LOCK:
+        _DOSSIERS, _EPHEMERAL_SESSIONS = _stores()
         items = []
         for d in _DOSSIERS.values():
             items.append({
@@ -246,6 +266,7 @@ def set_dossier_save_consent(dossier_id: str, save_consent: bool) -> dict[str, A
     """
     did = (dossier_id or "wrk_default").strip() or "wrk_default"
     with _LOCK:
+        _DOSSIERS, _EPHEMERAL_SESSIONS = _stores()
         d = _DOSSIERS.setdefault(did, _new_dossier(did))
         sess = _EPHEMERAL_SESSIONS.get(did)
         if sess is None:
@@ -288,6 +309,7 @@ def update_dossier_region(
     did = (dossier_id or "wrk_default").strip() or "wrk_default"
     norm_city = normalize_prc_city(city) if jurisdiction == "PRC" else None
     with _LOCK:
+        _DOSSIERS, _EPHEMERAL_SESSIONS = _stores()
         d = _DOSSIERS.setdefault(did, _new_dossier(did))
         sess = _EPHEMERAL_SESSIONS.setdefault(did, copy.deepcopy(d))
 
@@ -358,6 +380,7 @@ def save_dossier_state(
     """Update active working session ALWAYS; persist to `_DOSSIERS` archive ONLY when consent allows."""
     did = (dossier_id or "wrk_default").strip() or "wrk_default"
     with _LOCK:
+        _DOSSIERS, _EPHEMERAL_SESSIONS = _stores()
         d = _DOSSIERS.setdefault(did, _new_dossier(did))
         sess = _EPHEMERAL_SESSIONS.setdefault(did, copy.deepcopy(d))
 
@@ -396,6 +419,7 @@ def withdraw_dossier_confirmations(dossier_id: str, field_keys: list[str]) -> di
     """
     did = (dossier_id or "wrk_default").strip() or "wrk_default"
     with _LOCK:
+        _DOSSIERS, _EPHEMERAL_SESSIONS = _stores()
         d = _DOSSIERS.setdefault(did, _new_dossier(did))
         sess = _EPHEMERAL_SESSIONS.setdefault(did, copy.deepcopy(d))
 
@@ -450,6 +474,7 @@ def add_dossier_reminder(
         "created_at_utc": _now_iso(),
     }
     with _LOCK:
+        _DOSSIERS, _EPHEMERAL_SESSIONS = _stores()
         d = _DOSSIERS.setdefault(did, _new_dossier(did))
         d["reminders"].append(rem)
         d["updated_at_utc"] = _now_iso()
@@ -461,6 +486,7 @@ def add_dossier_reminder(
 def delete_dossier_reminder(dossier_id: str, reminder_id: str) -> bool:
     did = (dossier_id or "wrk_default").strip() or "wrk_default"
     with _LOCK:
+        _DOSSIERS, _EPHEMERAL_SESSIONS = _stores()
         d = _DOSSIERS.get(did)
         if not d:
             return False
@@ -475,6 +501,7 @@ def delete_dossier_reminder(dossier_id: str, reminder_id: str) -> bool:
 def delete_paycheck_month(dossier_id: str, wage_period: str) -> bool:
     did = (dossier_id or "wrk_default").strip() or "wrk_default"
     with _LOCK:
+        _DOSSIERS, _EPHEMERAL_SESSIONS = _stores()
         removed = False
         for store in (_DOSSIERS, _EPHEMERAL_SESSIONS):
             d = store.get(did)
@@ -487,6 +514,7 @@ def delete_paycheck_month(dossier_id: str, wage_period: str) -> bool:
 def delete_dossier(dossier_id: str) -> bool:
     did = (dossier_id or "").strip()
     with _LOCK:
+        _DOSSIERS, _EPHEMERAL_SESSIONS = _stores()
         r1 = _DOSSIERS.pop(did, None) is not None
         r2 = _EPHEMERAL_SESSIONS.pop(did, None) is not None
         return r1 or r2
@@ -494,6 +522,7 @@ def delete_dossier(dossier_id: str) -> bool:
 
 def clear_all_dossiers() -> int:
     with _LOCK:
+        _DOSSIERS, _EPHEMERAL_SESSIONS = _stores()
         n = max(len(_DOSSIERS), len(_EPHEMERAL_SESSIONS))
         _DOSSIERS.clear()
         _EPHEMERAL_SESSIONS.clear()

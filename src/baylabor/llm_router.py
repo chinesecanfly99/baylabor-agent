@@ -7,13 +7,15 @@
 from __future__ import annotations
 
 import json
-import os
+import sqlite3
+import urllib.error
 import time
 import urllib.request
 from typing import Any
 
 from dotenv import load_dotenv
 
+from . import operations as ops
 from .platform_settings import get_runtime_llm_credentials
 
 load_dotenv()
@@ -28,41 +30,61 @@ def call_chat_json(system_prompt: str, user_payload: str, tier: str = "flagship"
     cfg = resolve_llm_config(tier=tier)
     if cfg is None:
         return None, "deterministic_fallback"
-    payload_dict: dict[str, Any] = {
-        "model": cfg["model"],
-        "temperature": 0.2 if tier == "flagship" else 0.0,
-        "max_tokens": 700 if tier == "flagship" else 420,
-        "messages": [
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": user_payload},
-        ],
-    }
-    if "dashscope" in cfg["base_url"]:
-        low_model = cfg["model"].lower()
-        if "thinking" not in low_model and "qwq" not in low_model:
-            payload_dict["enable_thinking"] = False
-    else:
-        payload_dict["response_format"] = {"type": "json_object"}
-    body = json.dumps(payload_dict).encode("utf-8")
-    req = urllib.request.Request(
-        f"{cfg['base_url']}/chat/completions",
-        data=body,
-        headers={"Content-Type": "application/json", "Authorization": f"Bearer {cfg['api_key']}"},
-        method="POST",
-    )
+    cfg = dict(cfg)
     try:
+        call_id, refused = ops.reserve(cfg, tier)
+    except (OSError, sqlite3.Error, ValueError):
+        return None, "meter_unavailable"
+    if call_id is None:
+        return None, refused
+    started, result, usage = time.monotonic(), "unavailable", {}
+    try:
+        payload = {
+            "model": cfg["model"],
+            "temperature": 0.2 if tier == "flagship" else 0.0,
+            "max_tokens": 700 if tier == "flagship" else 420,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_payload},
+            ],
+        }
+        if cfg["provider"] == "deepseek":
+            payload["thinking"] = {"type": "disabled"}
+        if "dashscope" in cfg["base_url"]:
+            if not any(x in cfg["model"].lower() for x in ("thinking", "qwq")):
+                payload["enable_thinking"] = False
+        else:
+            payload["response_format"] = {"type": "json_object"}
+        req = urllib.request.Request(
+            f"{cfg['base_url']}/chat/completions", data=json.dumps(payload).encode(),
+            headers={"Content-Type": "application/json", "Authorization": f"Bearer {cfg['api_key']}"},
+            method="POST",
+        )
         with urllib.request.urlopen(req, timeout=timeout) as resp:
-            raw = json.loads(resp.read().decode("utf-8"))
+            result = "invalid_json"
+            raw = json.loads(resp.read(256_000))
+        if isinstance(raw.get("usage"), dict):
+            usage = raw["usage"]
         content = str(raw["choices"][0]["message"]["content"]).strip()
         if content.startswith("```"):
             content = content.strip("`").removeprefix("json").strip()
-        start_i = content.find("{")
-        end_i = content.rfind("}")
-        if start_i != -1 and end_i != -1:
-            content = content[start_i : end_i + 1]
-        return json.loads(content), "live"
-    except Exception:
-        return None, "deterministic_fallback"
+        obj = json.loads(content)
+        if not isinstance(obj, dict):
+            return None, result
+        result = "ok"
+        return obj, "live"
+    except urllib.error.HTTPError as exc:
+        result = f"http_{exc.code}"
+    except TimeoutError:
+        result = "timeout"
+    except (ValueError, TypeError, IndexError, KeyError, AttributeError, OSError):
+        pass
+    finally:
+        try:
+            ops.finish(call_id, cfg, result, started, usage)
+        except (OSError, sqlite3.Error):
+            pass  # Reservation remains counted, even if final telemetry is unavailable.
+    return None, "deterministic_fallback"
 
 
 def run_adversarial_rehearsal_turn(
