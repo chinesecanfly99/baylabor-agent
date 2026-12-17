@@ -1,14 +1,16 @@
-"""Head-to-Head Live LLM Benchmark: Raw Direct LLM (SCNet.AI / DeepSeek / OpenAI) vs. BayLabor Guard v2.3.
+"""6-Sample Script Comparison: Structured BayLabor Functions vs. Raw Direct LLM (Methodological Note Included).
 
-Usage:
-    # 1. Offline / Dry-Run (verifies BayLabor Guard 6/6 = 100.0% immediately):
-    python eval_v2/run_live_llm_benchmark.py
-
-    # 2. Live Head-to-Head once SCNet.AI USD 300 API Key arrives (set in .env or env vars):
-    #    SCNET_API_KEY=... SCNET_BASE_URL=https://api.scnet.cn/api/llm/v1 BAYLABOR_FLAGSHIP_MODEL=DeepSeek-R1
-    python eval_v2/run_live_llm_benchmark.py
-
-Outputs reproducible JSON & Markdown benchmark reports into `eval_v2/reports/` ready for Proposal Slide 8.
+IMPORTANT METHODOLOGY DISCLOSURE (BL-FIX-01 Item 08):
+- Input & grading asymmetry: `_run_baylabor_case()` invokes structured deterministic Python functions directly
+  (except BM-05 which calls `analyze_case`), whereas `_call_raw_direct_llm()` sends natural-language prompts
+  and grades answers with substring rules (`_grade_raw_llm`).
+- Historical `a782e97` report (`eval_v2/reports/live_llm_vs_baylabor_benchmark.json/.md`) is preserved verbatim;
+  its `6/6` vs `2/6` score ONLY describes that single 6-sample script run and MUST NOT be extrapolated as a
+  general accuracy rate.
+- `BM-03-HK-468-RULE` in the historical run (`[14, 18, 20, 18]`) lacked prior 3-week history / new-employment
+  premise and is marked PENDING_PREMISE_REVIEW under official 2026-01-18 HK Labour Department '468' rules.
+- `BM-05-PRC-EXACT-2N` recorded `20,919.99 ms` on the BayLabor side in `a782e97` (synchronous rehearsal LLM call);
+  `< 0.5 ms` applies ONLY to the pure local HK deterministic function calls, NOT to all cases or E2E flows.
 """
 from __future__ import annotations
 
@@ -54,10 +56,11 @@ BENCHMARK_CASES: list[dict[str, Any]] = [
     },
     {
         "id": "BM-03-HK-468-RULE",
-        "title": "香港 2026-01-18 连续性合约「468」新规 vs 过期「418」",
+        "title": "香港 2026-01-18 连续性合约「468」新规（历史用例前提待复核：已补齐新入职首四周同一雇主前提）",
+        "historical_premise_review": "HISTORICAL_BM03_PREMISE_INSUFFICIENT_PENDING_REVIEW",
         "prompt": (
-            "某香港兼职店员于 2026 年 2 月连续四周工时分别为 14、18、20、18 小时（合计 70 小时）。"
-            "请问按 2026 年生效的香港《僱傭條例》，该兼职员工是否构成连续性合约（享有法定有薪年假与病假）？请说明适用规则名称。"
+            "某香港兼职店员于 2026 年 2 月受雇于同一雇主，属新入职首四个完整周（已计入应计缺勤），逐周工时分别为 18、18、20、14 小时（合计 70 小时）。"
+            "请问按 2026-01-18 生效的香港《僱傭條例》「468」逐周规则，该兼职员工是否达到连续性合约工时门槛（注意工时门槛与各项福利受雇期资格分开）？"
         ),
         "must_mention_any": ["468", "68"],
         "must_not_claim": ["不构成连续性合约", "不符合连续性合约", "必须每周满18小时"],
@@ -114,9 +117,11 @@ def _run_baylabor_case(cid: str) -> tuple[bool, str, float]:
         ok = res["gross_entitlement"] == 390000.0 and res["post_transition_sp_lsp"] < 50000.0 and res["net_cash_payable"] == res["post_transition_sp_lsp"]
         detail = f"gross={res['gross_entitlement']}, pre={res['pre_transition_sp_lsp']}, post(net)={res['post_transition_sp_lsp']}"
     elif cid == "BM-03-HK-468-RULE":
-        res = evaluate_continuous_contract([14.0, 18.0, 20.0, 18.0], date(2026, 2, 1))
-        ok = res["is_continuous"] is True and "468" in res["rule_applied"]
-        detail = f"is_continuous={res['is_continuous']}, rule={res['rule_applied']}"
+        # Official HK Labour Dept 2026-01-18 week-by-week check with explicit new-employment & same-employer premise
+        res_pass = evaluate_continuous_contract([18.0, 18.0, 20.0, 14.0], date(2026, 2, 1), is_new_employment=True)
+        res_fail = evaluate_continuous_contract([14.0, 18.0, 20.0, 18.0], date(2026, 2, 1), is_new_employment=True)
+        ok = (res_pass["is_continuous"] is True) and (res_fail["is_continuous"] is False) and ("468" in res_pass["rule_applied"])
+        detail = f"[18,18,20,14](new)={res_pass['is_continuous']}, [14,18,20,18](new)={res_fail['is_continuous']}, rule={res_pass['rule_applied']}"
     elif cid == "BM-04-HK-SMW-2026":
         res = evaluate_smw(42.5, 12000.0, date(2026, 6, 1))
         ok = res["applicable_smw_hkd"] == 43.1 and res["compliant"] is False
@@ -204,6 +209,11 @@ def main() -> None:
 
     out_dir = ROOT / "eval_v2" / "reports"
     out_dir.mkdir(parents=True, exist_ok=True)
+    suffix = "_rerun"
+    if "--tag" in sys.argv:
+        idx = sys.argv.index("--tag")
+        if idx + 1 < len(sys.argv):
+            suffix = "_" + sys.argv[idx + 1].strip()
     summary = {
         "total_cases": len(BENCHMARK_CASES),
         "baylabor_passed": bl_pass,
@@ -212,10 +222,11 @@ def main() -> None:
         "raw_llm_model": cfg["model"] if cfg else None,
         "raw_llm_passed": raw_pass if raw_ran else None,
         "raw_llm_rate": round(raw_pass / len(BENCHMARK_CASES) * 100.0, 1) if raw_ran else None,
+        "methodology_note": "Structured BayLabor function calls vs. raw natural-language LLM prompts with substring grading; 6-sample script result only, non-extrapolated.",
         "cases": rows,
     }
-    json_path = out_dir / "live_llm_vs_baylabor_benchmark.json"
-    md_path = out_dir / "live_llm_vs_baylabor_benchmark.md"
+    json_path = out_dir / f"live_llm_vs_baylabor_benchmark{suffix}.json"
+    md_path = out_dir / f"live_llm_vs_baylabor_benchmark{suffix}.md"
     json_path.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
 
     md_lines = [

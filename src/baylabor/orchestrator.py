@@ -44,9 +44,14 @@ from .schemas import (
 
 
 HK_SIGNALS_RE = re.compile(
-    r"(?:香港|Hong\s*Kong|HKD|HK\$|港币|港幣|強積金|强积金|MPF|Cap\.?\s*57|僱傭條例|雇佣条例|遣散費|遣散费|長期服務金|长期服务金|勞資審裁處|劳资审裁处|代通知金|468|418)",
+    r"(?:香港|Hong\s*Kong|HKD|HK\$|港币|港幣|強積金|强积金|MPF|Cap\.?\s*57|Cap\.?\s*608|僱傭條例|雇佣条例|遣散費|遣散费|長期服務金|长期服务金|勞資審裁處|劳资审裁处|代通知金|468|418)",
     re.IGNORECASE,
 )
+PRC_SIGNALS_RE = re.compile(
+    r"(?:深圳|广州|廣州|北京|上海|杭州|内地|內地|大陆|大陸|中国内地|RMB|CNY|人民币|人民幣|劳动合同法|勞動合同法|劳动仲裁|勞動仲裁|仲裁委|仲裁裁决|二倍工资|二倍工資|2N|社保|社会保险|公积金|公積金|经济补偿|經濟補償|赔偿金|賠償金|工伤认定|工傷認定|带薪年假|未签书面合同|没签书面合同|口头辞退)",
+    re.IGNORECASE,
+)
+PRC_CITY_RE = re.compile(r"(北京|上海|广州|廣州|深圳|杭州)")
 
 # Tenant- & policy-version-isolated in-memory TTL cache (prevents cross-tenant data leakage!)
 _CACHE: dict[str, tuple[float, AnalyzeResponse]] = {}
@@ -73,9 +78,17 @@ def detect_jurisdiction(req: AnalyzeRequest, masked_story: str) -> str:
         return req.jurisdiction
     if req.hk_input is not None:
         return "HK"
-    if HK_SIGNALS_RE.search(masked_story):
+    if req.city:
+        return "PRC"
+    has_hk = bool(HK_SIGNALS_RE.search(masked_story))
+    has_prc = bool(PRC_SIGNALS_RE.search(masked_story))
+    if has_hk and has_prc:
+        return "AMBIGUOUS"
+    if has_hk:
         return "HK"
-    return "PRC"
+    if has_prc:
+        return "PRC"
+    return "UNSPECIFIED"
 
 
 def _infer_hk_input_from_text(masked_story: str, merged_fields: dict[str, Any], today: date) -> HKCaseInput | None:
@@ -93,6 +106,7 @@ def _infer_hk_input_from_text(masked_story: str, merged_fields: dict[str, Any], 
         reason = "resignation_normal"
 
     attempt_offset = bool(re.search(r"(?:全部对冲|全部對沖|用强制MPF对冲转制后|offset\s+post)", masked_story, re.IGNORECASE))
+    has_var = bool(re.search(r"(?:不规律佣金|浮动佣金|浮動佣金|无薪假|病假剔除|产假剔除|工伤假|disregarded)", masked_story, re.IGNORECASE))
     return HKCaseInput(
         hire_date=date.fromisoformat(str(hire_str)),
         termination_date=date.fromisoformat(str(term_str)),
@@ -100,6 +114,7 @@ def _infer_hk_input_from_text(masked_story: str, merged_fields: dict[str, Any], 
         last_monthly_wage_hkd=float(wage),
         employer_mandatory_mpf_hkd=float(merged_fields.get("employer_mandatory_mpf_hkd") or 0.0),
         unused_annual_leave_days=float(merged_fields.get("unused_annual_leave_days") or 0.0),
+        has_variable_pay_or_disregarded_periods=has_var,
         employer_attempts_post_mpf_offset=attempt_offset,
     )
 
@@ -119,6 +134,47 @@ def analyze_case(req: AnalyzeRequest) -> AnalyzeResponse:
     vault = EphemeralPrivacyVault()
     masked_story = vault.sanitize_and_mask(req.story)
     jurisdiction = detect_jurisdiction(req, masked_story)
+    if jurisdiction in ("AMBIGUOUS", "UNSPECIFIED"):
+        from .platform_settings import get_tenant_settings
+        pref = get_tenant_settings().get("default_jurisdiction", "HK")
+        pii_report = vault.build_report(masked_story)
+        stage_ms["L0_security_and_pii_vault"] = round((time.perf_counter() - t0) * 1000, 2)
+        total_ms = round((time.perf_counter() - t_start) * 1000, 2)
+        msg = (
+            "检测到案情同时包含香港与内地两地线索，存在法域冲突；系统不自动选边，请明确指定适用法域（香港 Cap.57 或 内地大湾区）。"
+            if jurisdiction == "AMBIGUOUS"
+            else f"当前输入未明确工作地或适用法域（租户默认偏好为 {pref}，但偏好不等于本案已核实事实），请先明确香港或内地（及具体城市）后再测算。"
+        )
+        return AnalyzeResponse(
+            status="need_more",
+            jurisdiction="UNKNOWN",
+            role=req.role,
+            currency="HKD" if pref == "HK" else "CNY",
+            headline_summary=msg,
+            action_checklist=[
+                "请明确本案适用法域：香港《僱傭條例》（Cap. 57）或中国内地《劳动合同法》（并指明城市）",
+                "如属港深双重雇佣或跨境派驻，请说明签约主体与实际工作地",
+            ],
+            complexity_escalation=detect_complex_escalation(masked_story),
+            audit=TraceAuditRecord(
+                trace_id=trace_id,
+                tenant_id=req.tenant_id,
+                role=req.role,
+                jurisdiction_resolved="OUT_OF_SCOPE",
+                policy_version="PENDING_JURISDICTION",
+                policy_expired_warning=False,
+                fast_path_hit=True,
+                cache_hit=False,
+                llm_mode="fast_path_zero_llm",
+                stage_latencies_ms=stage_ms,
+                total_latency_ms=total_ms,
+                estimated_cost_hkd=0.0,
+                mcp_tools_invoked=["check_jurisdiction_and_gates"],
+                pii_vault=pii_report,
+                guardrail=GuardrailVerdict(passed=True, layer1_passed=True, layer2_semantic_passed=True),
+            ),
+        )
+
     pol_meta = check_policy_freshness(jurisdiction, city_key=req.city, today=today)
     policy_version = pol_meta["policy_version"]
     stage_ms["L0_security_and_pii_vault"] = round((time.perf_counter() - t0) * 1000, 2)
@@ -268,14 +324,18 @@ def analyze_case(req: AnalyzeRequest) -> AnalyzeResponse:
     if jurisdiction == "HK":
         hk_inp = req.hk_input
         if hk_inp is not None and req.confirmed_overrides:
-            # Apply confirmed human overrides cleanly to HKCaseInput
+            # Apply ALL confirmed human overrides cleanly to HKCaseInput
             upd = hk_inp.model_dump()
-            if "monthly_wage" in req.confirmed_overrides:
+            if req.confirmed_overrides.get("monthly_wage") not in (None, ""):
                 upd["last_monthly_wage_hkd"] = float(req.confirmed_overrides["monthly_wage"])
-            if "employer_mandatory_mpf_hkd" in req.confirmed_overrides:
+            if req.confirmed_overrides.get("employer_mandatory_mpf_hkd") not in (None, ""):
                 upd["employer_mandatory_mpf_hkd"] = float(req.confirmed_overrides["employer_mandatory_mpf_hkd"])
-            if "unused_annual_leave_days" in req.confirmed_overrides:
+            if req.confirmed_overrides.get("unused_annual_leave_days") not in (None, ""):
                 upd["unused_annual_leave_days"] = float(req.confirmed_overrides["unused_annual_leave_days"])
+            if req.confirmed_overrides.get("hire_date") not in (None, ""):
+                upd["hire_date"] = date.fromisoformat(str(req.confirmed_overrides["hire_date"]))
+            if req.confirmed_overrides.get("termination_date") not in (None, ""):
+                upd["termination_date"] = date.fromisoformat(str(req.confirmed_overrides["termination_date"]))
             hk_inp = HKCaseInput(**upd)
         elif hk_inp is None:
             hk_inp = _infer_hk_input_from_text(masked_story, merged_fields, today)
@@ -544,6 +604,7 @@ def analyze_case(req: AnalyzeRequest) -> AnalyzeResponse:
                 masked_user_msg_xml=vault.wrap_untrusted(headline, "summary"),
                 history=[],
                 turn_index=1,
+                use_live_llm=False,
             ))
         stage_ms["L4_adversarial_and_drafting"] = round((time.perf_counter() - t4) * 1000, 2)
 

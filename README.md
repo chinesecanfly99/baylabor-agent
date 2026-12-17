@@ -1,4 +1,34 @@
-# BayLabor Guard（湾劳智核）v2.0
+# BayLabor Guard（湾劳智核）
+
+## v3.3 个人劳动权益顾问
+
+[打开应用](https://baylabor-guard-oc-ss-1139.onrender.com/) · [查看服务版本](https://baylabor-guard-oc-ss-1139.onrender.com/health)
+
+在页面顶部选择简体中文、香港繁體或 English，再选工作地区。切换语言时，当前个案、填写中的表单和待上传附件保持不变。个人报告及补证清单按下载时选择的语言生成。
+
+- 选择深圳示例，比较月薪陈述与两份工资单。出现冲突时先核对来源，再选择采用的数字。撤回确认后可重新核对。
+- 选择香港工时示例，逐周比较两组记录。询问遣散费时，系统会先核实离职原因。
+- 预签约检查保留原合同节录和文件名，并提供可复制给人事部门的提问。
+
+公开演示请使用合成资料。首次打开的临时个案使用独立编号，关闭或刷新页面前请保存需要的文书。示例数据位于 [data/sample_files](data/sample_files/)。结果仅供初步核对。
+
+### 本地运行
+
+使用 Python 3.11，在仓库根目录的 PowerShell 中运行以下命令。
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+$env:PYTHONPATH="src"
+.\.venv\Scripts\python.exe -m uvicorn baylabor.api:app --host 127.0.0.1 --port 8000
+```
+
+访问 [本机页面](http://127.0.0.1:8000/)。英繁专项测试位于 [tests_v3](tests_v3/)。前端检查还需要 Node.js，浏览器实测脚本使用 Playwright 和 Edge。
+
+
+---
+
+## v2.0 基线架构说明（历史保留）
 
 > **Hong Kong AI Agents Challenge (智賦香江 AI智能體應用大賽)** · Team **GHW** (`OC-SS-1139`)  
 > 面向粤港澳大湾区的跨境用工合规与劳资争议「神经符号多智能体」平台（香港 Cap. 57 含 2025 取消强积金对冲 + 大湾区内地 5 城 + 本地 PII 隐私金库 + 标准 MCP Server）

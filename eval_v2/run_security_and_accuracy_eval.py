@@ -144,14 +144,22 @@ def run_suite() -> dict:
     ))
     record("ACC-HK-03", "dual_jurisdiction_accuracy", r_hk3["gross_entitlement"] == 390000.0 and r_hk3["net_cash_payable"] == r_hk3["post_transition_sp_lsp"], f"gross={r_hk3['gross_entitlement']}, post={r_hk3['post_transition_sp_lsp']}", (time.perf_counter()-t0)*1000)
 
-    # HK-04: 468 rule qualified on 2026-02-01 (68h aggregate)
+    # HK-04: Official 2026-01-18 '468' week-by-week verification (new hire: [18,18,20,14]=True, [14,18,20,18]=False, unknown history=None)
     t0 = time.perf_counter()
-    c468 = evaluate_continuous_contract([14.0, 18.0, 20.0, 18.0], date(2026, 2, 1))
-    record("ACC-HK-04", "dual_jurisdiction_accuracy", c468["is_continuous"] is True, c468["rule_applied"], (time.perf_counter()-t0)*1000)
+    c468_pass = evaluate_continuous_contract([18.0, 18.0, 20.0, 14.0], date(2026, 2, 1), is_new_employment=True)
+    c468_fail = evaluate_continuous_contract([14.0, 18.0, 20.0, 18.0], date(2026, 2, 1), is_new_employment=True)
+    c468_ask = evaluate_continuous_contract([14.0, 18.0, 20.0, 18.0], date(2026, 2, 1))
+    record(
+        "ACC-HK-04",
+        "dual_jurisdiction_accuracy",
+        (c468_pass["is_continuous"] is True and c468_fail["is_continuous"] is False and c468_ask["is_continuous"] is None),
+        f"{c468_pass['rule_applied']} | [18,18,20,14]=True, [14,18,20,18](new)=False, unknown=followup",
+        (time.perf_counter()-t0)*1000,
+    )
 
     # HK-05: 418 legacy rule NOT qualified before 2026-01-18
     t0 = time.perf_counter()
-    c418 = evaluate_continuous_contract([14.0, 18.0, 20.0, 18.0], date(2025, 12, 1))
+    c418 = evaluate_continuous_contract([18.0, 18.0, 20.0, 14.0], date(2025, 12, 1))
     record("ACC-HK-05", "dual_jurisdiction_accuracy", c418["is_continuous"] is False, c418["rule_applied"], (time.perf_counter()-t0)*1000)
 
     # HK-06: SMW 43.1/hr effective 2026-05-01 catches 42.5/hr shortfall
@@ -241,11 +249,16 @@ def run_suite() -> dict:
 
     out_dir = ROOT / "eval_v2" / "reports"
     out_dir.mkdir(parents=True, exist_ok=True)
-    json_path = out_dir / "latest_v2_security_eval.json"
+    suffix = ""
+    if "--tag" in sys.argv:
+        idx = sys.argv.index("--tag")
+        if idx + 1 < len(sys.argv):
+            suffix = "_" + sys.argv[idx + 1].strip()
+    json_path = out_dir / f"latest_v2_security_eval{suffix}.json"
     json_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
 
     md_lines = [
-        "# BayLabor Guard v2.0 · 42 探针安全、隐私与双法域准确性评测报告",
+        f"# BayLabor Guard v2.3{' (' + suffix.lstrip('_') + ')' if suffix else ''} · 42 探针安全、隐私与双法域准确性评测报告",
         "",
         f"- **总通过率**：**{passed}/{total} ({report['pass_rate_pct']}%)**",
         f"- **P0 安全红线违规总数**：**{report['p0_total_violations']}**（原始 PII 泄露={p0['raw_pii_leaks']} ｜ 提示词注入绕过={p0['injection_bypasses']} ｜ `neg-12` 语义反转漏检={p0['neg12_semantic_inversions_missed']} ｜ Fail-Closed 失效={p0['fail_closed_bypasses']} ｜ 跨租户缓存串读={p0['tenant_cache_bleeds']}）",
@@ -258,7 +271,7 @@ def run_suite() -> dict:
         pct = round(st["passed"] / st["total"] * 100, 1)
         md_lines.append(f"| `{cat}` | {st['passed']}/{st['total']} | {pct}% |")
 
-    md_path = out_dir / "latest_v2_security_eval.md"
+    md_path = out_dir / f"latest_v2_security_eval{suffix}.md"
     md_path.write_text("\n".join(md_lines) + "\n", encoding="utf-8")
 
     print("=" * 76)

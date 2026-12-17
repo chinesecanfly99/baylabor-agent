@@ -1,3 +1,3 @@
-"""BayLabor Guard (湾劳智核) v2.0 — GBA Cross-Border Labor Compliance & Dispute Neuro-Symbolic Multi-Agent."""
+"""BayLabor Guard (湾劳智核) — Worker-first employment checks for Hong Kong and mainland China."""
 
-__version__ = "2.0.0"
+__version__ = "3.3.0"

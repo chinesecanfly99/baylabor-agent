@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import time
 from collections import defaultdict, deque
 from typing import Any
@@ -30,6 +31,7 @@ from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
+from . import __version__
 from .audit_store import list_audit_events, record_module_audit_event
 from .contract_redliner import (
     SAMPLE_HK_LEGACY_CONTRACT,
@@ -39,6 +41,8 @@ from .contract_redliner import (
 from .crossborder_tco import build_hr_compliance_calendar, compare_hk_vs_sz_tco
 from .docx_exporter import (
     build_approval_sheet_docx,
+    build_missing_evidence_checklist_docx,
+    build_personal_rights_report_docx,
     build_revised_contract_docx,
     build_termination_letter_docx,
 )
@@ -78,12 +82,49 @@ from .supervisor_agent import run_pre_payroll_gateway, run_supervisor_turn
 from .thread_store import delete_thread_state
 from .ui_html import CONSOLE_HTML
 from .war_room import run_three_agent_war_room
+from .worker_advisor import run_worker_consultation
+from .worker_archive import (
+    SUPPORTED_PRC_CITIES,
+    add_dossier_reminder,
+    clear_all_dossiers,
+    delete_dossier,
+    delete_dossier_reminder,
+    delete_paycheck_month,
+    get_dossier_if_exists,
+    get_or_create_dossier,
+    list_dossiers,
+    save_dossier_state,
+    set_dossier_save_consent,
+    update_dossier_region,
+    withdraw_dossier_confirmations,
+)
+from .worker_coach import run_worker_negotiation_coach
+from .worker_contract_check import (
+    SAMPLE_WORKER_CONTRACT_HK,
+    SAMPLE_WORKER_CONTRACT_PRC,
+    analyze_worker_contract,
+)
+from .worker_offer import compare_personal_offers
+from .worker_paycheck_check import (
+    extract_personal_document_honestly,
+    run_personal_paycheck_check,
+)
+from .worker_schemas import (
+    OfferCompareRequest,
+    PaycheckEntryInput,
+    PersonalReportExportRequest,
+    ReminderCreateRequest,
+    WorkerCoachRequest,
+    WorkerConsultRequest,
+    WorkerContractCheckRequest,
+    WorkerRegionUpdateRequest,
+)
 
 
 app = FastAPI(
-    title="BayLabor Guard (湾劳智核) v2.0 API",
-    description="GBA Cross-Border Labor Compliance & Dispute Neuro-Symbolic Multi-Agent Platform",
-    version="2.0.0",
+    title=f"BayLabor Guard (湾劳智核) v{__version__.rsplit('.', 1)[0]} — Worker-First Personal AI Labor Rights Advisor",
+    description="个人 AI 劳动权益顾问（香港 Cap.57/608 + 中国内地 5 城）｜公司有 HR，你也应该有。",
+    version=__version__,
 )
 
 _RATE_BUCKETS: dict[str, deque[float]] = defaultdict(deque)
@@ -158,20 +199,24 @@ class IngestCaseRequest(BaseModel):
 class ContractRedlineRequest(BaseModel):
     raw_text: str = Field(..., min_length=5, max_length=80000)
     filename: str = Field(default="contract.txt", max_length=200)
+    jurisdiction: str = Field(default="AUTO", pattern="^(AUTO|HK|PRC)$")
     tenant_id: str = Field(default="demo_sme_hk", max_length=64)
 
 
 class RosterScanRequest(BaseModel):
-    csv_text: str = Field(..., min_length=5, max_length=200000)
+    csv_text: str = Field(..., max_length=200000)
+    default_jurisdiction: str | None = Field(default=None, pattern="^(HK|PRC)$")
+    ref_date: str | None = Field(default=None, max_length=20)
     tenant_id: str = Field(default="demo_sme_hk", max_length=64)
 
 
 class WarRoomRequest(BaseModel):
     jurisdiction: str = Field(default="HK", pattern="^(HK|PRC)$")
     user_side: str = Field(default="hr_compliance", pattern="^(hr_compliance|worker_rights)$")
-    story: str = Field(default="香港裁员与强积金对冲谈判沙盘推演", max_length=6000)
+    story: str = Field(default="", max_length=6000)
     hk_input: HKCaseInput | None = None
     prc_total_cny: float | None = Field(default=None, ge=0.0)
+    use_sample: bool = False
     tenant_id: str = Field(default="demo_sme_hk", max_length=64)
 
 
@@ -186,16 +231,21 @@ class AgentTurnRequest(BaseModel):
     message: str = Field(..., min_length=1, max_length=12000)
     mode: str = Field(default="enterprise_copilot", pattern="^(enterprise_copilot|worker_chat)$")
     role: str = Field(default="hr_compliance", pattern="^(hr_compliance|worker_rights)$")
+    jurisdiction: str = Field(default="AUTO", pattern="^(AUTO|HK|PRC)$")
     file_name: str | None = Field(default=None, max_length=200)
     file_text: str | None = Field(default=None, max_length=120000)
     confirmed_overrides: dict[str, Any] = Field(default_factory=dict)
     tenant_id: str = Field(default="demo_sme_hk", max_length=64)
     thread_id: str | None = Field(default=None, max_length=80)
+    use_sample: bool = False
+    resume_pending: bool = False
+    city: str | None = Field(default=None, max_length=32)
 
 
 class PrePayrollGatewayRequest(BaseModel):
-    batch_name: str = Field(default="2026-12 港深跨境发薪批次 #HSIP-20261225", max_length=160)
+    batch_name: str = Field(default="港深跨境发薪合规复核批次", max_length=160)
     csv_text: str | None = Field(default=None, max_length=200000)
+    use_sample: bool = False
 
 
 class LLMGatewayUpdateRequest(BaseModel):
@@ -243,8 +293,10 @@ async def health() -> dict[str, Any]:
     llm_pub = get_public_llm_config()
     return {
         "status": "ok",
-        "service": "BayLabor Guard v2.3 (Agent-Native)",
+        "service": f"BayLabor Guard v{__version__.rsplit('.', 1)[0]} (Worker-First Personal AI Advisor)",
+        "version": __version__,
         "jurisdictions": ["HK (Cap. 57 / Cap. 608)", "PRC (BJ/SH/GZ/SZ/HZ)"],
+        "supported_prc_cities": list(SUPPORTED_PRC_CITIES),
         "mcp_tools_count": len(MCP_TOOL_REGISTRY),
         "llm_mode": llm_pub["active_mode"],
         "llm_provider": llm_pub["provider"],
@@ -263,10 +315,19 @@ async def api_analyze(req: AnalyzeRequest) -> AnalyzeResponse:
     return await asyncio.to_thread(analyze_case, req)
 
 
+def _ensure_exportable_response(res: AnalyzeResponse) -> None:
+    if res.status != "ok" or res.pending_conflicts or res.net_cash_payable is None:
+        raise HTTPException(
+            status_code=409,
+            detail=f"当前案卷状态为 {res.status}（存在未确认冲突或缺少必要事实），暂停导出正式文档；请先核实确认并完成精算。",
+        )
+
+
 @app.post("/api/v2/hr/approval-sheet", response_class=PlainTextResponse)
 async def api_hr_approval_sheet(req: AnalyzeRequest) -> PlainTextResponse:
     req.role = "hr_compliance"
     res = await asyncio.to_thread(analyze_case, req)
+    _ensure_exportable_response(res)
     txt = render_hr_approval_sheet(res.model_dump())
     return PlainTextResponse(txt, headers={"Content-Disposition": 'attachment; filename="HR_Compliance_Approval_Sheet.txt"'})
 
@@ -275,6 +336,7 @@ async def api_hr_approval_sheet(req: AnalyzeRequest) -> PlainTextResponse:
 async def api_hr_termination_letter(req: AnalyzeRequest) -> PlainTextResponse:
     req.role = "hr_compliance"
     res = await asyncio.to_thread(analyze_case, req)
+    _ensure_exportable_response(res)
     txt = render_termination_notice_draft(res.model_dump())
     return PlainTextResponse(txt, headers={"Content-Disposition": 'attachment; filename="Compliant_Termination_Notice_Draft.txt"'})
 
@@ -286,6 +348,7 @@ DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.docu
 async def api_hr_approval_sheet_docx(req: AnalyzeRequest) -> Response:
     req.role = "hr_compliance"
     res = await asyncio.to_thread(analyze_case, req)
+    _ensure_exportable_response(res)
     raw = await asyncio.to_thread(build_approval_sheet_docx, res.model_dump())
     return Response(content=raw, media_type=DOCX_MIME, headers={"Content-Disposition": 'attachment; filename="BayLabor_Executive_Approval_Sheet.docx"'})
 
@@ -294,13 +357,14 @@ async def api_hr_approval_sheet_docx(req: AnalyzeRequest) -> Response:
 async def api_hr_termination_letter_docx(req: AnalyzeRequest) -> Response:
     req.role = "hr_compliance"
     res = await asyncio.to_thread(analyze_case, req)
+    _ensure_exportable_response(res)
     raw = await asyncio.to_thread(build_termination_letter_docx, res.model_dump())
     return Response(content=raw, media_type=DOCX_MIME, headers={"Content-Disposition": 'attachment; filename="BayLabor_Compliant_Termination_Notice.docx"'})
 
 
 @app.post("/api/v2/hr/contract-redline.docx")
 async def api_hr_contract_redline_docx(req: ContractRedlineRequest) -> Response:
-    red = await asyncio.to_thread(analyze_and_redline_contract, req.raw_text, req.filename)
+    red = await asyncio.to_thread(analyze_and_redline_contract, req.raw_text, req.filename, req.jurisdiction)
     raw = await asyncio.to_thread(build_revised_contract_docx, red)
     return Response(content=raw, media_type=DOCX_MIME, headers={"Content-Disposition": 'attachment; filename="BayLabor_2026_Compliant_Contract.docx"'})
 
@@ -315,17 +379,17 @@ async def api_contract_sample() -> dict[str, str]:
 @app.post("/api/v2/hr/contract-redline")
 async def api_contract_redline(req: ContractRedlineRequest) -> dict[str, Any]:
     t0 = time.perf_counter()
-    result = await asyncio.to_thread(analyze_and_redline_contract, req.raw_text, req.filename)
+    result = await asyncio.to_thread(analyze_and_redline_contract, req.raw_text, req.filename, req.jurisdiction)
     ms = (time.perf_counter() - t0) * 1000.0
     record_module_audit_event(
         workspace="B_END_CONTRACT_REDLINE",
         role="hr_compliance",
-        jurisdiction="HK+PRC",
+        jurisdiction=result.get("jurisdiction", "HK+PRC"),
         module_name="redline_employment_contract",
         pii_redacted_count=result["pii_redacted_count"],
         status="TOXIC_DETECTED" if result["p0_critical_count"] > 0 else "CLEAN",
         latency_ms=ms,
-        masked_preview=f"file={req.filename}, score={result['compliance_score']}, P0={result['p0_critical_count']}",
+        masked_preview=f"file={req.filename}, juris={result.get('jurisdiction')}, score={result['compliance_score']}, P0={result['p0_critical_count']}",
         tenant_id=req.tenant_id,
     )
     result["latency_ms"] = round(ms, 2)
@@ -333,7 +397,10 @@ async def api_contract_redline(req: ContractRedlineRequest) -> dict[str, Any]:
 
 
 @app.post("/api/v2/hr/contract-redline/upload")
-async def api_contract_redline_upload(file: UploadFile = File(...)) -> dict[str, Any]:
+async def api_contract_redline_upload(
+    file: UploadFile = File(...),
+    jurisdiction: str = Form("AUTO"),
+) -> dict[str, Any]:
     filename = file.filename or "uploaded_contract.txt"
     low = filename.lower()
     if not (low.endswith(".docx") or low.endswith(".pdf") or low.endswith(".txt")):
@@ -345,17 +412,18 @@ async def api_contract_redline_upload(file: UploadFile = File(...)) -> dict[str,
     extracted = await asyncio.to_thread(parse_uploaded_file_bytes, filename, raw_bytes)
     if not extracted.strip():
         raise HTTPException(status_code=400, detail="未能从文件中提取到有效文字内容，请检查是否为纯图片扫描件")
-    result = await asyncio.to_thread(analyze_and_redline_contract, extracted, filename)
+    eff_juris = jurisdiction if jurisdiction in ("AUTO", "HK", "PRC") else "AUTO"
+    result = await asyncio.to_thread(analyze_and_redline_contract, extracted, filename, eff_juris)
     ms = (time.perf_counter() - t0) * 1000.0
     record_module_audit_event(
         workspace="B_END_CONTRACT_REDLINE",
         role="hr_compliance",
-        jurisdiction="HK+PRC",
+        jurisdiction=result.get("jurisdiction", "HK+PRC"),
         module_name="redline_employment_contract_upload",
         pii_redacted_count=result["pii_redacted_count"],
         status="TOXIC_DETECTED" if result["p0_critical_count"] > 0 else "CLEAN",
         latency_ms=ms,
-        masked_preview=f"upload={filename}, score={result['compliance_score']}, P0={result['p0_critical_count']}",
+        masked_preview=f"upload={filename}, juris={result.get('jurisdiction')}, score={result['compliance_score']}, P0={result['p0_critical_count']}",
     )
     result["latency_ms"] = round(ms, 2)
     return result
@@ -370,13 +438,15 @@ async def api_roster_sample() -> dict[str, str]:
 
 @app.post("/api/v2/hr/roster-scan")
 async def api_roster_scan(req: RosterScanRequest) -> dict[str, Any]:
+    from datetime import date as _date
     t0 = time.perf_counter()
-    result = await asyncio.to_thread(scan_roster_csv, req.csv_text)
+    ref_dt = _date.fromisoformat(req.ref_date) if req.ref_date else None
+    result = await asyncio.to_thread(scan_roster_csv, req.csv_text, ref_dt, req.default_jurisdiction)
     ms = (time.perf_counter() - t0) * 1000.0
     record_module_audit_event(
         workspace="B_END_ROSTER_RADAR",
         role="hr_compliance",
-        jurisdiction="HK+PRC",
+        jurisdiction=req.default_jurisdiction or "HK+PRC",
         module_name="scan_roster_468_smw",
         pii_redacted_count=0,
         status=f"RED={result['red_alerts']}_AMBER={result['amber_warnings']}",
@@ -389,7 +459,10 @@ async def api_roster_scan(req: RosterScanRequest) -> dict[str, Any]:
 
 
 @app.post("/api/v2/hr/roster-scan/upload")
-async def api_roster_scan_upload(file: UploadFile = File(...)) -> dict[str, Any]:
+async def api_roster_scan_upload(
+    file: UploadFile = File(...),
+    default_jurisdiction: str | None = Form(None),
+) -> dict[str, Any]:
     filename = file.filename or "roster.csv"
     if not filename.lower().endswith(".csv"):
         raise HTTPException(status_code=400, detail="请上传标准 .csv 格式的排班考勤花名册")
@@ -397,13 +470,14 @@ async def api_roster_scan_upload(file: UploadFile = File(...)) -> dict[str, Any]
     if len(raw_bytes) > MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail="CSV 文件超过 5MB 上限")
     csv_text = decode_csv_bytes(raw_bytes)
+    eff_def = default_jurisdiction if default_jurisdiction in ("HK", "PRC") else None
     t0 = time.perf_counter()
-    result = await asyncio.to_thread(scan_roster_csv, csv_text)
+    result = await asyncio.to_thread(scan_roster_csv, csv_text, None, eff_def)
     ms = (time.perf_counter() - t0) * 1000.0
     record_module_audit_event(
         workspace="B_END_ROSTER_RADAR",
         role="hr_compliance",
-        jurisdiction="HK+PRC",
+        jurisdiction=eff_def or "HK+PRC",
         module_name="scan_roster_468_smw_upload",
         pii_redacted_count=0,
         status=f"RED={result['red_alerts']}_AMBER={result['amber_warnings']}",
@@ -427,17 +501,19 @@ async def api_war_room(req: WarRoomRequest) -> dict[str, Any]:
         req.story,
         req.hk_input,
         req.prc_total_cny,
+        req.use_sample,
     )
     ms = (time.perf_counter() - t0) * 1000.0
+    anchor = result["zopa"]["statutory_anchor"] if result.get("zopa") else "N/A"
     record_module_audit_event(
         workspace="B_END_WAR_ROOM" if req.user_side == "hr_compliance" else "C_END_WAR_ROOM",
         role=req.user_side,
         jurisdiction=req.jurisdiction,
         module_name="three_agent_war_room_zopa",
         pii_redacted_count=result["pii_redacted_count"],
-        status="ADJUDICATED",
+        status="ADJUDICATED" if result.get("status") == "ok" else "NEED_MORE",
         latency_ms=ms,
-        masked_preview=f"side={req.user_side}, anchor={result['zopa']['statutory_anchor']} {result['currency']}",
+        masked_preview=f"side={req.user_side}, anchor={anchor} {result['currency']}",
         tenant_id=req.tenant_id,
     )
     result["latency_ms"] = round(ms, 2)
@@ -454,17 +530,19 @@ async def api_war_room_stream(req: WarRoomRequest):
         req.story,
         req.hk_input,
         req.prc_total_cny,
+        req.use_sample,
     )
     ms = (time.perf_counter() - t0) * 1000.0
+    anchor = result["zopa"]["statutory_anchor"] if result.get("zopa") else "N/A"
     record_module_audit_event(
         workspace="B_END_WAR_ROOM" if req.user_side == "hr_compliance" else "C_END_WAR_ROOM",
         role=req.user_side,
         jurisdiction=req.jurisdiction,
         module_name="three_agent_war_room_sse",
         pii_redacted_count=result["pii_redacted_count"],
-        status="ADJUDICATED_SSE",
+        status="ADJUDICATED_SSE" if result.get("status") == "ok" else "NEED_MORE",
         latency_ms=ms,
-        masked_preview=f"side={req.user_side}, anchor={result['zopa']['statutory_anchor']} {result['currency']}",
+        masked_preview=f"side={req.user_side}, anchor={anchor} {result['currency']}",
         tenant_id=req.tenant_id,
     )
 
@@ -661,11 +739,15 @@ async def api_agent_turn(req: AgentTurnRequest) -> dict[str, Any]:
         message=req.message,
         mode=req.mode,
         role=req.role,
+        jurisdiction=req.jurisdiction,
         file_name=req.file_name,
         file_text=req.file_text,
         confirmed_overrides=req.confirmed_overrides,
         tenant_id=req.tenant_id,
         thread_id=req.thread_id,
+        use_sample=req.use_sample,
+        resume_pending=req.resume_pending,
+        city=req.city,
     )
 
 
@@ -674,7 +756,9 @@ async def api_agent_turn_with_file(
     message: str = Form("请帮我分析这份上传的文件并给出合规建议"),
     mode: str = Form("enterprise_copilot"),
     role: str = Form("hr_compliance"),
+    jurisdiction: str = Form("AUTO"),
     thread_id: str | None = Form(None),
+    use_sample: bool = Form(False),
     file: UploadFile = File(...),
 ) -> dict[str, Any]:
     filename = file.filename or "upload.txt"
@@ -690,14 +774,17 @@ async def api_agent_turn_with_file(
         extracted = await asyncio.to_thread(parse_uploaded_file_bytes, filename, raw_bytes)
     if not extracted.strip():
         raise HTTPException(status_code=400, detail="未能从文件中提取到有效文字，请确认非纯图片扫描件")
+    eff_juris = jurisdiction if jurisdiction in ("AUTO", "HK", "PRC") else "AUTO"
     return await asyncio.to_thread(
         run_supervisor_turn,
         message=message,
         mode=mode,
         role=role,
+        jurisdiction=eff_juris,
         file_name=filename,
         file_text=extracted,
         thread_id=thread_id,
+        use_sample=use_sample,
     )
 
 
@@ -709,7 +796,7 @@ async def api_delete_thread(thread_id: str, tenant_id: str = "demo_sme_hk") -> d
 
 @app.post("/api/v2/gateway/pre-payroll-check")
 async def api_pre_payroll_gateway(req: PrePayrollGatewayRequest) -> dict[str, Any]:
-    return await asyncio.to_thread(run_pre_payroll_gateway, req.csv_text, req.batch_name)
+    return await asyncio.to_thread(run_pre_payroll_gateway, req.csv_text, req.batch_name, req.use_sample)
 
 
 # ==================== Platform Settings, BYOK LLM API Gateway & Feedback Flywheel ====================
@@ -775,6 +862,306 @@ async def api_triage_feedback(req: FeedbackTriageRequest) -> dict[str, Any]:
         return {"ok": True, "ticket": triage_feedback_ticket(req.ticket_id, req.action)}
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
+
+
+# ==================== v3.0 Worker-First Personal AI Labor Rights Advisor APIs ====================
+
+@app.get("/api/v3/worker/demos")
+async def api_v3_worker_demos() -> dict[str, Any]:
+    from pathlib import Path
+    demo_path = Path(__file__).resolve().parents[2] / "data" / "v3_demo_cases.json"
+    demos = json.loads(demo_path.read_text(encoding="utf-8")) if demo_path.exists() else {"demos": []}
+    return {
+        "supported_prc_cities": list(SUPPORTED_PRC_CITIES),
+        "sample_contract_hk": SAMPLE_WORKER_CONTRACT_HK,
+        "sample_contract_prc": SAMPLE_WORKER_CONTRACT_PRC,
+        **demos,
+    }
+
+
+@app.get("/api/v3/worker/dossiers")
+async def api_v3_list_dossiers() -> dict[str, Any]:
+    return {"dossiers": list_dossiers()}
+
+
+@app.get("/api/v3/worker/dossiers/{dossier_id}")
+async def api_v3_get_dossier(dossier_id: str) -> dict[str, Any]:
+    return {"dossier": get_or_create_dossier(dossier_id)}
+
+
+@app.post("/api/v3/worker/dossiers/region")
+async def api_v3_update_dossier_region(req: WorkerRegionUpdateRequest) -> dict[str, Any]:
+    updated = update_dossier_region(req.dossier_id, req.jurisdiction, req.city, req.business_date)
+    return {"ok": True, "dossier": updated}
+
+
+@app.post("/api/v3/worker/dossiers/{dossier_id}/consent")
+async def api_v3_set_dossier_consent(dossier_id: str, save_consent: bool = True) -> dict[str, Any]:
+    updated = set_dossier_save_consent(dossier_id, bool(save_consent))
+    return {"ok": True, "dossier": updated}
+
+
+@app.delete("/api/v3/worker/dossiers/{dossier_id}")
+async def api_v3_delete_dossier(dossier_id: str) -> dict[str, Any]:
+    return {"ok": True, "removed": delete_dossier(dossier_id), "dossier_id": dossier_id}
+
+
+@app.delete("/api/v3/worker/dossiers")
+async def api_v3_clear_all_dossiers() -> dict[str, Any]:
+    return {"ok": True, "cleared_count": clear_all_dossiers()}
+
+
+@app.post("/api/v3/worker/consult")
+async def api_v3_worker_consult(req: WorkerConsultRequest) -> dict[str, Any]:
+    return await asyncio.to_thread(run_worker_consultation, req)
+
+
+@app.post("/api/v3/worker/consult-with-file")
+async def api_v3_worker_consult_with_file(
+    dossier_id: str = Form("wrk_default"),
+    message: str = Form("请帮我核查这份上传的材料"),
+    jurisdiction: str = Form("UNSET"),
+    city: str | None = Form(None),
+    business_date: str | None = Form(None),
+    task_focus: str = Form("auto"),
+    ui_lang: str | None = Form(None),
+    save_to_archive: bool = Form(True),
+    file: UploadFile = File(...),
+) -> dict[str, Any]:
+    filename = file.filename or "upload.txt"
+    raw_bytes = await file.read()
+    lang = ui_lang if ui_lang in ("en", "zh-HK", "zh-CN") else None
+    if len(raw_bytes) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail={
+            "en": "The file exceeds the 5 MB limit.", "zh-HK": "檔案大小超過 5 MB 上限。"
+        }.get(lang, "文件超过 5MB 上限"))
+    ext = await asyncio.to_thread(extract_personal_document_honestly, filename, raw_bytes)
+    if ext["extraction_status"] != "extracted":
+        warning, question = {
+            "en": ("No readable text found. This file has not been reviewed.", "Paste the text from your contract or payslip, or enter the figures manually."),
+            "zh-HK": ("未能擷取文字，尚未核對檔案內容。", "請貼上僱傭合約或糧單的文字，或手動輸入相關數字。"),
+        }.get(lang, (ext["message"], "请复制合同/工资单文字直接粘贴，或在下方手动补录关键数字。"))
+        return {
+            "trace_id": f"w3-up-{int(time.time())}",
+            "dossier_id": dossier_id,
+            "status": "unreadable_file",
+            "verification_status": "待补资料",
+            "extraction": ext,
+            "jurisdiction": jurisdiction,
+            "city": city,
+            "reasoning_mode": "deterministic_rule_mode",
+            "pii_redacted_count": 0,
+            "tools_invoked": ["honest_document_extractor"],
+            "assistant_reply": f"⚠️ {warning}",
+            "cards": [{"card_type": "extraction_warning", "title": warning if lang in ("en", "zh-HK") else "⚠️ 无法提取文字层（绝不假装已读图）", "data": ext}],
+            "prioritized_questions": [question],
+            "can_export_formal_report": False,
+            "can_export_missing_checklist": True,
+        }
+    eff_j = jurisdiction if jurisdiction in ("UNSET", "HK", "PRC") else "UNSET"
+    eff_focus = task_focus if task_focus in ("auto", "contract", "paycheck", "departure") else "auto"
+    consult_req = WorkerConsultRequest(
+        dossier_id=dossier_id,
+        message=message,
+        jurisdiction=eff_j,
+        city=city,
+        business_date=business_date,
+        task_focus=eff_focus,
+        ui_lang=lang,
+        file_name=filename,
+        file_text=ext["extracted_text"],
+        save_to_archive=save_to_archive,
+    )
+    res = await asyncio.to_thread(run_worker_consultation, consult_req)
+    res["extraction"] = {
+        "extraction_status": ext["extraction_status"],
+        "filename": filename,
+        "pii_redacted_count": ext["pii_redacted_count"],
+        "message": ext["message"],
+    }
+    return res
+
+
+@app.post("/api/v3/worker/contract-check")
+async def api_v3_worker_contract_check(req: WorkerContractCheckRequest) -> dict[str, Any]:
+    cc = await asyncio.to_thread(
+        analyze_worker_contract,
+        req.raw_text,
+        filename=req.filename,
+        jurisdiction=req.jurisdiction,
+        city=req.city,
+        use_sample=req.use_sample,
+    )
+    d = get_or_create_dossier(req.dossier_id)
+    if d.get("save_consent", True):
+        save_dossier_state(req.dossier_id, {
+            "jurisdiction": cc["jurisdiction"] if cc["jurisdiction"] in ("HK", "PRC") else d["jurisdiction"],
+            "city": req.city if cc["jurisdiction"] == "PRC" else d["city"],
+            "last_contract_check": cc,
+            "last_response_status": "ok",
+        })
+    return cc
+
+
+@app.post("/api/v3/worker/contract-check/upload")
+async def api_v3_worker_contract_upload(
+    dossier_id: str = Form("wrk_default"),
+    jurisdiction: str = Form("UNSET"),
+    city: str | None = Form(None),
+    file: UploadFile = File(...),
+) -> dict[str, Any]:
+    filename = file.filename or "contract.txt"
+    raw_bytes = await file.read()
+    if len(raw_bytes) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="文件超过 5MB 上限")
+    ext = await asyncio.to_thread(extract_personal_document_honestly, filename, raw_bytes)
+    if ext["extraction_status"] != "extracted":
+        return {"status": "unreadable_file", "extraction": ext, "findings": []}
+    eff_j = jurisdiction if jurisdiction in ("UNSET", "HK", "PRC") else "UNSET"
+    cc = await asyncio.to_thread(
+        analyze_worker_contract,
+        ext["extracted_text"],
+        filename=filename,
+        jurisdiction=eff_j,
+        city=city,
+        use_sample=False,
+    )
+    cc["extraction"] = ext
+    return cc
+
+
+@app.post("/api/v3/worker/paycheck-check")
+async def api_v3_worker_paycheck_check(req: PaycheckEntryInput) -> dict[str, Any]:
+    return await asyncio.to_thread(run_personal_paycheck_check, req, True)
+
+
+@app.post("/api/v3/worker/paycheck-check/upload")
+async def api_v3_worker_paycheck_upload(
+    dossier_id: str = Form("wrk_default"),
+    wage_period: str | None = Form(None),
+    jurisdiction: str = Form("UNSET"),
+    city: str | None = Form(None),
+    contract_basic_salary: float | None = Form(None),
+    payslip_basic_salary: float | None = Form(None),
+    gross_pay: float | None = Form(None),
+    net_pay: float | None = Form(None),
+    allowances: float | None = Form(None),
+    reimbursements: float | None = Form(None),
+    deductions: float | None = Form(None),
+    hours_worked: float | None = Form(None),
+    attendance_status: str | None = Form(None),
+    absence_days: float | None = Form(None),
+    written_adjustment_status: str | None = Form(None),
+    absence_or_adjustment_note: str | None = Form(None),
+    file: UploadFile = File(...),
+) -> dict[str, Any]:
+    filename = file.filename or "payslip.txt"
+    raw_bytes = await file.read()
+    if len(raw_bytes) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="文件超过 5MB 上限")
+    clean_wp = (wage_period or "").strip() or None
+    if clean_wp and not re.match(r"^\d{4}-(0[1-9]|1[0-2])$", clean_wp):
+        raise HTTPException(status_code=422, detail=f"无效工资期格式：{clean_wp}，请使用 YYYY-MM（01–12 月）。")
+    ext = await asyncio.to_thread(extract_personal_document_honestly, filename, raw_bytes)
+    if ext["extraction_status"] != "extracted":
+        return {"status": "unreadable_file", "extraction": ext, "overall_status": "待补资料"}
+    eff_j = jurisdiction if jurisdiction in ("UNSET", "HK", "PRC") else "UNSET"
+    eff_att = attendance_status if attendance_status in ("unknown", "full_attendance", "has_absence") else None
+    eff_adj = written_adjustment_status if written_adjustment_status in ("unknown", "none", "has_proof") else None
+    inp = PaycheckEntryInput(
+        dossier_id=dossier_id,
+        wage_period=clean_wp,
+        jurisdiction=eff_j,
+        city=city,
+        contract_basic_salary=contract_basic_salary,
+        payslip_basic_salary=payslip_basic_salary,
+        gross_pay=gross_pay,
+        net_pay=net_pay,
+        allowances=allowances,
+        reimbursements=reimbursements,
+        deductions=deductions,
+        hours_worked=hours_worked,
+        attendance_status=eff_att,
+        absence_days=absence_days,
+        written_adjustment_status=eff_adj,
+        absence_or_adjustment_note=absence_or_adjustment_note,
+        raw_document_text=ext["extracted_text"],
+        filename=filename,
+    )
+    res = await asyncio.to_thread(run_personal_paycheck_check, inp, True)
+    res["extraction"] = {"extraction_status": ext["extraction_status"], "filename": filename, "message": ext["message"]}
+    return res
+
+
+@app.delete("/api/v3/worker/dossiers/{dossier_id}/paychecks/{wage_period}")
+async def api_v3_delete_paycheck_month(dossier_id: str, wage_period: str) -> dict[str, Any]:
+    return {"ok": True, "removed": delete_paycheck_month(dossier_id, wage_period)}
+
+
+@app.post("/api/v3/worker/report.docx")
+async def api_v3_worker_report_docx(req: PersonalReportExportRequest) -> Response:
+    dossier = get_dossier_if_exists(req.dossier_id)
+    if not dossier:
+        raise HTTPException(status_code=404, detail={
+            "en": "Case not found. Run a check before exporting.",
+            "zh-HK": "找不到個案，請先完成核對再匯出。"
+        }.get(req.ui_lang, "未找到对应的个人案卷，请先完成核查后再导出。"))
+    if req.export_kind == "missing_checklist":
+        raw = await asyncio.to_thread(build_missing_evidence_checklist_docx, dossier, ui_lang=req.ui_lang)
+        return Response(
+            content=raw,
+            media_type=DOCX_MIME,
+            headers={"Content-Disposition": 'attachment; filename="BayLabor_Personal_Missing_Evidence_Checklist.docx"'},
+        )
+    try:
+        raw = await asyncio.to_thread(
+            build_personal_rights_report_docx,
+            dossier,
+            ui_lang=req.ui_lang,
+            expected_version=req.expected_version,
+            expected_jurisdiction=req.expected_jurisdiction,
+            expected_business_date=req.expected_business_date,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    return Response(
+        content=raw,
+        media_type=DOCX_MIME,
+        headers={"Content-Disposition": 'attachment; filename="BayLabor_Personal_Labor_Rights_Report.docx"'},
+    )
+
+
+@app.post("/api/v3/worker/coach")
+async def api_v3_worker_coach(req: WorkerCoachRequest) -> dict[str, Any]:
+    return await asyncio.to_thread(
+        run_worker_negotiation_coach,
+        req.dossier_id,
+        req.user_reply,
+        req.turn_index,
+        req.use_live_llm,
+    )
+
+
+@app.post("/api/v3/worker/offer-compare")
+async def api_v3_offer_compare(req: OfferCompareRequest) -> dict[str, Any]:
+    return await asyncio.to_thread(compare_personal_offers, req)
+
+
+@app.post("/api/v3/worker/reminders")
+async def api_v3_add_reminder(req: ReminderCreateRequest) -> dict[str, Any]:
+    rem = add_dossier_reminder(
+        req.dossier_id,
+        category=req.category,
+        title=req.title,
+        due_date=req.due_date,
+        notes=req.notes,
+    )
+    return {"ok": True, "reminder": rem}
+
+
+@app.delete("/api/v3/worker/dossiers/{dossier_id}/reminders/{reminder_id}")
+async def api_v3_delete_reminder(dossier_id: str, reminder_id: str) -> dict[str, Any]:
+    return {"ok": True, "removed": delete_dossier_reminder(dossier_id, reminder_id)}
 
 
 @app.get("/", response_class=HTMLResponse)

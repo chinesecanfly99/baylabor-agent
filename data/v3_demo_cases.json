@@ -1,0 +1,114 @@
+{
+  "dataset_version": "BayLabor-Guard-v3.2-Worker-Demo-Synthetic-Only",
+  "disclaimer": "以下全部为匿名化合成演示案例，仅在显式触发示例按钮（use_sample=true）时独立新建示例案卷加载，严禁混入普通用户输入。",
+  "sample_files_dir": "data/sample_files/",
+  "demos": [
+    {
+      "demo_id": "V32-VIDEO-SCRIPT-MAIN",
+      "title": "录屏主流程：深圳3年离职报价 + 16k冲突单 + 12k更正单 + 撤回重核",
+      "jurisdiction": "PRC",
+      "city": "深圳",
+      "task_focus": "departure",
+      "turn1_message": "我在深圳工作三年，月薪一万，公司提出给三万让我离职，应该接受吗？",
+      "conflict_file": "data/sample_files/工资单_2026_11.txt",
+      "revised_file": "data/sample_files/更正工资单.txt",
+      "expected_highlights": [
+        "首轮先列未知事实并主动排查 5 大遗漏项，条件参考 CNY 30,000（N 与 2N 严格互斥不累加）",
+        "上传 工资单_2026_11.txt (16,000) 后自动暂停金额、谈判教练与正式 Word 报告（409），先可导出《待补证清单》",
+        "人工确认 16,000 后重算 CNY 48,000 并导出个人报告 v1；再上传 更正工资单.txt (12,000) 推翻旧确认并展示三候选口径",
+        "选择 12,000 恢复为 CNY 36,000；点击撤回月薪基数确认立即作废旧金额并重新锁报告"
+      ]
+    },
+    {
+      "demo_id": "V3-DEMO-SZ-DEPARTURE",
+      "title": "深圳离职报价主动排查（主案例：3年 / 月薪1万 / 报价3万）",
+      "jurisdiction": "PRC",
+      "city": "深圳",
+      "task_focus": "departure",
+      "turn1_message": "我在深圳工作三年，月薪一万，公司提出给三万让我离职，应该接受吗？",
+      "turn2_followup_message": "我查了个税 App，过去12个月平均工资是13500元，而且还有8天未休年假，且公司无合法依据口头单方辞退我。",
+      "turn2_negation_counterexample": "公司没有无故辞退我，只是跟我商量，还没签协议。",
+      "expected_highlights": [
+        "首轮先列未知事实并主动排查 5 大遗漏项，每轮仅追问 1-2 个高价值问题",
+        "N 与 2N 严格互斥不累加；未休年假单独提示剔除加班工资与折算天数前提",
+        "补证后展示原判断/补入证据/变化项/未改变项/下一步，并导出脱敏个人 Word 报告"
+      ]
+    },
+    {
+      "demo_id": "V3-DEMO-HK-468-COMPARE",
+      "title": "香港新入职首四周「468」对比（14/18/20/18 vs 18/18/20/14）",
+      "jurisdiction": "HK",
+      "city": null,
+      "task_focus": "departure",
+      "turn1_message": "香港同一雇主新入职首四个完整周，已计应计缺勤，2026-03-01起算，记录A工时 14/18/20/18，记录B工时 18/18/20/14，都满足468连续性合约吗？",
+      "expected_highlights": [
+        "记录 A 第 1 周 14h < 17h 未达连续性（首 3 周不可借 4 周 68h 替代）；第 4 周 18h 本身已达单周门槛",
+        "记录 B 首 3 周均 ≥17h，第 4 周 14h 借紧接前三周合计 70h ≥ 68h 达标",
+        "独立工时核对不强行追问离职日期；缺失前 3 周历史时主动追问"
+      ]
+    },
+    {
+      "demo_id": "V3-DEMO-PAYCHECK-10-11",
+      "title": "每月工资连续体检（深圳 2026-10 8,000 → 2026-11 7,500 差额待核）",
+      "jurisdiction": "PRC",
+      "city": "深圳",
+      "task_focus": "paycheck",
+      "month_1": {
+        "wage_period": "2026-10",
+        "contract_basic_salary": 8000,
+        "payslip_basic_salary": 8000,
+        "gross_pay": 8700,
+        "net_pay": 7450,
+        "allowances": 700,
+        "reimbursements": 400,
+        "deductions": 1250,
+        "hours_worked": 174
+      },
+      "month_2": {
+        "wage_period": "2026-11",
+        "contract_basic_salary": 8000,
+        "payslip_basic_salary": 7500,
+        "gross_pay": 8200,
+        "net_pay": 6950,
+        "allowances": 700,
+        "reimbursements": 400,
+        "deductions": 1250,
+        "hours_worked": 174
+      },
+      "followup_absence_days": 1.5,
+      "followup_note": "2026-11 请事假 1.5 天，已保留书面请假审批单",
+      "expected_highlights": [
+        "连续录入 2026-10 与 2026-11 生成真实「对比上月」变动摘要（基本工资 -500）",
+        "先标「500 待核实」，绝不直接判欠薪；补充 1.5 天缺勤后重核可解释部分与剩余待核项",
+        "报销 400 严格与工资基数隔离"
+      ]
+    },
+    {
+      "demo_id": "V3-DEMO-CONFLICT-PAUSE",
+      "title": "凭证与陈述口径冲突暂停与撤回确认演示",
+      "jurisdiction": "HK",
+      "city": null,
+      "task_focus": "departure",
+      "turn1_message": "我在香港于2022-05-01入职，2026-08-01因裁员离职，我记得月薪是 HKD 22,000，帮我核查离职权益。",
+      "file_name": "demo_payslip_conflict.txt",
+      "file_text": "【示例工资单】受雇员工月薪实发/应发记录：月薪 HKD 26,000（含固定津贴），入职日期 2022-05-01。",
+      "expected_highlights": [
+        "完整呈现双候选值（陈述侧 22,000 vs 凭证侧 26,000），同步暂停金额、教练与正式 Word 报告（409）",
+        "未确认前继续追问不解除暂停；导出《待补证清单》明确点出月薪口径冲突",
+        "确认后再点击撤回确认，重新打开冲突并再次锁定正式报告导出"
+      ]
+    },
+    {
+      "demo_id": "V3-DEMO-CONTRACT-PRC",
+      "title": "个人签约前合同短句/全文体检（内地示例）",
+      "jurisdiction": "PRC",
+      "city": "深圳",
+      "task_focus": "contract",
+      "short_excerpt": "劳动合同为期一年，试用期六个月，工资8000元，试用期期间不缴纳社保。",
+      "expected_highlights": [
+        "短句粘贴即可直接分析并注明仅覆盖节选",
+        "检出超长试用期与试用期不缴社保，给出大白话解释与问 HR 话术"
+      ]
+    }
+  ]
+}

@@ -35,70 +35,292 @@ def _exact_years(start: date, end_inclusive: date) -> float:
     return days / 365.0
 
 
-def evaluate_continuous_contract(weekly_hours: list[float] | None, ref_date: date) -> dict[str, Any]:
+BENEFIT_SEPARATION_NOTE = (
+    "【门槛与福利资格分列】满足连续性合约工时门槛仅确立「连续性合约」身份前提；"
+    "具体各项法定福利仍须分别满足法定受雇期与条件（如法定有薪年假须连续受雇满 12 个月、遣散费须满 24 个月、长期服务金须满 5 年、疾病津贴按月累积等）。"
+)
+
+
+def evaluate_continuous_contract(
+    weekly_hours: list[float] | None,
+    ref_date: date,
+    *,
+    is_new_employment: bool | None = None,
+    same_employer: bool = True,
+    reckonable_absences_included: bool = True,
+    prior_3w_hours: list[float] | None = None,
+) -> dict[str, Any]:
+    """Week-by-week verification under HK Labour Department 2026-01-18 '468' rule (or legacy '418').
+
+    Official rule (effective 2026-01-18):
+    - Same employer, continuous employment >= 4 weeks (including statutory reckonable absences).
+    - Weeks 1–3 of a new employment MUST EACH individually have >= 17 hours (rolling 68h cannot apply
+      because there are no 3 immediately preceding weeks!).
+    - From Week 4 onward (or any week with 3 immediately preceding weeks with the same employer):
+      if a week has < 17 hours, check whether that week + the immediately preceding 3 weeks total >= 68 hours.
+    - If only "recent 4 weeks" are provided without prior 3-week history and any of the first 3 weeks is < 17h,
+      DO NOT guess: return `status='needs_history_followup'` and `is_continuous=None`.
+    """
     params = get_hk_params()
     eff_468 = date.fromisoformat(params["continuous_468_effective_date"])
     use_468 = ref_date >= eff_468
+    rule_label = "468 (Effective 2026-01-18)" if use_468 else "418 (Legacy pre-2026-01-18)"
+
+    if not same_employer:
+        return {
+            "rule_applied": rule_label,
+            "status": "different_employer_not_continuous",
+            "is_continuous": False,
+            "verified_from_hours": True,
+            "detail": "非同一雇主之零散受雇周次不可合并计算，不满足香港《僱傭條例》连续性合约前提。",
+            "benefit_eligibility_note": BENEFIT_SEPARATION_NOTE,
+            "missing_history_questions": [],
+            "statute_code": "cap57:sched1_468",
+        }
 
     if not weekly_hours:
         return {
-            "rule_applied": "468 (Effective 2026-01-18)" if use_468 else "418 (Legacy)",
+            "rule_applied": rule_label,
             "status": "assumed_continuous_fulltime",
             "is_continuous": True,
-            "detail": "未提供逐周兼职工时，默认按全职连续性合约处理；如属兼职/散工请补充近4周工时核验「468」门槛。",
+            "verified_from_hours": False,
+            "detail": "未提供逐周工时记录，暂按全职连续性合约前提处理；如属兼职/排班用工，须补充同一雇主下逐周工时（含应计缺勤）核验「468」门槛。",
+            "benefit_eligibility_note": BENEFIT_SEPARATION_NOTE,
+            "missing_history_questions": ["如属兼职/非固定工时员工，请补充同一雇主下逐周工时及是否包含法定应计缺勤。"],
             "statute_code": "cap57:sched1_468",
         }
 
     if len(weekly_hours) < 4:
         return {
-            "rule_applied": "468 (Effective 2026-01-18)" if use_468 else "418 (Legacy)",
+            "rule_applied": rule_label,
             "status": "insufficient_weeks",
             "is_continuous": False,
-            "detail": f"仅提供 {len(weekly_hours)} 周工时记录，未满 4 周，暂不满足连续性合约前提。",
+            "verified_from_hours": True,
+            "detail": f"仅提供 {len(weekly_hours)} 周工时记录，未满 4 个完整周，暂不满足连续性合约门槛。",
+            "benefit_eligibility_note": BENEFIT_SEPARATION_NOTE,
+            "missing_history_questions": ["请补充完整连续 4 周及以上之逐周工时记录。"],
             "statute_code": "cap57:sched1_468",
         }
 
-    recent4 = weekly_hours[-4:]
+    recent4 = [float(h) for h in weekly_hours[-4:]]
     total4 = round(sum(recent4), 2)
-    if use_468:
-        met_17 = all(h >= params["continuous_468_weekly_hours"] for h in recent4)
-        met_68 = total4 >= params["continuous_468_four_week_hours"]
-        is_cont = met_17 or met_68
+
+    if not use_468:
+        w_min_old = float(params["continuous_418_weekly_hours"])
+        week_checks = [
+            {
+                "week_index": idx + 1,
+                "hours": h,
+                "result": "PASS_18H" if h >= w_min_old else "FAIL_BELOW_18H",
+            }
+            for idx, h in enumerate(recent4)
+        ]
+        is_cont = all(h >= w_min_old for h in recent4)
         reason = (
-            f"适用2026-01-18起生效的「468」新規：近4周工时 {recent4}（累计 {total4}h），"
-            + ("满足" if is_cont else "未满足")
-            + "「每周≥17h 或 4周累计≥68h」标准。"
+            f"适用 2026-01-18 前生效的旧「418」规则（复核日 {ref_date.isoformat()}）：近 4 周工时 {recent4}，"
+            + ("每周均 ≥18 小时，满足连续性合约工时门槛。" if is_cont else "存在低于 18 小时周次，未满足旧「418」标准。")
+        )
+        return {
+            "rule_applied": rule_label,
+            "status": "qualified" if is_cont else "not_continuous",
+            "is_continuous": is_cont,
+            "verified_from_hours": True,
+            "recent_4w_hours": recent4,
+            "total_4w_hours": total4,
+            "week_by_week": week_checks,
+            "detail": reason,
+            "benefit_eligibility_note": BENEFIT_SEPARATION_NOTE,
+            "missing_history_questions": [],
+            "statute_code": "cap57:sched1_468",
+        }
+
+    # --- Official 2026-01-18 '468' week-by-week verification ---
+    w_min = float(params["continuous_468_weekly_hours"])       # 17.0
+    w4_min = float(params["continuous_468_four_week_hours"])   # 68.0
+    prefix = [float(h) for h in (prior_3w_hours or [])]
+    full_series = prefix + [float(h) for h in weekly_hours]
+    eval_start = len(full_series) - 4
+
+    week_checks: list[dict[str, Any]] = []
+    missing_questions: list[str] = []
+    has_fail = False
+    has_unknown = False
+
+    for offset in range(4):
+        idx = eval_start + offset
+        wk_no = offset + 1
+        hrs = full_series[idx]
+        if hrs >= w_min:
+            week_checks.append({
+                "week_index": wk_no,
+                "hours": hrs,
+                "result": "PASS_17H",
+                "rolling_4w_sum": round(sum(full_series[idx - 3 : idx + 1]), 2) if idx >= 3 else None,
+            })
+        elif idx >= 3:
+            # Week has 3 immediately preceding weeks with the same employer -> rolling 68h rule applies!
+            rolling_sum = round(sum(full_series[idx - 3 : idx + 1]), 2)
+            if rolling_sum >= w4_min:
+                week_checks.append({
+                    "week_index": wk_no,
+                    "hours": hrs,
+                    "result": "PASS_ROLLING_68H",
+                    "rolling_4w_sum": rolling_sum,
+                })
+            else:
+                has_fail = True
+                week_checks.append({
+                    "week_index": wk_no,
+                    "hours": hrs,
+                    "result": "FAIL_ROLLING_BELOW_68H",
+                    "rolling_4w_sum": rolling_sum,
+                })
+        elif is_new_employment is True:
+            # Confirmed weeks 1–3 of new employment -> NO 3 preceding weeks -> rolling 68h CANNOT apply!
+            has_fail = True
+            week_checks.append({
+                "week_index": wk_no,
+                "hours": hrs,
+                "result": "FAIL_FIRST_3W_BELOW_17H",
+                "rolling_4w_sum": None,
+            })
+        else:
+            # Only "recent 4 weeks" given without knowing whether this is a new hire or what the prior 3 weeks were!
+            has_unknown = True
+            week_checks.append({
+                "week_index": wk_no,
+                "hours": hrs,
+                "result": "NEEDS_PRIOR_3W_HISTORY",
+                "rolling_4w_sum": None,
+            })
+            missing_questions.append(
+                f"第 {wk_no} 周工时为 {hrs:g} 小时（低于 17 小时），请确认是否属新入职首三周，或补充该周紧接前三周在同一雇主处的工时（以核对滚动 68 小时门槛）。"
+            )
+
+    if not reckonable_absences_included:
+        has_unknown = True
+        missing_questions.append("尚未确认是否已计入《僱傭條例》第一附表规定的应计缺勤（如病假、工伤假或法定假期）。")
+
+    if has_fail:
+        is_cont: bool | None = False
+        status = "not_continuous"
+        failed_wks = [str(w["week_index"]) for w in week_checks if w["result"].startswith("FAIL")]
+        reason = (
+            f"按 2026-01-18 生效之「468」逐周核对规则：4 周工时 {recent4}（合计 {total4}h），"
+            f"但第 {', '.join(failed_wks)} 周未达标（新入职首三周须逐周 ≥17 小时，不能套用滚动 68 小时门槛；或滚动 4 周不足 68 小时），"
+            "故该 4 周暂不构成连续性合约。"
+        )
+    elif has_unknown:
+        is_cont = None
+        status = "needs_history_followup"
+        reason = (
+            f"仅提供最近 4 周工时 {recent4}（合计 {total4}h），其中前 3 周存在低于 17 小时的周次且缺少此前 3 周历史（或未确认是否属新入职首四周及应计缺勤），"
+            "依劳工处「468」逐周规则须补充前序工时后方可下最终结论。"
         )
     else:
-        is_cont = all(h >= params["continuous_418_weekly_hours"] for h in recent4)
-        reason = f"适用旧「418」规定：近4周工时 {recent4}，" + ("每周均≥18h，满足。" if is_cont else "存在低于18h周次，未满足。")
+        is_cont = True
+        status = "qualified"
+        used_rolling = any(w["result"] == "PASS_ROLLING_68H" for w in week_checks)
+        reason = (
+            f"按 2026-01-18 生效之「468」逐周核对规则：同一雇主连续 4 周工时 {recent4}（合计 {total4}h），"
+            + ("首三周均 ≥17 小时且后续低于 17 小时周次结合紧接前三周 ≥68 小时，满足连续性合约工时门槛。" if used_rolling else "四周逐周均 ≥17 小时，满足连续性合约工时门槛。")
+        )
 
     return {
-        "rule_applied": "468 (Effective 2026-01-18)" if use_468 else "418 (Legacy)",
-        "status": "qualified" if is_cont else "not_continuous",
+        "rule_applied": rule_label,
+        "status": status,
         "is_continuous": is_cont,
+        "verified_from_hours": True,
         "recent_4w_hours": recent4,
         "total_4w_hours": total4,
+        "week_by_week": week_checks,
         "detail": reason,
+        "benefit_eligibility_note": BENEFIT_SEPARATION_NOTE,
+        "missing_history_questions": missing_questions,
         "statute_code": "cap57:sched1_468",
     }
 
 
-def evaluate_smw(hourly_wage_hkd: float | None, monthly_wage_hkd: float, ref_date: date) -> dict[str, Any]:
+def evaluate_smw(
+    hourly_wage_hkd: float | None,
+    monthly_wage_hkd: float | None,
+    ref_date: date,
+    *,
+    total_hours_worked: float | None = None,
+    reckonable_wages_hkd: float | None = None,
+    non_working_pay_excluded: bool = False,
+) -> dict[str, Any]:
+    """Screen or verify HK Cap. 608 Statutory Minimum Wage with strict applicability conditions.
+
+    Cap. 608 Basic Principle: SMW compliance is verified per wage period via
+    `reckonable_wages (excluding non-working-hour payments) / total_hours_worked >= applicable_smw`.
+    A nominal hourly rate or last monthly wage alone is ONLY a preliminary screen, never a final verdict!
+    """
     params = get_hk_params()
     active = params["smw_schedule"][0]
     for tier in params["smw_schedule"]:
         if ref_date >= date.fromisoformat(tier["effective_date"]):
             active = tier
-    rate = active["hourly_rate_hkd"]
-    cap = active["hours_record_cap_hkd"]
-    record_required = monthly_wage_hkd < cap
+    rate = float(active["hourly_rate_hkd"])
+    cap = float(active["hours_record_cap_hkd"])
+    record_required = (monthly_wage_hkd < cap) if (monthly_wage_hkd is not None and monthly_wage_hkd > 0) else None
 
-    compliant = True
-    shortfall = 0.0
+    # Mode 1: Full statutory wage-period verification
+    if total_hours_worked is not None and total_hours_worked > 0 and reckonable_wages_hkd is not None and non_working_pay_excluded:
+        avg_hr = round(reckonable_wages_hkd / total_hours_worked, 2)
+        compliant: bool | None = avg_hr >= rate
+        shortfall = round(max(0.0, rate - avg_hr), 2)
+        total_arrears = round(max(0.0, rate * total_hours_worked - reckonable_wages_hkd), 2)
+        return {
+            "applicable_smw_hkd": rate,
+            "effective_date": active["effective_date"],
+            "hours_record_cap_hkd": cap,
+            "hours_record_keeping_required": record_required,
+            "hourly_wage_hkd": hourly_wage_hkd,
+            "effective_wage_period_hourly_hkd": avg_hr,
+            "compliant": compliant,
+            "verification_level": "verified_wage_period",
+            "status": "compliant_verified" if compliant else "non_compliant_verified",
+            "shortfall_per_hour_hkd": shortfall,
+            "estimated_period_shortfall_hkd": total_arrears,
+            "missing_requirements": [],
+            "detail": (
+                f"已按工资期总工时（{total_hours_worked:g}h）与剔除非工作时数款项后的可计工资（HKD {reckonable_wages_hkd:,.2f}）核定："
+                f"平均时薪 HKD {avg_hr:.2f} {'≥' if compliant else '<'} 法定最低工资 HKD {rate:.2f}。"
+            ),
+            "statute_code": "cap608:smw",
+        }
+
+    # Mode 2: Preliminary screen only (insufficient wage-period data for final determination)
+    missing: list[str] = []
+    if total_hours_worked is None or total_hours_worked <= 0:
+        missing.append("工资期起止与该工资期总工作时数（Total Hours Worked）")
+    if reckonable_wages_hkd is None:
+        missing.append("该工资期可计入最低工资的工资总额（Reckonable Wages）")
+    if not non_working_pay_excluded:
+        missing.append("确认已剔除非工作时数款项（休息日薪酬、法定假日薪酬、年假/病假/产假薪酬等）")
+
     if hourly_wage_hkd is not None and hourly_wage_hkd < rate:
-        compliant = False
         shortfall = round(rate - hourly_wage_hkd, 2)
+        return {
+            "applicable_smw_hkd": rate,
+            "effective_date": active["effective_date"],
+            "hours_record_cap_hkd": cap,
+            "hours_record_keeping_required": record_required,
+            "hourly_wage_hkd": hourly_wage_hkd,
+            "effective_wage_period_hourly_hkd": None,
+            "compliant": False,
+            "verification_level": "preliminary_nominal_screen",
+            "status": "preliminary_below_smw_risk",
+            "shortfall_per_hour_hkd": shortfall,
+            "estimated_period_shortfall_hkd": None,
+            "missing_requirements": missing,
+            "detail": (
+                f"【初筛预警·非最终违法认定】标称时薪 HKD {hourly_wage_hkd:.2f} 低于 {active['effective_date']} 起生效的法定最低工资 "
+                f"HKD {rate:.2f}/小时（标称差额 HKD {shortfall:.2f}/h）；最终是否违法及精确欠款须补充工资期总工时与可计工资核定。"
+            ),
+            "statute_code": "cap608:smw",
+        }
 
     return {
         "applicable_smw_hkd": rate,
@@ -106,8 +328,18 @@ def evaluate_smw(hourly_wage_hkd: float | None, monthly_wage_hkd: float, ref_dat
         "hours_record_cap_hkd": cap,
         "hours_record_keeping_required": record_required,
         "hourly_wage_hkd": hourly_wage_hkd,
-        "compliant": compliant,
-        "shortfall_per_hour_hkd": shortfall,
+        "effective_wage_period_hourly_hkd": None,
+        "compliant": None,
+        "preliminary_nominal_ok": (hourly_wage_hkd is not None and hourly_wage_hkd >= rate),
+        "verification_level": "insufficient_data_preliminary",
+        "status": "needs_wage_period_verification",
+        "shortfall_per_hour_hkd": None,
+        "estimated_period_shortfall_hkd": None,
+        "missing_requirements": missing,
+        "detail": (
+            f"【初筛信息不足·不可视为全项合规】尚未提供工资期总工时与剔除非工作时数款项后的可计工资；"
+            f"仅凭单一标称时薪/月薪不能作出 Cap.608 最终合规判定（当前生效标准 HKD {rate:.2f}/小时）。"
+        ),
         "statute_code": "cap608:smw",
     }
 
@@ -129,42 +361,72 @@ def compute_hk_cap57(inp: HKCaseInput) -> dict[str, Any]:
     max_total = float(params["sp_lsp_max_total_hkd"])  # 390,000.0
     frac = 2.0 / 3.0
 
-    cont_check = evaluate_continuous_contract(inp.weekly_hours_history, inp.termination_date)
-    smw_check = evaluate_smw(inp.hourly_wage_hkd, inp.last_monthly_wage_hkd, inp.termination_date)
+    cont_check = evaluate_continuous_contract(
+        inp.weekly_hours_history,
+        inp.termination_date,
+        is_new_employment=inp.is_new_employment_468,
+        same_employer=inp.same_employer_468,
+        reckonable_absences_included=inp.reckonable_absences_included_468,
+        prior_3w_hours=inp.prior_3w_hours_468,
+    )
+    smw_check = evaluate_smw(
+        inp.hourly_wage_hkd,
+        inp.last_monthly_wage_hkd,
+        inp.termination_date,
+        total_hours_worked=inp.wage_period_total_hours,
+        reckonable_wages_hkd=inp.wage_period_reckonable_wages_hkd,
+        non_working_pay_excluded=inp.wage_period_non_working_pay_excluded,
+    )
 
     total_years = _exact_years(inp.hire_date, inp.termination_date)
     total_months_approx = total_years * 12.0
 
     items: list[StatutoryLineItem] = []
     risk_flags: list[ComplianceRiskFlag] = []
+    calculation_gaps: list[str] = []
     cited_codes: set[str] = {"cap57:s25", "cap57:sched1_468", "cap608:smw"}
 
-    # Check SMW violation
-    if not smw_check["compliant"]:
+    if cont_check["status"] == "needs_history_followup":
+        calculation_gaps.extend(cont_check.get("missing_history_questions") or [])
         risk_flags.append(ComplianceRiskFlag(
-            severity="P0_CRITICAL",
-            code="HK_SMW_VIOLATION",
-            title="涉嫌低于香港法定最低工資（Cap. 608）",
-            detail=(
-                f"实付时薪 HKD {inp.hourly_wage_hkd:.2f} 低于 {smw_check['effective_date']} 起生效的法定最低工資 "
-                f"HKD {smw_check['applicable_smw_hkd']:.2f}/小时（每小时短付 HKD {smw_check['shortfall_per_hour_hkd']:.2f}）。"
-            ),
-            statute_ref="cap608:smw",
-            remediation="立即补足差额并核查历史发薪周期，避免面临刑事检控。",
+            severity="P1_HIGH",
+            code="HK_468_HISTORY_REQUIRED",
+            title="连续性合约「468」前序工时待补充（暂不宣告最终资格）",
+            detail=cont_check["detail"],
+            statute_ref="cap57:sched1_468",
+            remediation="请补充低于 17 小时周次紧接前三周在同一雇主处的工时及应计缺勤记录，再核定各项连续性合约福利资格。",
         ))
+
+    # Check SMW status (strictly distinguish verified wage-period violation vs preliminary nominal screen vs missing data)
+    if smw_check["compliant"] is False:
+        is_verified_smw = smw_check["verification_level"] == "verified_wage_period"
+        risk_flags.append(ComplianceRiskFlag(
+            severity="P0_CRITICAL" if is_verified_smw else "P1_HIGH",
+            code="HK_SMW_VIOLATION",
+            title="已核实低于香港法定最低工資（Cap. 608）" if is_verified_smw else "初筛低于香港法定最低工資风险（待核工资期总工时与可计工资）",
+            detail=smw_check["detail"],
+            statute_ref="cap608:smw",
+            remediation=(
+                "立即补足差额并核查历史发薪周期，避免面临刑事检控。"
+                if is_verified_smw
+                else "请核对工资期总工作时数与剔除非工作时数款项后的可计工资总额，再确认最终违法与精确欠款。"
+            ),
+        ))
+        if not is_verified_smw:
+            calculation_gaps.extend(smw_check.get("missing_requirements") or [])
     elif smw_check["hours_record_keeping_required"]:
         risk_flags.append(ComplianceRiskFlag(
             severity="P2_MEDIUM",
             code="HK_SMW_HOURS_RECORD_REQUIRED",
-            title="须依法保存总工时纪录",
-            detail=f"月薪 HKD {inp.last_monthly_wage_hkd:,.2f} 低于豁免门槛 HKD {smw_check['hours_record_cap_hkd']:,.0f}，僱主依法必须保存该僱员总工时纪录。",
+            title="须依法保存总工时纪录（且单凭标称月薪不可作最低工资全项合规结论）",
+            detail=f"月薪 HKD {inp.last_monthly_wage_hkd:,.2f} 低于豁免门槛 HKD {smw_check['hours_record_cap_hkd']:,.0f}，僱主依法必须保存该僱员总工时纪录，并按工资期核对可计工资。",
             statute_ref="cap608:smw",
-            remediation="HR 需核对完整打卡/工时表归档备查。",
+            remediation="HR 需核对完整打卡/工时表与非工作时数款项剔除明细归档备查。",
         ))
 
     # --- 1. Severance Payment (SP) vs Long Service Payment (LSP) with 2025-05-01 MPF Abolition Split ---
     sp_lsp_type: str | None = None
-    if cont_check["is_continuous"]:
+    if cont_check["is_continuous"] is True:
         if inp.termination_reason in ("redundancy", "layoff") and total_months_approx >= params["sp_min_months"]:
             sp_lsp_type = "SP"
             cited_codes.update({"cap57:s31B", "cap57:s31G", "cap57:s31IA"})
@@ -279,31 +541,69 @@ def compute_hk_cap57(inp: HKCaseInput) -> dict[str, Any]:
                 remediation="立即修正離職結算單，僅將 ERMC 用於轉制前部分；僱主可同步申領香港政府25年取消對沖資助計劃。",
             ))
 
-    # --- 2. Payment in Lieu of Notice (Cap. 57 s.7) ---
+    # --- 2. Payment in Lieu of Notice (Cap. 57 s.7 — 12-Month Average Wage / 713 Ordinance) ---
     notice_pay = 0.0
     if inp.termination_reason in ("redundancy", "layoff", "dismissal_other"):
         cited_codes.add("cap57:s7")
         req_days = int(round(inp.notice_period_months * 30.0))
         short_days = max(0, req_days - inp.notice_given_days)
         if short_days > 0:
-            if inp.notice_given_days == 0 and inp.notice_period_months >= 1.0:
-                notice_pay = round(inp.last_monthly_wage_hkd * inp.notice_period_months, 2)
-                formula_str = f"HKD {inp.last_monthly_wage_hkd:,.2f} × {inp.notice_period_months:g}個月 = HKD {notice_pay:,.2f}"
+            has_verified_amw = inp.avg_monthly_wage_12m_hkd is not None
+            has_verified_adw = inp.avg_daily_wage_12m_hkd is not None
+            if inp.has_variable_pay_or_disregarded_periods and not (has_verified_amw or has_verified_adw):
+                gap_msg = (
+                    "代通知金（Cap.57 s.7）暂停确定性出数：存在浮动佣金/津贴或 713 不予计算日数（病假/无薪假/产假/工伤等），"
+                    "须补充通知/终止日前 12 个月完整工资总额与剔除日数后按平均月薪/平均日薪核算。"
+                )
+                calculation_gaps.append(gap_msg)
+                risk_flags.append(ComplianceRiskFlag(
+                    severity="P1_HIGH",
+                    code="HK_713_NOTICE_DATA_MISSING",
+                    title="代通知金缺少 713 平均工资及剔除期资料（已停止简化估算）",
+                    detail=gap_msg,
+                    statute_ref="cap57:s7",
+                    remediation="请补充过去 12 个月工资明细及需剔除的未支取全薪日数与对应款项。",
+                ))
             else:
-                daily = inp.last_monthly_wage_hkd / 30.0
-                notice_pay = round(daily * short_days, 2)
-                formula_str = f"HKD {inp.last_monthly_wage_hkd:,.2f} / 30 × 短付{short_days}天 = HKD {notice_pay:,.2f}"
-            items.append(StatutoryLineItem(
-                code="HK_NOTICE_PAY",
-                name_zh="代通知金（Payment in Lieu of Notice）",
-                name_en="Statutory Payment in Lieu of Notice",
-                amount=notice_pay,
-                currency="HKD",
-                formula=formula_str,
-                statute_codes=["cap57:s7"],
-                statute_verified=verify_hk_statute("cap57:s7"),
-                notes="未給足合約或法定通知期時，須以過去12個月平均工資基數支付代通知金。",
-            ))
+                is_prelim_notice = not (has_verified_amw or has_verified_adw or inp.wage_fixed_no_713_exclusions)
+                notice_gaps = (
+                    [
+                        "尚未核实通知/终止日前 12 个月平均月薪/平均日薪（Cap.57 s.7 / 713 条例）",
+                        "尚未核实是否存在浮动佣金、津贴或须剔除的不予计算期间及对应款项",
+                    ]
+                    if is_prelim_notice
+                    else []
+                )
+                if inp.notice_given_days == 0 and inp.notice_period_months >= 1.0:
+                    base_amw = inp.avg_monthly_wage_12m_hkd or inp.last_monthly_wage_hkd
+                    notice_pay = round(base_amw * inp.notice_period_months, 2)
+                    basis_tag = "12个月平均月薪" if has_verified_amw else ("已确认固定月薪" if inp.wage_fixed_no_713_exclusions else "最后月薪初筛（未核713平均工资）")
+                    formula_str = f"HKD {base_amw:,.2f}（{basis_tag}）× {inp.notice_period_months:g}個月 = HKD {notice_pay:,.2f}"
+                else:
+                    daily_base = inp.avg_daily_wage_12m_hkd or (
+                        (inp.avg_monthly_wage_12m_hkd or inp.last_monthly_wage_hkd) * 12.0 / 365.0
+                    )
+                    notice_pay = round(daily_base * short_days, 2)
+                    basis_tag = "12个月平均日薪" if has_verified_adw else "年化日薪初筛（须按12个月平均日薪复核）"
+                    formula_str = f"HKD {daily_base:,.2f}/日（{basis_tag}）× 短付{short_days}天 = HKD {notice_pay:,.2f}"
+                items.append(StatutoryLineItem(
+                    code="HK_NOTICE_PAY",
+                    name_zh="代通知金（Payment in Lieu of Notice）",
+                    name_en="Statutory Payment in Lieu of Notice",
+                    amount=notice_pay,
+                    currency="HKD",
+                    formula=formula_str,
+                    statute_codes=["cap57:s7"],
+                    statute_verified=verify_hk_statute("cap57:s7"),
+                    is_preliminary_estimate=is_prelim_notice,
+                    applicability_gaps=notice_gaps,
+                    notes=(
+                        "依 Cap.57 s.7 须按通知/终止日前 12 个月平均月薪（按月计通知期）或平均日薪（按日计通知期）并剔除不予计算期间与工资；"
+                        + ("当前以单一最后月薪作初筛估算，未核实 713 剔除项前不作最终法定定论。" if is_prelim_notice else "已按确认的 12 个月平均工资/固定月薪口径核算。")
+                    ),
+                ))
+                if is_prelim_notice:
+                    calculation_gaps.extend(notice_gaps)
     elif inp.termination_reason == "summary_dismissal":
         cited_codes.add("cap57:s9")
         risk_flags.append(ComplianceRiskFlag(
@@ -315,23 +615,74 @@ def compute_hk_cap57(inp: HKCaseInput) -> dict[str, Any]:
             remediation="HR 須在發信前核齊書面警告、調查紀律紀錄與證據鏈；否則建議改走正常通知/代通知金終止。",
         ))
 
-    # --- 3. Statutory Annual Leave Pay (Cap. 57 s.41AA) ---
+    # --- 3. Statutory Annual Leave Pay (Cap. 57 s.41AA — 12-Month Average Daily Wage / 713 Ordinance) ---
     leave_pay = 0.0
     if inp.unused_annual_leave_days > 0 and inp.termination_reason != "summary_dismissal":
         cited_codes.add("cap57:s41AA")
-        daily_avg = inp.last_monthly_wage_hkd * 12.0 / 365.0
-        leave_pay = round(daily_avg * inp.unused_annual_leave_days, 2)
-        entitled_days = statutory_annual_leave_days(int(total_years))
-        items.append(StatutoryLineItem(
-            code="HK_ANNUAL_LEAVE",
-            name_zh="未休法定有薪年假薪酬",
-            name_en="Unused Statutory Paid Annual Leave Pay",
-            amount=leave_pay,
-            currency="HKD",
-            formula=f"(HKD {inp.last_monthly_wage_hkd:,.2f} × 12 / 365) × {inp.unused_annual_leave_days:g}天 = HKD {leave_pay:,.2f}",
-            statute_codes=["cap57:s41AA"],
-            statute_verified=verify_hk_statute("cap57:s41AA"),
-            notes=f"按累計服務年資 {total_years:.2f} 年，現行法定有薪年假檔位為 {entitled_days} 天/年（7–14天遞增）。",
+        if cont_check["is_continuous"] is False:
+            calculation_gaps.append("未满足连续性合约门槛，依法不产生 Cap.57 s.41AA 法定有薪年假（合约另行约定福利除外）。")
+        elif cont_check["is_continuous"] is None:
+            calculation_gaps.append("连续性合约「468」前序工时待核实，暂不给出法定有薪年假确定金额。")
+        elif inp.has_variable_pay_or_disregarded_periods and inp.avg_daily_wage_12m_hkd is None:
+            gap_msg = (
+                "未休年假薪酬（Cap.57 s.41AA）暂停确定性出数：存在浮动佣金/津贴或 713 不予计算日数，"
+                "须补充终止/放假日前 12 个月可计工资总额与剔除日数以计算法定平均日薪（ADW）。"
+            )
+            calculation_gaps.append(gap_msg)
+            risk_flags.append(ComplianceRiskFlag(
+                severity="P1_HIGH",
+                code="HK_713_LEAVE_DATA_MISSING",
+                title="年假薪酬缺少 713 平均日薪及剔除期资料（已停止简化估算）",
+                detail=gap_msg,
+                statute_ref="cap57:s41AA",
+                remediation="请补充终止日前 12 个月工资与剔除日数明细。",
+            ))
+        else:
+            has_verified_adw = inp.avg_daily_wage_12m_hkd is not None
+            is_prelim_leave = not (has_verified_adw or inp.wage_fixed_no_713_exclusions)
+            leave_gaps = (
+                [
+                    "尚未核实终止日前 12 个月平均日薪（ADW）及 713 剔除日数/工资",
+                    "法定有薪年假须连续受雇满 12 个月（未满 12 个月须核对满 3 个月按比例年假适用条件）",
+                ]
+                if is_prelim_leave
+                else []
+            )
+            daily_avg = inp.avg_daily_wage_12m_hkd or (inp.last_monthly_wage_hkd * 12.0 / 365.0)
+            leave_pay = round(daily_avg * inp.unused_annual_leave_days, 2)
+            entitled_days = statutory_annual_leave_days(int(total_years))
+            formula_str = (
+                f"HKD {daily_avg:,.2f}（12个月ADW）× {inp.unused_annual_leave_days:g}天 = HKD {leave_pay:,.2f}"
+                if has_verified_adw
+                else f"(HKD {inp.last_monthly_wage_hkd:,.2f} × 12 / 365 初筛日薪) × {inp.unused_annual_leave_days:g}天 = HKD {leave_pay:,.2f}"
+            )
+            items.append(StatutoryLineItem(
+                code="HK_ANNUAL_LEAVE",
+                name_zh="未休法定有薪年假薪酬",
+                name_en="Unused Statutory Paid Annual Leave Pay",
+                amount=leave_pay,
+                currency="HKD",
+                formula=formula_str,
+                statute_codes=["cap57:s41AA"],
+                statute_verified=verify_hk_statute("cap57:s41AA"),
+                is_preliminary_estimate=is_prelim_leave,
+                applicability_gaps=leave_gaps,
+                notes=(
+                    f"按累计服务年资 {total_years:.2f} 年，法定年假档位参考 {entitled_days} 天/年（7–14天递增）；"
+                    + ("当前以最后月薪折算初筛，须按终止日前 12 个月平均日薪（剔除不予计算期间与工资）复核。" if is_prelim_leave else "已按确认的 12 个月平均日薪口径核算。")
+                ),
+            ))
+            if is_prelim_leave:
+                calculation_gaps.extend(leave_gaps)
+
+    if any(it.is_preliminary_estimate for it in items):
+        risk_flags.append(ComplianceRiskFlag(
+            severity="P2_MEDIUM",
+            code="HK_713_AVERAGE_WAGE_UNVERIFIED",
+            title="部分项目以单一月薪初筛（须按 713 条例 12 个月平均工资与剔除项复核）",
+            detail="代通知金（s.7）及未休年假薪酬（s.41AA）依法应按相关 12 个月平均工资并剔除不予计算期间及对应款项；若存在浮动佣金、津贴或病假/无薪假等，请补充 12 个月薪资明细后复核。",
+            statute_ref="cap57:s7",
+            remediation="核对过去 12 个月完整工资单及出勤表，区分固定月薪与变动薪酬及剔除日数。",
         ))
 
     # --- 4. Unpaid Wages ---
@@ -389,6 +740,7 @@ def compute_hk_cap57(inp: HKCaseInput) -> dict[str, Any]:
         "payment_due_date": pay_due_date.isoformat(),
         "continuous_contract_check": cont_check,
         "smw_check": smw_check,
+        "calculation_gaps": list(dict.fromkeys(calculation_gaps)),
         "line_items": items,
         "risk_flags": risk_flags,
         "verified_statutes": verified_statutes,

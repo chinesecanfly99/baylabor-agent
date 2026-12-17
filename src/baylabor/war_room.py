@@ -24,11 +24,25 @@ def run_three_agent_war_room(
     story: str,
     hk_input: HKCaseInput | None = None,
     prc_total_cny: float | None = None,
+    use_sample: bool = False,
 ) -> dict[str, Any]:
     vault = EphemeralPrivacyVault()
     _ = vault.sanitize_and_mask(story)
 
     if jurisdiction == "HK":
+        if hk_input is None and not use_sample:
+            return {
+                "status": "need_more",
+                "jurisdiction": "HK",
+                "currency": "HKD",
+                "pii_redacted_count": sum(vault.counters.values()),
+                "missing_facts": ["入职日期", "离职/终止日期", "已核实月薪基数（HKD）"],
+                "transcript": [],
+                "zopa": None,
+                "negotiation_playbook": [
+                    "当前缺少核实后的入职日期、终止日期或月薪基数，系统暂停生成 ZOPA 谈判金额区间，请先完成案情测算或人工确认冲突后再启动沙盘。"
+                ],
+            }
         inp = hk_input or HKCaseInput(
             hire_date=date(2022, 5, 1),
             termination_date=date(2026, 11, 1),
@@ -108,7 +122,20 @@ def run_three_agent_war_room(
         )
     else:
         cur = "CNY"
-        statutory_cash = float(prc_total_cny or 184137.93)
+        if prc_total_cny is None and not use_sample:
+            return {
+                "status": "need_more",
+                "jurisdiction": "PRC",
+                "currency": "CNY",
+                "pii_redacted_count": sum(vault.counters.values()),
+                "missing_facts": ["内地法定测算结果（请先补充入职日期、离职日期、月薪、城市及解除方式）"],
+                "transcript": [],
+                "zopa": None,
+                "negotiation_playbook": [
+                    "当前尚无已核实的内地法定测算金额，系统暂停生成 ZOPA 谈判区间，请先补充案情事实完成测算后再启动沙盘。"
+                ],
+            }
+        statutory_cash = float(prc_total_cny if prc_total_cny is not None else 184137.93)
         n_est = round(statutory_cash * 0.55, 2)
         transcript = [
             {
@@ -155,8 +182,10 @@ def run_three_agent_war_room(
         )
 
     return {
+        "status": "ok",
         "jurisdiction": jurisdiction,
         "currency": cur,
+        "is_sample_demo": use_sample and hk_input is None and prc_total_cny is None,
         "pii_redacted_count": sum(vault.counters.values()),
         "transcript": transcript,
         "zopa": {
@@ -165,6 +194,7 @@ def run_three_agent_war_room(
             "sweet_spot_low": sweet_low,
             "sweet_spot_high": sweet_high,
             "employer_worst_ceiling": employer_ceiling,
+            "is_scenario_estimate": True,
         },
         "negotiation_playbook": strategy,
     }

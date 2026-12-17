@@ -86,20 +86,29 @@ def test_hk_390k_ceiling_deducted_from_post_transition_first():
 
 
 def test_hk_468_continuous_contract_vs_legacy_418():
-    """Verify 18 Jan 2026 '468' rule (68h aggregate over 4w qualifies even if one week < 17h)."""
-    hours = [14.0, 18.0, 20.0, 18.0]  # sum = 70h >= 68h, but week1 = 14h < 18h
-    res_new = evaluate_continuous_contract(hours, date(2026, 2, 1))
-    res_old = evaluate_continuous_contract(hours, date(2025, 12, 1))
-    assert res_new["is_continuous"] is True
-    assert "468" in res_new["rule_applied"]
-    assert res_old["is_continuous"] is False
-    assert "418" in res_old["rule_applied"]
+    """Verify official 18 Jan 2026 '468' week-by-week rule vs legacy '418'."""
+    res_new_fail = evaluate_continuous_contract([14.0, 18.0, 20.0, 18.0], date(2026, 2, 1), is_new_employment=True)
+    res_new_pass = evaluate_continuous_contract([18.0, 18.0, 20.0, 14.0], date(2026, 2, 1), is_new_employment=True)
+    res_followup = evaluate_continuous_contract([14.0, 18.0, 20.0, 18.0], date(2026, 2, 1))
+    res_with_prior = evaluate_continuous_contract([14.0, 18.0, 20.0, 18.0], date(2026, 2, 1), prior_3w_hours=[20.0, 18.0, 18.0])
+    res_old = evaluate_continuous_contract([18.0, 18.0, 20.0, 14.0], date(2025, 12, 1))
+
+    assert res_new_fail["is_continuous"] is False and res_new_fail["status"] == "not_continuous"
+    assert res_new_pass["is_continuous"] is True and "468" in res_new_pass["rule_applied"]
+    assert res_followup["is_continuous"] is None and res_followup["status"] == "needs_history_followup"
+    assert res_with_prior["is_continuous"] is True
+    assert res_old["is_continuous"] is False and "418" in res_old["rule_applied"]
 
 
 def test_hk_smw_2025_vs_2026_and_annual_leave_scale():
-    smw_2025 = evaluate_smw(42.5, 12000.0, date(2025, 6, 1))
+    smw_2025_prelim = evaluate_smw(42.5, 12000.0, date(2025, 6, 1))
+    smw_2025_verified = evaluate_smw(
+        42.5, 12000.0, date(2025, 6, 1),
+        total_hours_worked=200.0, reckonable_wages_hkd=8500.0, non_working_pay_excluded=True,
+    )
     smw_2026 = evaluate_smw(42.5, 12000.0, date(2026, 6, 1))
-    assert smw_2025["applicable_smw_hkd"] == 42.1 and smw_2025["compliant"] is True
+    assert smw_2025_prelim["applicable_smw_hkd"] == 42.1 and smw_2025_prelim["compliant"] is None
+    assert smw_2025_verified["compliant"] is True and smw_2025_verified["verification_level"] == "verified_wage_period"
     assert smw_2026["applicable_smw_hkd"] == 43.1 and smw_2026["compliant"] is False
     assert statutory_annual_leave_days(1) == 7
     assert statutory_annual_leave_days(2) == 7
@@ -405,15 +414,16 @@ def test_module3_roster_468_smw_real_csv_upload_and_mcp():
     assert r.status_code == 200
     d = r.json()
     assert d["scanned_count"] == 7
-    assert d["red_alerts"] >= 3  # HK-PT-001 (468+SMW), HK-PT-005 (468), SZ-FT-006 (26d unwritten contract)
-    assert d["amber_warnings"] >= 1  # HK-PT-002 approaching 468 (64h)
+    assert d["red_alerts"] == 1  # Only HK-PT-001 (below SMW); 468 threshold & blank PRC contract status are AMBER reminders!
+    assert d["amber_warnings"] >= 4
     by_code = {e["emp_code"]: e for e in d["employees"]}
     assert by_code["HK-PT-001"]["severity"] == "RED"
     assert any("43.1" in a for a in by_code["HK-PT-001"]["alerts"])
     assert any("468" in a for a in by_code["HK-PT-001"]["alerts"])
     assert by_code["HK-PT-002"]["severity"] == "AMBER"
-    assert by_code["SZ-FT-006"]["severity"] == "RED"
-    assert any("30 天二倍工资" in a for a in by_code["SZ-FT-006"]["alerts"])
+    assert by_code["HK-PT-005"]["severity"] == "AMBER"
+    assert by_code["SZ-FT-006"]["severity"] == "AMBER" and by_code["SZ-FT-006"]["contract_evidence_status"] == "missing_record"
+    assert by_code["SZ-FT-007"]["severity"] == "GREEN"
 
     # Also verify MCP Tool 6 invocation
     r_mcp = client.post("/api/v2/mcp/call", json={
@@ -424,10 +434,19 @@ def test_module3_roster_468_smw_real_csv_upload_and_mcp():
 
 
 def test_module4_three_agent_war_room_zopa_and_sse():
+    # Without hk_input and without use_sample=True -> must NOT fabricate 32,000!
+    r_missing = client.post("/api/v2/war-room", json={
+        "jurisdiction": "HK",
+        "user_side": "hr_compliance",
+        "story": "裁员谈判沙盘",
+    })
+    assert r_missing.status_code == 200 and r_missing.json()["status"] == "need_more" and r_missing.json()["zopa"] is None
+
     r_hr = client.post("/api/v2/war-room", json={
         "jurisdiction": "HK",
         "user_side": "hr_compliance",
         "story": "员工陈大文，HKID: A123456(7)，裁员强积金对冲谈判沙盘",
+        "use_sample": True,
     })
     assert r_hr.status_code == 200
     d = r_hr.json()
@@ -484,11 +503,13 @@ def test_module5_crossborder_tco_calendar_and_c_end_file_upload():
     assert up["pii_detected_count"] >= 2
     assert "陈大文" not in up["masked_preview"]
 
-    # Frontend HTML serves all 2026 Agent-Native 3 modes + hidden Admin portal cleanly
+    # Frontend HTML serves v3.0 Worker-First unified personal homepage (enterprise/HSIP/admin tabs removed)
     r_ui = client.get("/")
     assert r_ui.status_code == 200
-    for marker in ("view-canvas", "view-ambient", "view-worker", "view-admin", "artBody", "triggerHsipFirewall", "phone-shell"):
+    for marker in ("view-advisor", "view-paycheck", "view-tools", "view-knowledge", "regionSel", "langSel", "btnLargeFont"):
         assert marker in r_ui.text
+    for removed in ("view-canvas", "view-ambient", "view-admin", "triggerHsipFirewall"):
+        assert removed not in r_ui.text
 
 
 def test_agent_native_supervisor_multi_tool_chaining_and_file_routing():
@@ -548,11 +569,22 @@ def test_agent_native_supervisor_multi_tool_chaining_and_file_routing():
 
 
 def test_hsip_pre_payroll_compliance_firewall_and_sentinel():
-    r = client.post("/api/v2/gateway/pre-payroll-check", json={})
+    # 1. Empty payload without use_sample=True must NOT fabricate HK-EX-008 / 19500 / 138000!
+    r_empty = client.post("/api/v2/gateway/pre-payroll-check", json={})
+    assert r_empty.status_code == 200
+    de = r_empty.json()
+    assert de["gateway_verdict"] == "MISSING_INPUT"
+    assert de["total_staff_checked"] == 0
+    assert de["gov_subsidy_discovered_hkd"] is None
+
+    # 2. Explicit built-in sample mode runs cleanly with clear sample marker
+    r = client.post("/api/v2/gateway/pre-payroll-check", json={"use_sample": True})
     assert r.status_code == 200
     d = r.json()
+    assert d["is_sample_demo"] is True
     assert d["gateway_verdict"] == "INTERCEPTED_HIGH_RISK_DISBURSEMENTS"
-    assert d["blocked_count"] >= 4
+    assert d["blocked_count"] >= 2
+    assert d["review_reminder_count"] >= 2
     assert d["gov_subsidy_discovered_hkd"] > 0
     assert len(d["proactive_sentinel_pings"]) >= 2
 
@@ -610,7 +642,7 @@ def test_byok_llm_gateway_tenant_adaptation_gbk_csv_and_feedback_loop():
         )
         assert r_gbk.status_code == 200
         g = r_gbk.json()
-        assert g["scanned_count"] == 2 and g["red_alerts"] == 2
+        assert g["scanned_count"] == 2 and g["red_alerts"] == 1 and g["amber_warnings"] == 1
 
         # 4. Feedback & Badcase closed-loop (auto-masks PII + CSAT + promote to CI)
         client.post("/api/v2/feedback", json={"trace_id": "sup-1", "rating": "up", "category": "helpful"})
@@ -800,3 +832,249 @@ def test_render_env_smart_provider_autodetection_and_health(monkeypatch):
         assert "sk-ws-demo-bailian-key-8888" not in str(lg)
     finally:
         reset_platform_settings_for_tests()
+
+
+# ==================== BL-FIX-01 Dedicated Regression Tests (Items 01–07) ====================
+
+def test_bl_fix_01_item01_confirmation_and_hr_decision_field_alignment():
+    """Item 01: Confirm UI & backend share canonical PendingConflict/HR fields; reimbursement excluded from wage."""
+    from pathlib import Path
+    from baylabor.evidence_agent import extract_fields_from_text
+
+    reimb_fields = extract_fields_from_text("本月差旅实报实销费用报销 HKD 8,500，另有交通报销 HKD 2,000")
+    assert "monthly_wage" not in reimb_fields
+
+    ui_src = Path(__file__).resolve().parents[1] / "src" / "baylabor" / "ui_html.py"
+    ui_txt = ui_src.read_text(encoding="utf-8")
+    for stale_key in ("c.doc_value", "hr.health_headline", "a.total_exposure", "b.net_cash_after_subsidy", "it.statute_ref", "confirmHitlInCanvas"):
+        assert stale_key not in ui_txt, f"Stale mismatched field still in ui_html.py: {stale_key}"
+    for canonical_key in ("c.document_value", "c.resolution_hint", "renderContractCard", "renderPaycheckCard", "renderDepartureCard"):
+        assert canonical_key in ui_txt, f"Canonical field missing in ui_html.py: {canonical_key}"
+
+
+def test_bl_fix_01_item02_pause_war_room_and_resume_original_task_plus_export_guard():
+    """Item 02: Same sentence '测算并谈判' with wage conflict pauses BOTH; confirming resumes BOTH with exact matching numbers; export refuses unconfirmed cases."""
+    import io
+    import docx
+    from baylabor.thread_store import clear_all_thread_states
+
+    clear_all_thread_states()
+    try:
+        r1 = client.post("/api/v2/agent/turn", json={
+            "thread_id": "fix02_thread",
+            "message": "香港员工 2022-05-01 入职，合同月薪 HKD 28,000，银行流水实发月薪 HKD 32,000，2026-11-01 裁员，5天年假，HR拟用强制MPF 60,000全额对冲，请测算并谈判",
+            "mode": "enterprise_copilot",
+            "role": "hr_compliance",
+            "jurisdiction": "HK",
+        })
+        assert r1.status_code == 200
+        d1 = r1.json()
+        assert d1["status"] == "needs_confirmation"
+        art_types_1 = [a["artifact_type"] for a in d1["artifacts"]]
+        assert "dismissal_decision" in art_types_1
+        assert "war_room" not in art_types_1
+        assert d1["artifacts"][0]["source_request"] is None
+        conflicts = d1["artifacts"][0]["data"]["pending_conflicts"]
+        assert len(conflicts) == 1
+        assert conflicts[0]["field_key"] == "monthly_wage"
+        assert {conflicts[0]["narrative_value"], conflicts[0]["document_value"]} == {28000.0, 32000.0}
+
+        # Backend DOCX export MUST reject unconfirmed conflict with 409!
+        r_bad_docx = client.post("/api/v2/hr/approval-sheet.docx", json={
+            "story": "香港员工 2022-05-01 入职，合同月薪 HKD 28,000，2026-11-01 裁员",
+            "jurisdiction": "HK",
+            "hk_input": {"hire_date": "2022-05-01", "termination_date": "2026-11-01", "last_monthly_wage_hkd": 28000},
+            "documents": [{"doc_id": "s1", "doc_type": "payslip", "filename": "slip.txt", "raw_text": "实发月薪 HKD 32,000"}],
+        })
+        assert r_bad_docx.status_code == 409
+
+        # Turn 2: User confirms monthly_wage=32000 with short button phrase -> resumes ORIGINAL task (BOTH dismissal & war_room!)
+        r2 = client.post("/api/v2/agent/turn", json={
+            "thread_id": "fix02_thread",
+            "message": "确认采信 月薪基数 = 32000，恢复原任务继续执行",
+            "mode": "enterprise_copilot",
+            "role": "hr_compliance",
+            "confirmed_overrides": {"monthly_wage": 32000},
+            "resume_pending": True,
+        })
+        assert r2.status_code == 200
+        d2 = r2.json()
+        assert d2["status"] == "ok"
+        art_map = {a["artifact_type"]: a for a in d2["artifacts"]}
+        assert "dismissal_decision" in art_map and "war_room" in art_map
+        screen_cash = art_map["dismissal_decision"]["data"]["net_cash_payable"]
+        wr_anchor = art_map["war_room"]["data"]["zopa"]["statutory_anchor"]
+        assert screen_cash == wr_anchor
+
+        src_req = art_map["dismissal_decision"]["source_request"]
+        assert src_req is not None
+        r_docx = client.post("/api/v2/hr/approval-sheet.docx", json=src_req)
+        assert r_docx.status_code == 200
+        doc_obj = docx.Document(io.BytesIO(r_docx.content))
+        all_txt = "\n".join(p.text for p in doc_obj.paragraphs) + "\n" + "\n".join(
+            c.text for tbl in doc_obj.tables for row in tbl.rows for c in row.cells
+        )
+        assert f"{screen_cash:,.2f}" in all_txt
+    finally:
+        clear_all_thread_states()
+
+
+def test_bl_fix_01_item03_sample_isolation_single_sz_employee_and_empty_roster():
+    """Item 03: Single signed Shenzhen employee CSV returns ONLY that 1 employee, zero HK-EX-008, zero fixed HKD amounts."""
+    one_sz_csv = (
+        "emp_code,jurisdiction,role_type,w1_hrs,w2_hrs,w3_hrs,w4_hrs,hourly_rate_hkd,monthly_pay,employment_start_date,contract_status\n"
+        "SZ-ONLY-01,PRC,full_time,40,40,40,40,0,18000,2025-01-10,signed\n"
+    )
+    r = client.post("/api/v2/gateway/pre-payroll-check", json={"csv_text": one_sz_csv, "use_sample": False})
+    assert r.status_code == 200
+    d = r.json()
+    assert d["is_sample_demo"] is False
+    assert d["total_staff_checked"] == 1
+    assert d["blocked_count"] == 0
+    assert d["gov_subsidy_discovered_hkd"] is None
+    assert d["estimated_penalty_prevented_hkd"] is None
+    assert d["total_batch_amount_hkd"] == 0.0
+    assert d["batch_totals_by_currency"] == {"CNY": 18000.0}
+    assert "HK-EX-008" not in str(d)
+    assert "SZ-FT-006" not in str(d)
+    assert len(d["employees"]) == 1 and d["employees"][0]["emp_code"] == "SZ-ONLY-01"
+
+    empty_csv = "emp_code,jurisdiction,role_type,monthly_pay\n"
+    r_emp = client.post("/api/v2/gateway/pre-payroll-check", json={"csv_text": empty_csv, "use_sample": False})
+    assert r_emp.status_code == 200
+    assert r_emp.json()["gateway_verdict"] == "EMPTY_ROSTER"
+    assert r_emp.json()["total_staff_checked"] == 0
+
+
+def test_bl_fix_01_item04_jurisdiction_conflict_filtering_and_no_fabricated_dates():
+    """Item 04: Dual-jurisdiction conflict asks instead of picking HK; PRC contract redline & DOCX never show HK rules/subsidy; normal turn refuses missing dates."""
+    import io
+    import docx
+
+    r_amb = client.post("/api/v2/agent/turn", json={
+        "message": "员工签了香港公司和深圳分公司两份合同，强积金与社保都有缴纳，怎么算离职补偿？",
+        "jurisdiction": "AUTO",
+        "use_sample": False,
+    })
+    assert r_amb.status_code == 200
+    assert r_amb.json()["status"] == "need_more"
+    assert r_amb.json()["jurisdiction"] == "UNKNOWN"
+
+    r_miss = client.post("/api/v2/agent/turn", json={
+        "message": "香港员工被裁员，帮我算遣散费",
+        "jurisdiction": "HK",
+        "use_sample": False,
+    })
+    assert r_miss.status_code == 200
+    dm = r_miss.json()
+    assert dm["status"] == "need_more"
+    assert dm["artifacts"][0]["data"]["net_cash_payable"] is None
+
+    prc_contract = "甲方为深圳科技公司，第1条：员工自愿放弃社保。第2条：兼职每周满18小时才算连续性合约。"
+    r_rl = client.post("/api/v2/hr/contract-redline", json={"raw_text": prc_contract, "filename": "sz.txt", "jurisdiction": "PRC"})
+    assert r_rl.status_code == 200
+    rule_ids = [f["rule_id"] for c in r_rl.json()["clauses"] for f in c["findings"]]
+    assert "PRC_RL_08_SOCIAL_INSURANCE_WAIVER" in rule_ids
+    assert "HK_RL_02_OUTDATED_418" not in rule_ids
+
+    r_prc_docx = client.post("/api/v2/hr/approval-sheet.docx", json={
+        "story": "2020年3月1日入职深圳公司，月薪9000，一直没签书面合同。2024年5月20日主管口头辞退我，还有5天年假没休。",
+        "jurisdiction": "PRC",
+        "city": "深圳",
+        "today_override": "2024-06-01",
+    })
+    assert r_prc_docx.status_code == 200
+    doc_prc = docx.Document(io.BytesIO(r_prc_docx.content))
+    txt_prc = "\n".join(p.text for p in doc_prc.paragraphs) + "\n" + "\n".join(
+        c.text for tbl in doc_prc.tables for row in tbl.rows for c in row.cells
+    )
+    assert "香港政府 25 年资助" not in txt_prc
+
+
+def test_bl_fix_01_item06_hk_713_variable_pay_stops_simplified_math():
+    """Item 06: When variable pay or 713 disregarded periods exist without 12m ADW/AMW, stop simplified notice/leave numbers."""
+    res = compute_hk_cap57(HKCaseInput(
+        hire_date=date(2022, 5, 1),
+        termination_date=date(2026, 11, 1),
+        termination_reason="redundancy",
+        last_monthly_wage_hkd=32000.0,
+        unused_annual_leave_days=5.0,
+        notice_period_months=1.0,
+        has_variable_pay_or_disregarded_periods=True,
+    ))
+    codes = [it.code for it in res["line_items"]]
+    assert "HK_NOTICE_PAY" not in codes
+    assert "HK_ANNUAL_LEAVE" not in codes
+    assert len(res["calculation_gaps"]) >= 2
+
+
+def test_bl_fix_01_item07_prc_calendar_month_and_five_evidence_states():
+    """Item 07: Exact calendar month (not fixed 30 days) + 5 contract evidence states."""
+    from baylabor.roster_radar import add_one_calendar_month, scan_roster_csv
+
+    assert add_one_calendar_month(date(2026, 1, 31)) == date(2026, 2, 28)
+    assert add_one_calendar_month(date(2026, 3, 1)) == date(2026, 4, 1)
+
+    csv_5 = (
+        "emp_code,jurisdiction,role_type,monthly_pay,employment_start_date,contract_status,prc_days_without_contract\n"
+        "SZ-1,PRC,full_time,15000,2026-01-31,confirmed_unsigned,0\n"
+        "SZ-2,PRC,full_time,15000,2026-03-01,confirmed_unsigned,0\n"
+        "SZ-3,PRC,full_time,15000,,missing_record,26\n"
+        "SZ-4,PRC,full_time,15000,2026-01-01,reminded,0\n"
+        "SZ-5,PRC,full_time,15000,2026-01-01,exception_pending_review,0\n"
+    )
+    res = scan_roster_csv(csv_5, ref_date=date(2026, 3, 1))
+    emap = {e["emp_code"]: e for e in res["employees"]}
+    assert emap["SZ-1"]["severity"] == "RED" and "例外" in emap["SZ-1"]["alerts"][0]
+    assert emap["SZ-2"]["severity"] == "AMBER"
+    assert emap["SZ-3"]["severity"] == "AMBER" and "暂不宣告" in emap["SZ-3"]["alerts"][0]
+    assert emap["SZ-4"]["severity"] == "AMBER"
+    assert emap["SZ-5"]["severity"] == "AMBER" and "暂不宣告" in emap["SZ-5"]["alerts"][0]
+
+
+def test_bl_fix_01_multi_conflict_item_by_item_and_reject_invalid_overrides():
+    """Item 01 & 02: Multiple conflicts must be handled item-by-item; empty/NaN overrides rejected; non-monthly-wage fields confirmed cleanly."""
+    from baylabor.thread_store import clear_all_thread_states
+
+    clear_all_thread_states()
+    try:
+        r1 = client.post("/api/v2/agent/turn", json={
+            "thread_id": "fix_multi_cf",
+            "message": "香港员工 2022-05-01 入职，合同月薪 HKD 28,000，2026-11-01 裁员，5天年假",
+            "file_name": "hr_payslip.txt",
+            "file_text": "实发月薪 HKD 32,000，未休年假 8 天",
+            "jurisdiction": "HK",
+        })
+        assert r1.status_code == 200
+        d1 = r1.json()
+        assert d1["status"] == "needs_confirmation"
+        keys = {c["field_key"] for c in d1["artifacts"][0]["data"]["pending_conflicts"]}
+        assert keys == {"monthly_wage", "unused_annual_leave_days"}
+
+        # Confirm only monthly_wage (plus empty/NaN junk override which MUST be ignored) -> annual leave conflict stays paused!
+        r2 = client.post("/api/v2/agent/turn", json={
+            "thread_id": "fix_multi_cf",
+            "message": "确认采信 月薪基数 = 32000，恢复原任务继续执行",
+            "confirmed_overrides": {"monthly_wage": 32000, "unused_annual_leave_days": ""},
+            "resume_pending": True,
+        })
+        assert r2.status_code == 200
+        d2 = r2.json()
+        assert d2["status"] == "needs_confirmation"
+        rem_keys = {c["field_key"] for c in d2["artifacts"][0]["data"]["pending_conflicts"]}
+        assert rem_keys == {"unused_annual_leave_days"}
+
+        # Now confirm unused_annual_leave_days = 8 -> resumes cleanly with BOTH confirmed values!
+        r3 = client.post("/api/v2/agent/turn", json={
+            "thread_id": "fix_multi_cf",
+            "message": "确认采信 未休年假天数 = 8，恢复原任务继续执行",
+            "confirmed_overrides": {"unused_annual_leave_days": 8},
+            "resume_pending": True,
+        })
+        assert r3.status_code == 200
+        d3 = r3.json()
+        assert d3["status"] == "ok"
+        items = {it["code"]: it for it in d3["artifacts"][0]["data"]["line_items"]}
+        assert "8天" in items["HK_ANNUAL_LEAVE"]["formula"]
+    finally:
+        clear_all_thread_states()

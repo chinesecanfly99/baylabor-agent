@@ -100,13 +100,15 @@ REDLINE_RULES: list[dict[str, Any]] = [
     },
     {
         "rule_id": "HK_RL_07_ANNUAL_LEAVE_FORFEIT",
-        "jurisdiction": "HK",
+        "jurisdiction": "BOTH",
         "severity": "P1_HIGH",
         "pattern": re.compile(r"(?:未休.{0,8}年假|法定年假).{0,25}(?:清零|作废|作廢|不予折现|不予補償|forfeit)", re.IGNORECASE),
         "title": "违规条款：法定有薪年假严禁「年底自动清零作废」或离职不予折现",
-        "statute_ref": "香港 Cap.57 s.41AA & 内地《职工带薪年休假条例》第5条",
+        "statute_ref": "香港 Cap.57 s.41AA / 内地《职工带薪年休假条例》第5条",
         "reason": "雇主负有统筹安排法定年假的法定义务，不得以单方「逾期作废」条款剥夺法定年假权益及离职折现薪酬。",
-        "compliant_rewrite": "【2026 合规修订条款】法定有薪年假（香港按年资 7–14 天递进 / 内地 5–15 天）由公司依法统筹安排休假；确因业务需要未安排且雇员未休之法定年假，离职时依法足额折算薪酬支付。",
+        "compliant_rewrite_hk": "【2026 合规修订条款】法定有薪年假（香港按连续受雇年资 7–14 天递进）由公司依法统筹安排休假；未休之法定年假离职时依法按 Cap.57 过去 12 个月平均日薪折算薪酬支付。",
+        "compliant_rewrite_prc": "【2026 合规修订条款】法定带薪年休假（按累计工作年限 5–15 天）由用人单位统筹安排；确因工作需要未安排且劳动者未休之法定年休假，依法按《职工带薪年休假条例》折算支付未休年假工资报酬。",
+        "compliant_rewrite": "【2026 合规修订条款】法定有薪年假由用人单位依法统筹安排；未休法定年假依法折算薪酬，不得约定自动清零作废。",
     },
     {
         "rule_id": "PRC_RL_08_SOCIAL_INSURANCE_WAIVER",
@@ -139,15 +141,39 @@ def parse_uploaded_file_bytes(filename: str, content_bytes: bytes) -> str:
     return content_bytes.decode("utf-8", errors="replace")
 
 
-def analyze_and_redline_contract(raw_text: str, filename: str = "contract.txt") -> dict[str, Any]:
-    """Run Local PII Vault + Clause-by-Clause X-Ray Redlining + 1-Click Compliant Rewrite."""
+def _detect_contract_jurisdiction(text: str, requested: str = "AUTO") -> str:
+    if requested in ("HK", "PRC"):
+        return requested
+    has_hk = bool(re.search(r"(?:香港|Hong\s*Kong|HKD|HK\$|強積金|强积金|MPF|Cap\.?\s*57|僱傭條例|雇佣条例|418|468)", text, re.IGNORECASE))
+    has_prc = bool(re.search(r"(?:中华人民共和国|中国内地|深圳|广州|北京|上海|杭州|人民币|RMB|CNY|社会保险|社保|公积金|劳动合同法)", text, re.IGNORECASE))
+    if has_prc and not has_hk:
+        return "PRC"
+    if has_hk and not has_prc:
+        return "HK"
+    if has_hk and has_prc:
+        return "BOTH"
+    return "BOTH"
+
+
+def analyze_and_redline_contract(
+    raw_text: str,
+    filename: str = "contract.txt",
+    jurisdiction: str = "AUTO",
+) -> dict[str, Any]:
+    """Run Local PII Vault + Jurisdiction-Filtered Clause-by-Clause X-Ray Redlining + Compliant Rewrite."""
     vault = EphemeralPrivacyVault()
     masked_text = vault.sanitize_and_mask(raw_text)
+    resolved_juris = _detect_contract_jurisdiction(masked_text, jurisdiction)
 
     # Split into logical paragraphs / clauses
     raw_blocks = [b.strip() for b in re.split(r"\n{2,}|(?=\n第[一二三四五六七八九十\d]+条)", masked_text) if b.strip()]
     if len(raw_blocks) <= 1:
         raw_blocks = [line.strip() for line in masked_text.splitlines() if line.strip()]
+
+    active_rules = [
+        r for r in REDLINE_RULES
+        if resolved_juris == "BOTH" or r["jurisdiction"] in (resolved_juris, "BOTH")
+    ]
 
     clauses: list[dict[str, Any]] = []
     rewritten_blocks: list[str] = []
@@ -156,16 +182,25 @@ def analyze_and_redline_contract(raw_text: str, filename: str = "contract.txt") 
 
     for idx, block in enumerate(raw_blocks, 1):
         hits = []
-        for rule in REDLINE_RULES:
+        for rule in active_rules:
             if rule["pattern"].search(block):
+                if resolved_juris == "PRC" and "compliant_rewrite_prc" in rule:
+                    rw = rule["compliant_rewrite_prc"]
+                    st_ref = "内地《职工带薪年休假条例》第5条"
+                elif resolved_juris == "HK" and "compliant_rewrite_hk" in rule:
+                    rw = rule["compliant_rewrite_hk"]
+                    st_ref = "香港《僱傭條例》Cap.57 s.41AA"
+                else:
+                    rw = rule["compliant_rewrite"]
+                    st_ref = rule["statute_ref"]
                 hits.append({
                     "rule_id": rule["rule_id"],
-                    "jurisdiction": rule["jurisdiction"],
+                    "jurisdiction": rule["jurisdiction"] if rule["jurisdiction"] != "BOTH" else resolved_juris,
                     "severity": rule["severity"],
                     "title": rule["title"],
-                    "statute_ref": rule["statute_ref"],
+                    "statute_ref": st_ref,
                     "reason": rule["reason"],
-                    "compliant_rewrite": rule["compliant_rewrite"],
+                    "compliant_rewrite": rw,
                 })
                 if rule["severity"] == "P0_CRITICAL":
                     p0_count += 1
@@ -187,10 +222,11 @@ def analyze_and_redline_contract(raw_text: str, filename: str = "contract.txt") 
             rewritten_blocks.append(block)
 
     score = max(0, 100 - p0_count * 18 - p1_count * 9)
-    grade = "🔴 高危过时合同（严禁继续签署！）" if p0_count > 0 else ("🟡 存在合规瑕疵（建议修订）" if p1_count > 0 else "🟢 符合 2026 法定合规标准")
+    grade = "🔴 高危过时合同（严禁继续签署！）" if p0_count > 0 else ("🟡 存在合规瑕疵（建议修订）" if p1_count > 0 else "🟢 按已检查规则未见高危违规（非全面法律审阅）")
 
     return {
         "filename": filename,
+        "jurisdiction": resolved_juris,
         "compliance_score": score,
         "grade": grade,
         "total_clauses": len(clauses),

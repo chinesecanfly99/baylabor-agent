@@ -79,16 +79,18 @@ def compare_hk_vs_sz_tco(
 
 
 def build_hr_compliance_calendar(today: date | None = None) -> list[dict[str, Any]]:
-    ref = today or date(2026, 12, 17)
+    ref = today or date.today()
+    next_smw = date(ref.year + (1 if (ref.month, ref.day) >= (5, 1) else 0), 5, 1)
+    next_prc_wage = date(ref.year + (1 if (ref.month, ref.day) >= (7, 1) else 0), 7, 1)
     return [
         {
             "severity": "P0_CRITICAL",
             "jurisdiction": "PRC",
-            "deadline": (ref + timedelta(days=4)).isoformat(),
-            "days_left": 4,
-            "title": "内地新员工未签书面合同 30 天红线预警（员工 SZ-FT-006）",
-            "detail": "该员工入职已满 26 天尚未签署书面劳动合同，4 天后将依法触发最高 11 个月二倍工资差额赔付！",
-            "action": "立即通过电子签/纸质签完成劳动合同签署并归档。",
+            "deadline": (ref + timedelta(days=7)).isoformat(),
+            "days_left": 7,
+            "title": "内地新员工书面劳动合同「用工日起一个月」法定期限核查",
+            "detail": "普通全日制用工须自实际用工之日起一个月内（按自然月核对，非统一30天）订立书面劳动合同；须区分已签、台账缺证、已提醒、例外待审与确定未签状态（《实施条例》第六、七条及《司法解释（二）》第六、七条）。",
+            "action": "定期核对新入职人员实际用工日与签约凭证，避免台账漏签。",
         },
         {
             "severity": "P0_CRITICAL",
@@ -96,7 +98,7 @@ def build_hr_compliance_calendar(today: date | None = None) -> list[dict[str, An
             "deadline": (ref + timedelta(days=7)).isoformat(),
             "days_left": 7,
             "title": "香港解雇 7 天法定结薪刑事死线（Cap.57 s.25）",
-            "detail": "代通知金、未休年假薪酬及未付工资须于终止合约后 7 天内足额到账，故意拖欠属刑事罪行。",
+            "detail": "代通知金、未休年假薪酬及未付工资须于终止合约后 7 天内足额到账，故意及无合理辩解拖欠属刑事罪行。",
             "action": "通知财务排款并保留银行回单与签收确认书。",
         },
         {
@@ -104,24 +106,24 @@ def build_hr_compliance_calendar(today: date | None = None) -> list[dict[str, An
             "jurisdiction": "HK",
             "deadline": (ref + timedelta(days=60)).isoformat(),
             "days_left": 60,
-            "title": "香港政府「25 年取消强积金对冲资助」3 个月申领窗口",
-            "detail": "中小企支付转制后遣散费/长服金后，须于法定限期内向政府提交资助申请，逾期将错失数万港币现金补贴！",
+            "title": "香港政府「25 年取消强积金对冲资助」法定申领窗口",
+            "detail": "雇主依法支付转制后遣散费/长服金后，须于法定限期内向政府提交资助申请（事后资助独立于对员工应付法定款项）。",
             "action": "备妥支付凭证、MPF 受托人结单与雇员收据在线提交申领。",
         },
         {
             "severity": "P1_HIGH",
             "jurisdiction": "HK",
-            "deadline": "2027-05-01",
-            "days_left": (date(2027, 5, 1) - ref).days,
+            "deadline": next_smw.isoformat(),
+            "days_left": (next_smw - ref).days,
             "title": "香港法定最低工资年度检讨切换日（Cap.608）",
-            "detail": "香港已实行最低工资「一年一检」，2027-05-01 前须通过后台 Policy Registry 沙箱审批完成新时薪与工时纪录上限热更新。",
-            "action": "提前 30 天关注劳工处公告并执行全员薪资雷达复扫。",
+            "detail": "香港实行最低工资「一年一检」，每年 5 月 1 日前须通过后台 Policy Registry 沙箱审批核对新时薪与工时纪录上限。",
+            "action": "提前 30 天关注劳工处公告并按工资期总工时与可计工资复核。",
         },
         {
             "severity": "P2_MEDIUM",
             "jurisdiction": "PRC",
-            "deadline": "2027-07-01",
-            "days_left": (date(2027, 7, 1) - ref).days,
+            "deadline": next_prc_wage.isoformat(),
+            "days_left": (next_prc_wage - ref).days,
             "title": "内地京沪广深杭五城上年度社平工资年度更新窗口",
             "detail": "社平工资直接决定经济补偿 3 倍封顶线与社保缴费基数上下限，过期未更新将触发 Policy Registry 标黄提醒。",
             "action": "核验五城人社局新公告并执行版本热切换。",

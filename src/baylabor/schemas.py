@@ -59,10 +59,50 @@ class HKCaseInput(BaseModel):
     unpaid_wages_hkd: float = Field(default=0.0, ge=0)
     weekly_hours_history: list[float] | None = Field(
         default=None,
-        description="Optional last 4+ weeks working hours to verify '468' (17h/wk or 68h/4wk) continuous contract",
+        description="Optional weekly working hours to verify '468' (17h/wk or rolling 68h/4wk) continuous contract",
+    )
+    is_new_employment_468: bool | None = Field(
+        default=None,
+        description="True if weekly_hours_history starts from week 1 of employment (no 3 preceding weeks with same employer); False if prior history exists; None if unknown",
+    )
+    same_employer_468: bool = Field(
+        default=True,
+        description="Whether all weeks in weekly_hours_history are continuous employment with the same employer",
+    )
+    reckonable_absences_included_468: bool = Field(
+        default=True,
+        description="Whether statutory reckonable absences under Cap.57 First Schedule are already reflected",
+    )
+    prior_3w_hours_468: list[float] | None = Field(
+        default=None,
+        description="Optional 3 weeks immediately preceding weekly_hours_history[0] for rolling 68h verification",
     )
     hourly_wage_hkd: float | None = Field(
-        default=None, gt=0, description="Optional hourly rate to verify Cap. 608 Statutory Minimum Wage"
+        default=None, gt=0, description="Optional nominal hourly rate to screen Cap. 608 Statutory Minimum Wage"
+    )
+    wage_period_total_hours: float | None = Field(
+        default=None, gt=0, description="Actual total hours worked in the wage period for Cap. 608 SMW calculation"
+    )
+    wage_period_reckonable_wages_hkd: float | None = Field(
+        default=None, ge=0, description="Reckonable wages for the wage period excluding non-working-hour pay (Cap. 608)"
+    )
+    wage_period_non_working_pay_excluded: bool = Field(
+        default=False,
+        description="True when rest day/holiday/leave pay & non-working-hour payments have been excluded from wage_period_reckonable_wages_hkd",
+    )
+    avg_monthly_wage_12m_hkd: float | None = Field(
+        default=None, gt=0, description="Verified 12-month average monthly wage (713 Ordinance, excluding disregarded periods/wages)"
+    )
+    avg_daily_wage_12m_hkd: float | None = Field(
+        default=None, gt=0, description="Verified 12-month average daily wage (713 Ordinance, excluding disregarded periods/wages)"
+    )
+    wage_fixed_no_713_exclusions: bool = Field(
+        default=False,
+        description="True only when confirmed fixed monthly wage with no variable pay/commissions and no disregarded periods in prior 12 months",
+    )
+    has_variable_pay_or_disregarded_periods: bool = Field(
+        default=False,
+        description="True when commissions/variable allowances or disregarded periods (sick/unpaid/maternity/EC leave) exist without 12-month ADW/AMW data",
     )
     employer_attempts_post_mpf_offset: bool = Field(
         default=False,
@@ -110,11 +150,18 @@ class PIIVaultReport(BaseModel):
 class PendingConflict(BaseModel):
     field_key: str
     field_label: str
+    value_type: Literal["money", "date", "number", "text"] = "text"
     narrative_value: Any = None
     document_value: Any = None
     document_source: str
+    narrative_basis_note: str = ""
+    document_basis_note: str = ""
+    candidates: list[dict[str, Any]] = Field(
+        default_factory=list,
+        description="All competing candidate readings across narrative & uploaded documents for user choice",
+    )
     confidence: float = Field(default=0.9, ge=0.0, le=1.0)
-    reason: Literal["unconfirmed_ocr", "cross_doc_conflict"]
+    reason: Literal["unconfirmed_ocr", "cross_doc_conflict", "narrative_conflict", "unverified_wage_basis"]
     resolution_hint: str
 
 
@@ -127,6 +174,8 @@ class StatutoryLineItem(BaseModel):
     formula: str
     statute_codes: list[str] = Field(default_factory=list)
     statute_verified: bool = True
+    is_preliminary_estimate: bool = False
+    applicability_gaps: list[str] = Field(default_factory=list)
     notes: str = ""
 
 

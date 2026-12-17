@@ -92,23 +92,23 @@ def build_hr_decision_comparison(
     if jurisdiction == "HK":
         post_sp = float(post_transition_sp_lsp or 0.0)
         if "HK_UNLAWFUL_MPF_POST_OFFSET" in p0_codes:
-            # Employer fails to pay post-transition SP + faces Labour Tribunal costs & statutory penalty risk
+            # Illustrative scenario assumption (NOT statutory fine): post-transition SP + assumed tribunal/defense overhead
             extra_penalty = round(max(15000.0, post_sp * 0.5) + 25000.0, 2)
             unlawful_exposure += extra_penalty
             exposure_items.append(
-                f"违规以 ERMC 对冲 2025-05-01 后转制遣散费（HKD {post_sp:,.2f}）：须全额补付且面临劳工处检控及诉讼抗辩成本（预估额外敞口 HKD {extra_penalty:,.2f}）"
+                f"【情景假设估算·非法定罚单】违规以 ERMC 对冲 2025-05-01 后转制遣散费（HKD {post_sp:,.2f}）：须全额补付且可能产生抗辩与检控成本（假设情景额外敞口 HKD {extra_penalty:,.2f}，仅作管理层风险参考）"
             )
         if "HK_SUMMARY_DISMISSAL_BURDEN" in p0_codes and hk_input:
             wrongful_extra = round(hk_input.last_monthly_wage_hkd * 1.5 + 30000.0, 2)
             unlawful_exposure += wrongful_extra
             exposure_items.append(
-                f"无充分书证贸然即时解雇（Cap.57 s.9）：败诉须补发代通知金、年假及潜在不合理解雇赔偿与律费（预估敞口 HKD {wrongful_extra:,.2f}）"
+                f"【情景假设估算】无充分书证贸然即时解雇（Cap.57 s.9）：败诉可能须补发代通知金、年假及潜在不合理解雇赔偿与律费（假设敞口 HKD {wrongful_extra:,.2f}，非确定法定额）"
             )
         if "HK_SMW_VIOLATION" in p0_codes:
             unlawful_exposure += 30000.0
-            exposure_items.append("低于法定最低工资（Cap.608）：面临补差额及刑事罚款风险（预估敞口 HKD 30,000）")
+            exposure_items.append("【情景假设估算】如经工资期总工时核实确低于法定最低工资（Cap.608）：存在补差额及刑事检控风险（假设抗辩敞口 HKD 30,000，非确定罚款额）")
 
-        # Indicative HK Government 25-year Subsidy Scheme for Abolition of MPF Offsetting (Years 1-3: employer pays 50% capped at HKD 3,000 per employee for first HKD 500k aggregate!)
+        # Indicative HK Government 25-year Subsidy Scheme for Abolition of MPF Offsetting (post-payment reimbursement estimate; employer still pays employee statutory_net_cash in full!)
         gov_subsidy_est = 0.0
         if post_sp > 0:
             # Official Years 1-3 indicative formula (within annual HKD 500k SME threshold): employer bears 50% capped at HKD 3,000 -> Gov subsidizes remainder!
@@ -123,55 +123,72 @@ def build_hr_decision_comparison(
         health_label = (
             "🔴 高危红灯：当前拟定方案存在明确法定违规项，严禁直接发出解雇函！"
             if health_level == "RED"
-            else ("🟡 黄色提醒：核心金额合法，但须盯紧 7 天结薪死线与凭证留档。" if health_level == "AMBER" else "🟢 绿色合规：方案符合香港 Cap.57 口径，可提交审批。")
+            else ("🟡 黄色提醒：核心金额尚须盯紧 7 天结薪死线、适用口径与凭证留档。" if health_level == "AMBER" else "🟢 绿色初检：按当前已核实资料符合香港 Cap.57 口径，可提交审批。")
         )
 
         return {
             "health_level": health_level,
             "health_label": health_label,
             "currency": currency,
+            "is_scenario_estimate": True,
+            "assumption_disclaimer": (
+                "说明：法定对员工应付净现金（statutory_net_cash）与情景风险敞口/政府事后资助估算/预计净省额严格分列；"
+                "诉讼抗辩成本与节省额为管理层情景假设，不构成法定应付额或已实现节省。"
+            ),
             "option_a_draft": {
-                "title": "方案 A · 当前草拟做法（含违规/败诉风险敞口）",
+                "title": "方案 A · 当前草拟做法（含情景风险敞口假设）",
                 "estimated_total_cost": draft_risk_total,
                 "unlawful_exposure": round(unlawful_exposure, 2),
-                "risk_notes": exposure_items or ["当前草稿未发现 P0 硬违规，但未叠加香港政府取消对冲资助申领。"],
+                "risk_notes": exposure_items or ["当前草稿未发现 P0 硬违规；以下对比仅叠加政府资助情景估算。"],
             },
             "option_b_compliant": {
-                "title": "方案 B · BayLabor 合规优化方案（依法拆算 + 政府资助测算）",
+                "title": "方案 B · BayLabor 合规方案（法定对员工应付 + 政府资助分列估算）",
                 "statutory_net_cash": net_cash_payable,
                 "gov_subsidy_estimate": gov_subsidy_est,
                 "effective_employer_outlay": compliant_effective_cash,
                 "subsidy_note": (
-                    f"依香港政府「取消强积金对冲25年资助计划」第1–3年首 HKD 500,000 门槛测算（雇主承担50%并以每雇员 HKD 3,000 封顶），"
-                    f"转制后部分预计可申领政府资助约 HKD {gov_subsidy_est:,.2f}（具体以政府审批实核为准）。"
+                    f"【资助估算·非抵扣对员工付款】雇主须先依法向员工足额支付法定净现金 HKD {net_cash_payable:,.2f}；"
+                    f"另按香港政府「取消强积金对冲25年资助计划」第1–3年首 HKD 500,000 门槛条件估算，事后预计可申领政府资助约 HKD {gov_subsidy_est:,.2f}（以政府审批实核为准）。"
                     if gov_subsidy_est > 0
-                    else "本案无转制后遣散费/长服金部分，不适用取消对冲政府资助。"
+                    else "本案无转制后遣散费/长服金部分，不适用香港取消强积金对冲政府资助。"
                 ),
             },
             "estimated_total_savings": total_savings,
         }
 
-    # PRC Mainland Employer Comparison (Unilateral illegal dismissal 2N vs. Compliant mutual agreement N)
-    mutual_est = round(net_cash_payable * 0.55, 2)
+    # PRC Mainland Employer Comparison (keep statutory_net_cash distinct from illustrative 55% negotiated scenario & 15,000 defense assumption!)
+    mutual_scenario_est = round(net_cash_payable * 0.55, 2)
     litigation_overhead = 15000.0
     draft_total = round(net_cash_payable + litigation_overhead, 2)
-    savings = round(max(0.0, draft_total - mutual_est), 2)
+    savings = round(max(0.0, draft_total - mutual_scenario_est), 2)
     return {
         "health_level": "RED" if net_cash_payable > 0 else "GREEN",
-        "health_label": "🔴 违法解除高危：直接口头/无充分依据辞退面临 2N 赔偿金及潜在二倍工资敞口，建议转为合规协商解除！",
+        "health_label": "🔴 内地高危提醒：单方解除如被认定违法将面临 2N 等法定主张敞口，建议核验程序并评估合规协商解除。",
         "currency": currency,
+        "is_scenario_estimate": True,
+        "assumption_disclaimer": (
+            "说明：方案 A 中 CNY 15,000 仲裁抗辩成本及方案 B 中按测算基准 55% 折算的协商情景值均为管理层预算假设，"
+            "绝非法定应付额或已实现节省；实际协商金额须由双方平等自愿签署书面协议确定。"
+        ),
         "option_a_draft": {
-            "title": "方案 A · 直接单方辞退（2N 违法解除 + 仲裁抗辩成本）",
+            "title": "方案 A · 单方辞退风险情景（法定测算基准 + 假设仲裁抗辩费 CNY 15,000）",
             "estimated_total_cost": draft_total,
-            "unlawful_exposure": round(net_cash_payable * 0.45 + litigation_overhead, 2),
-            "risk_notes": ["缺乏民主程序制度或未履行培训/调岗前置流程，仲裁认定违法解除概率极高（2N）。"],
+            "unlawful_exposure": round(max(0.0, net_cash_payable - mutual_scenario_est) + litigation_overhead, 2),
+            "risk_notes": [
+                "【法定测算基准】当前按内地法定口径测算的仲裁主张合计为 " + f"{currency} {net_cash_payable:,.2f}。",
+                "【情景假设】另叠加假设仲裁/诉讼抗辩成本 CNY 15,000（仅为管理层估算，非法定罚金）。",
+            ],
         },
         "option_b_compliant": {
-            "title": "方案 B · 合规协商一致解除方案（N + 书面结清协议）",
-            "statutory_net_cash": mutual_est,
+            "title": "方案 B · 协商一致解除情景假设（法定基准分列 + 假设按 55% 协商达成）",
+            "statutory_net_cash": net_cash_payable,
+            "negotiated_scenario_estimate": mutual_scenario_est,
             "gov_subsidy_estimate": 0.0,
-            "effective_employer_outlay": mutual_est,
-            "subsidy_note": "依法签署合法有效之协商解除与结清协议（《司法解释（一）》第35条），锁定成本并杜绝二次争议。",
+            "effective_employer_outlay": mutual_scenario_est,
+            "subsidy_note": (
+                f"【情景假设说明】本案法定测算基准为 {currency} {net_cash_payable:,.2f}；"
+                f"若双方依法达成平等自愿协商一致解除协议（《司法解释（一）》第35条），按假设 55% 协商水平测算参考支出约 {currency} {mutual_scenario_est:,.2f}（非固定法定值，也不涉及香港政府资助）。"
+            ),
         },
         "estimated_total_savings": savings,
     }
