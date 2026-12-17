@@ -1,0 +1,140 @@
+{
+  "policy_version": "HK-CAP57-2026.2",
+  "jurisdiction": "HK",
+  "verified_at": "2026-12-17",
+  "expires_at": "2027-05-01",
+  "source_url": "https://www.labour.gov.hk/eng/legislat/content2.htm",
+  "parameters": {
+    "mpf_abolition_transition_date": "2025-05-01",
+    "sp_lsp_monthly_wage_cap_hkd": 22500.0,
+    "sp_lsp_fraction": 0.6666666666666666,
+    "sp_lsp_max_total_hkd": 390000.0,
+    "sp_min_months": 24,
+    "lsp_min_years": 5.0,
+    "continuous_468_effective_date": "2026-01-18",
+    "continuous_468_weekly_hours": 17.0,
+    "continuous_468_four_week_hours": 68.0,
+    "continuous_418_weekly_hours": 18.0,
+    "smw_schedule": [
+      {
+        "effective_date": "2023-05-01",
+        "hourly_rate_hkd": 40.0,
+        "hours_record_cap_hkd": 16300.0
+      },
+      {
+        "effective_date": "2025-05-01",
+        "hourly_rate_hkd": 42.1,
+        "hours_record_cap_hkd": 17200.0
+      },
+      {
+        "effective_date": "2026-05-01",
+        "hourly_rate_hkd": 43.1,
+        "hours_record_cap_hkd": 17600.0
+      }
+    ],
+    "termination_payment_deadline_days": 7,
+    "annual_leave_schedule_days": {
+      "1": 7,
+      "2": 7,
+      "3": 8,
+      "4": 9,
+      "5": 10,
+      "6": 11,
+      "7": 12,
+      "8": 13,
+      "9": 14
+    }
+  },
+  "statutes": {
+    "cap57:s7": {
+      "code": "Cap. 57 s.7",
+      "title_zh": "《僱傭條例》第7條（以代通知金終止合約）",
+      "title_en": "Employment Ordinance (Cap. 57) s.7 — Termination by Payment in Lieu of Notice",
+      "summary_zh": "僱主或僱員可向對方支付相等於通知期內原應賺取工資的代通知金，以即時終止僱傭合約；連續性合約如無明確約定，試用期後通知期不少於1個月。",
+      "summary_en": "Either party may terminate a contract without notice by paying wages in lieu of notice; after probation, statutory default notice for a continuous contract is 1 month unless otherwise agreed (minimum 7 days).",
+      "effective_date": "1968-09-27",
+      "source_url": "https://www.elegislation.gov.hk/hk/cap57"
+    },
+    "cap57:s9": {
+      "code": "Cap. 57 s.9",
+      "title_zh": "《僱傭條例》第9條（即時解僱）",
+      "title_en": "Employment Ordinance (Cap. 57) s.9 — Summary Dismissal Without Notice",
+      "summary_zh": "僅在僱員故意不服從合法合理命令、行為不當、犯有欺詐或不忠實行為或慣常疏忽職責等嚴重過失時，僱主方可無須通知或代通知金即時解僱；舉證責任嚴格在僱主。",
+      "summary_en": "Summary dismissal without notice is strictly limited to wilful disobedience, serious misconduct, fraud/dishonesty, or habitual neglect; the employer bears a heavy burden of proof.",
+      "effective_date": "1968-09-27",
+      "source_url": "https://www.elegislation.gov.hk/hk/cap57"
+    },
+    "cap57:s25": {
+      "code": "Cap. 57 s.25",
+      "title_zh": "《僱傭條例》第25條（終止合約時7天內支付款項）",
+      "title_en": "Employment Ordinance (Cap. 57) s.25 — Payment on Termination Within 7 Days",
+      "summary_zh": "僱主須在切實可行範圍內盡快支付所有終止僱傭合約款項，但在任何情況下不得遲於合約終止日後7天內支付；故意及無合理辯解拖欠即屬刑事罪行。",
+      "summary_en": "All termination sums (except severance payment which has a 2-month window upon notice) must be paid as soon as practicable and no later than 7 days after termination; wilful breach is a criminal offence.",
+      "effective_date": "1968-09-27",
+      "source_url": "https://www.elegislation.gov.hk/hk/cap57"
+    },
+    "cap57:s31B": {
+      "code": "Cap. 57 s.31B",
+      "title_zh": "《僱傭條例》第31B條（遣散費資格）",
+      "title_en": "Employment Ordinance (Cap. 57) s.31B — General Provisions as to Right to Severance Payment",
+      "summary_zh": "按連續性合約受僱不少於24個月的僱員，如因裁員被解僱、固定期限合約期滿因裁員不獲續約或遭停工，有權享有遣散費。",
+      "summary_en": "An employee employed under a continuous contract for not less than 24 months who is dismissed by reason of redundancy or laid off is entitled to Severance Payment (SP).",
+      "effective_date": "1974-08-23",
+      "source_url": "https://www.elegislation.gov.hk/hk/cap57"
+    },
+    "cap57:s31G": {
+      "code": "Cap. 57 s.31G & Abolition of MPF Offsetting (2025-05-01)",
+      "title_zh": "《僱傭條例》第31G條及2025年5月1日取消強積金對沖安排",
+      "title_en": "Cap. 57 s.31G & Abolition of MPF Offsetting Arrangement (Effective 1 May 2025)",
+      "summary_zh": "月薪僱員遣散費/長期服務金按「最後月薪（上限HKD 22,500）× 2/3 × 可追溯服務年資」計算，總上限HKD 390,000。自2025年5月1日轉制日起：轉制前部分以轉制前月薪計算並仍可用僱主強制性強積金供款（ERMC）對沖；轉制後部分以終止前月薪計算且不得用ERMC對沖；兩部分合計超HKD 390,000時，超出額須優先從轉制後部分扣減。",
+      "summary_en": "SP/LSP equals min(monthly_wage, HKD 22,500) × 2/3 × years of service, capped at HKD 390,000. From 1 May 2025 (Transition Date): pre-transition portion uses pre-transition wage and remains offsettable by employer mandatory MPF (ERMC); post-transition portion uses final wage and CANNOT be offset by ERMC. Any excess over HKD 390,000 is deducted from the post-transition portion first.",
+      "effective_date": "2025-05-01",
+      "source_url": "https://www.labour.gov.hk/eng/news/aoa.htm"
+    },
+    "cap57:s31R": {
+      "code": "Cap. 57 s.31R",
+      "title_zh": "《僱傭條例》第31R條（長期服務金資格）",
+      "title_en": "Employment Ordinance (Cap. 57) s.31R — General Provisions as to Right to Long Service Payment",
+      "summary_zh": "按連續性合約受僱不少於5年的僱員，如非因嚴重過失被解僱（且不獲遣散費）、固定期限合約期滿不續約、65歲或以上辭職、永久不適合現職或身故，有權享有長期服務金（與遣散費不可兼得）。",
+      "summary_en": "An employee with at least 5 years continuous service dismissed (other than summary dismissal or redundancy), non-renewed fixed term, resigning at age 65+, medically unfit, or deceased is entitled to Long Service Payment (mutually exclusive with SP).",
+      "effective_date": "1986-01-01",
+      "source_url": "https://www.elegislation.gov.hk/hk/cap57"
+    },
+    "cap57:s31IA": {
+      "code": "Cap. 57 s.31IA / s.31Y",
+      "title_zh": "《僱傭條例》第31IA/31Y條（強積金對沖限制與自願供款）",
+      "title_en": "Cap. 57 s.31IA / s.31Y — Restrictions on MPF Offsetting & Voluntary Contributions",
+      "summary_zh": "2025年5月1日後，僱主強積金強制性供款累算權益（ERMC）嚴禁對沖轉制後遣散費/長期服務金；僱主自願性供款（ERVC）及按服務年資發放的酬金仍可用作抵銷轉制前後部分。",
+      "summary_en": "Post-1 May 2025, employer mandatory MPF accrued benefits (ERMC) cannot offset the post-transition portion of SP/LSP; employer voluntary contributions (ERVC) and service-based gratuities remain eligible to offset both portions.",
+      "effective_date": "2025-05-01",
+      "source_url": "https://www.labour.gov.hk/eng/news/aoa.htm"
+    },
+    "cap57:s41AA": {
+      "code": "Cap. 57 s.41AA",
+      "title_zh": "《僱傭條例》第41AA條（有薪年假）",
+      "title_en": "Employment Ordinance (Cap. 57) s.41AA — Statutory Paid Annual Leave",
+      "summary_zh": "連續受僱滿12個月可享有薪年假，按服務年資由7天遞增至最高14天（第1–2年7天，第3年起每年增1天至第9年及以上14天）；受僱滿3個月但不足12個月非因嚴重過失被解僱，可按比例獲發未休年假薪酬。",
+      "summary_en": "Continuous employees earn 7 days statutory annual leave in years 1–2, increasing by 1 day per year up to 14 days at year 9+; employees terminated after >=3 months (other than summary dismissal) receive pro-rata annual leave pay.",
+      "effective_date": "1990-06-08",
+      "source_url": "https://www.elegislation.gov.hk/hk/cap57"
+    },
+    "cap57:sched1_468": {
+      "code": "Cap. 57 First Schedule (468 Rule, Effective 2026-01-18)",
+      "title_zh": "《2025年僱傭（修訂）條例》連續性合約「468」新規",
+      "title_en": "Employment (Amendment) Ordinance 2025 — Continuous Contract '468' Rule (Effective 18 Jan 2026)",
+      "summary_zh": "自2026年1月18日起，取代舊「418」規定：連續受僱於同一僱主4星期或以上，且每星期工時不少於17小時，或連續4星期累計工時達68小時或以上，即屬連續性合約。",
+      "summary_en": "Effective 18 January 2026, replacing '418': continuous employment for >=4 weeks meeting either >=17 hours/week OR >=68 aggregate hours over a 4-week rolling window qualifies as a continuous contract.",
+      "effective_date": "2026-01-18",
+      "source_url": "https://www.labour.gov.hk/eng/news/EAO2025.htm"
+    },
+    "cap608:smw": {
+      "code": "Cap. 608 Statutory Minimum Wage",
+      "title_zh": "《最低工資條例》（第608章）法定最低工資",
+      "title_en": "Minimum Wage Ordinance (Cap. 608) — Statutory Minimum Wage",
+      "summary_zh": "法定最低工資於2025年5月1日起調升至每小時HKD 42.1（工時紀錄豁免上限HKD 17,200/月），並於2026年5月1日起按年檢機制調升至每小時HKD 43.1（工時紀錄豁免上限HKD 17,600/月）。",
+      "summary_en": "HK Statutory Minimum Wage rose to HKD 42.1/hr on 1 May 2025 (record cap HKD 17,200/mo) and HKD 43.1/hr on 1 May 2026 (record cap HKD 17,600/mo).",
+      "effective_date": "2026-05-01",
+      "source_url": "https://www.labour.gov.hk/eng/news/mwo.htm"
+    }
+  }
+}

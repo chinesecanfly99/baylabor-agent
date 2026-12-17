@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: baylabor-guard-oc-ss-1139
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHONPATH
+        value: /app/src
+      # Fill SCNET_API_KEY & SCNET_BASE_URL in Render Dashboard after SCNet.AI USD 300 activation
+      - key: SCNET_BASE_URL
+        value: https://api.scnet.cn/api/llm/v1
+      - key: BAYLABOR_FLAGSHIP_MODEL
+        value: DeepSeek-R1
+      - key: BAYLABOR_FAST_MODEL
+        value: Qwen2.5-7B-Instruct

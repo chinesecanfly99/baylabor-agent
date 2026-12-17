@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+*.log
+.git/
+tests_v1/
+tests_v2/
+一键启动_BayLabor_v2.bat

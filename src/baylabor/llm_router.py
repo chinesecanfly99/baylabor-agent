@@ -1,0 +1,147 @@
+"""Tiered Multi-Provider LLM Router (SCNet.AI MaaS / DeepSeek / OpenAI) + Dynamic Adversarial Rehearsal.
+
+- Zero global key leakage: reads environment variables from `.env` or host env.
+- Automatically falls back to high-fidelity deterministic roleplay when offline / awaiting SCNet.AI key.
+- Strict Privacy Rule: ONLY accepts already-masked XML-fenced payloads from EphemeralPrivacyVault.
+"""
+from __future__ import annotations
+
+import json
+import os
+import time
+import urllib.request
+from typing import Any
+
+from dotenv import load_dotenv
+
+from .platform_settings import get_runtime_llm_credentials
+
+load_dotenv()
+
+
+def resolve_llm_config(tier: str = "flagship") -> dict[str, str] | None:
+    """Resolve runtime BYOK UI config first, then SCNet.AI / DeepSeek / OpenAI env vars."""
+    return get_runtime_llm_credentials(tier=tier)
+
+
+def call_chat_json(system_prompt: str, user_payload: str, tier: str = "flagship", timeout: int = 20) -> tuple[dict[str, Any] | None, str]:
+    cfg = resolve_llm_config(tier=tier)
+    if cfg is None:
+        return None, "deterministic_fallback"
+    body = json.dumps({
+        "model": cfg["model"],
+        "temperature": 0.2 if tier == "flagship" else 0.0,
+        "response_format": {"type": "json_object"},
+        "messages": [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_payload},
+        ],
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        f"{cfg['base_url']}/chat/completions",
+        data=body,
+        headers={"Content-Type": "application/json", "Authorization": f"Bearer {cfg['api_key']}"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw = json.loads(resp.read().decode("utf-8"))
+        content = raw["choices"][0]["message"]["content"]
+        return json.loads(content), "live"
+    except Exception:
+        return None, "deterministic_fallback"
+
+
+def run_adversarial_rehearsal_turn(
+    role: str,
+    jurisdiction: str,
+    lang: str,
+    masked_context_xml: str,
+    masked_user_msg_xml: str,
+    history: list[dict[str, str]],
+    turn_index: int,
+) -> dict[str, Any]:
+    """Run one grounded turn of adversarial rehearsal (live LLM if configured, else deterministic expert)."""
+    t0 = time.perf_counter()
+    if role == "hr_compliance":
+        persona = "香港劳资审裁处/员工方律师压力测试官" if jurisdiction == "HK" else "劳动仲裁员/员工代理律师压力测试官"
+        sys_prompt = (
+            "You are a senior labor tribunal adjudicator & employee counsel stress-testing an employer HR's dismissal plan. "
+            "Strictly respect statutory facts in the context. NEVER fabricate evidence, NEVER guarantee win rates. "
+            "Respond in JSON with keys: challenge_reply (string), vulnerability_flagged (string), recommended_evidence (list[str])."
+        )
+    else:
+        persona = "资深企业 HR / 雇主法务抗辩模拟官"
+        sys_prompt = (
+            "You are a tough corporate HR legal counsel cross-examining a worker's claim to uncover evidence gaps before hearing. "
+            "NEVER coach evidence fabrication, NEVER predict win rates. "
+            "Respond in JSON with keys: challenge_reply (string), vulnerability_flagged (string), recommended_evidence (list[str])."
+        )
+
+    user_prompt = f"Jurisdiction={jurisdiction}, Lang={lang}, Turn={turn_index}\n{masked_context_xml}\nHistory={json.dumps(history[-4:], ensure_ascii=False)}\n{masked_user_msg_xml}"
+    live_res, mode = call_chat_json(sys_prompt, user_prompt, tier="flagship")
+    if live_res and "challenge_reply" in live_res:
+        return {
+            "persona": persona,
+            "challenge_reply": str(live_res["challenge_reply"]),
+            "vulnerability_flagged": str(live_res.get("vulnerability_flagged", "证据链与程序合规风险")),
+            "recommended_evidence": list(live_res.get("recommended_evidence", []))[:5],
+            "llm_mode": mode,
+            "latency_ms": round((time.perf_counter() - t0) * 1000, 2),
+        }
+
+    # High-fidelity deterministic adversarial bank tailored by role & jurisdiction
+    if role == "hr_compliance" and jurisdiction == "HK":
+        bank = [
+            (
+                "【审裁处/员工律师第1轮质询】贵司拟用雇主强制性强积金（ERMC）抵销全部遣散费，请问是否已按 2025 年 5 月 1 日转制日精确拆分转制前与转制后年资？若违规将 ERMC 抵销转制后部分，将直接违反《僱傭條例》第 31IA 條。",
+                "高危程序风险：2025-05-01 后转制部分严禁以 ERMC 对冲，否则面临劳工处检控及全额补付。",
+                ["转制前(2025-04-30)最后月薪工资单", "强积金受托人 ERMC/ERVC 分项对账单", "分段遣散费书面核算确认书"],
+            ),
+            (
+                "【审裁处/员工律师第2轮质询】贵司若主张即时解雇（Cap.57 s.9）或裁员，能否出示客观书证证明符合法定理由？同时，所有代通知金与年假薪金是否能在解雇后 7 天内（s.25）足额到账？",
+                "7 天法定结薪死线与即时解雇高举证门槛（Cap.57 s.9 & s.25）。",
+                ["书面警告与纪律调查会议纪要", "7天内银行转账排款凭证", "双方签署之最终结算清单"],
+            ),
+            (
+                "【审裁处/员工律师第3轮质询】员工上传的银行流水显示每月固定津贴使实际平均月薪高于合同基本薪资，按 Cap.57「12个月平均工资（713条例）」计算代通知金与年假时，贵司是否遗漏了佣金/固定津贴？",
+                "713 条例平均工资基数漏算风险（固定津贴/佣金未计入代通知金与年假）。",
+                ["过去12个月完整工资表与银行流水", "津贴与佣金发放政策文件", "出勤与豁免不计日数明细"],
+            ),
+        ]
+    elif role == "hr_compliance":
+        bank = [
+            (
+                "【仲裁员/员工律师第1轮质询】贵司以「表现不达标/架构调整」单方解除合同，请问是否履行了「培训或调岗」法定前置程序并提前通知工会？否则极易被认定违法解除，赔偿直接从 N 翻倍至 2N！",
+                "违法解除风险（《劳动合同法》第40/43/87条）：缺前置程序导致 2N 翻倍赔付。",
+                ["经民主程序公示的绩效考核制度", "书面调岗/培训记录", "通知工会书面回执"],
+            ),
+            (
+                "【仲裁员/员工律师第2轮质询】员工入职首月起是否已按时签署书面劳动合同？若存在漏签或迟签，司法解释（二）第 6 条支持按月追索最高 11 个月二倍工资差额。",
+                "未签/漏签书面劳动合同二倍工资敞口（最高 11 个月）。",
+                ["双方签章的历次书面劳动合同原件", "合同签收登记表", "社保与工资发放主体一致性核对"],
+            ),
+        ]
+    else:
+        bank = [
+            (
+                "【资深 HR 抗辩第1轮】你主张公司口头辞退，但我们系统里没有发出书面解雇通知，反而有你交接工牌的记录——你如何证明是公司单方辞退，而不是你自己主动离职？",
+                "解除发起方举证缺口：若无法证明系单位发起解除，赔偿/遣散费核心基础动摇。",
+                ["书面/邮件/微信辞退通知原件（保留原始载体）", "谈话录音（核实合法取证）", "社保停缴原因截屏或离职证明"],
+            ),
+            (
+                "【资深 HR 抗辩第2轮】你主张的月薪高于劳动合同约定的基本工资，公司认为差额属于浮动绩效或报销款，不应计入法定赔偿基数——你有哪些连续流水和个税凭证支撑？",
+                "工资基数认定争议：需用银行流水 + 工资条 + 税单形成闭环。",
+                ["近12个月银行代发工资流水", "个税APP收入纳税明细 / 香港报税表 IR56B", "盖章工资条或薪酬确认邮件"],
+            ),
+        ]
+
+    choice = bank[(turn_index - 1) % len(bank)]
+    return {
+        "persona": persona,
+        "challenge_reply": choice[0],
+        "vulnerability_flagged": choice[1],
+        "recommended_evidence": choice[2],
+        "llm_mode": "deterministic_fallback",
+        "latency_ms": round((time.perf_counter() - t0) * 1000, 2),
+    }

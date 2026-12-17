@@ -1,0 +1,58 @@
+[
+  {
+    "case_id": "HK-PREC-001",
+    "jurisdiction": "HK",
+    "authority_tier": "OFFICIAL_GUIDANCE",
+    "title": "香港 2025-05-01 取消强积金（MPF）对冲跨转制日遣散费分段计算实务指引",
+    "dispute_tags": ["redundancy", "mpf_offset", "severance", "post_transition"],
+    "key_facts": "雇员于 2025-05-01 之前入职、2025-05-01 之后因裁员被解雇；雇主拟用全部雇主强制性强积金供款（ERMC）抵销整笔遣散费。",
+    "holding_summary": "依据《僱傭條例》Cap.57 修订安排：转制前部分按转制前锁定月薪计算并仍可以 ERMC 对冲；转制后部分按最后月薪计算，严禁以 ERMC 对冲，雇主须另行现金支付（可同步申领政府 25 年资助计划）。",
+    "applicable_statutes": ["cap57:s31B", "cap57:s31G", "cap57:s31IA"],
+    "comparable_points": "跨越 2025-05-01 转制日且雇主持有高额 ERMC 累算权益的裁员或长期服务金案件。",
+    "distinctions": "如雇主另设自愿性供款（ERVC）或按年资发放酬金，该部分仍可合法抵销转制前后部分。",
+    "source_url": "https://www.labour.gov.hk/eng/news/aoa.htm",
+    "published_date": "2025-05-01"
+  },
+  {
+    "case_id": "HK-PREC-002",
+    "jurisdiction": "HK",
+    "authority_tier": "OFFICIAL_GUIDANCE",
+    "title": "香港 2026-01-18 连续性合约「468」新规兼职雇员权益认定实务案例",
+    "dispute_tags": ["468_rule", "part_time", "continuous_contract", "smw", "annual_leave"],
+    "key_facts": "零售/餐饮兼职店员受雇满 4 周，其中一周被排班仅 14 小时（低于旧 418 标准），但连续 4 周累计工时达 70 小时（≥68 小时）。",
+    "holding_summary": "自 2026-01-18 起适用《2025年僱傭（修訂）條例》「468」新规：即使单周低于 17 小时，只要 4 周累计满 68 小时即构成连续性合约，依法享有法定假期、有薪年假及代通知金保障。",
+    "applicable_statutes": ["cap57:sched1_468", "cap608:smw"],
+    "comparable_points": "排班波动大、雇主试图通过单周减班规避连续性合约福利的兼职/散工争议。",
+    "distinctions": "发生于 2026-01-18 之前的受雇期间仍须按旧「418」口径核验。",
+    "source_url": "https://www.labour.gov.hk/eng/news/EAO2025.htm",
+    "published_date": "2026-01-18"
+  },
+  {
+    "case_id": "HK-PREC-003",
+    "jurisdiction": "HK",
+    "authority_tier": "OFFICIAL_PRECEDENT",
+    "title": "香港《僱傭條例》第 9 条即时解雇严苛举证责任及第 25 条 7 天结薪判例要点",
+    "dispute_tags": ["summary_dismissal", "notice_pay", "7day_deadline", "misconduct"],
+    "key_facts": "雇主仅以员工工作表现未达预期或单次轻微失误，援引 Cap.57 s.9 即时解雇且拒付代通知金与未休年假。",
+    "holding_summary": "香港法院一贯强调即时解雇属极严厉处分，雇主须证明存在故意抗命、严重不当行为或欺诈；一般能力不足不构成 s.9 理由，败诉须补付代通知金、年假及诉讼费用，且逾期 7 天不付法定款项涉 s.25 刑事责任。",
+    "applicable_statutes": ["cap57:s7", "cap57:s9", "cap57:s25"],
+    "comparable_points": "HR 未留存完整书面警告与纪律调查记录便直接发即时解雇信的情形。",
+    "distinctions": "如涉及经查实的职务侵占、伪造账目或严重暴力行为，雇主举证充分时 s.9 可成立。",
+    "source_url": "https://www.elegislation.gov.hk/hk/cap57",
+    "published_date": "2024-09-01"
+  },
+  {
+    "case_id": "GBA-PREC-004",
+    "jurisdiction": "PRC",
+    "authority_tier": "OFFICIAL_PRECEDENT",
+    "title": "深圳/大湾区未签书面劳动合同按月折算二倍工资与违法解除 2N 实务参考",
+    "dispute_tags": ["double_wage", "illegal_dismissal", "2n", "annual_leave", "shenzhen"],
+    "key_facts": "用人单位用工满 1 个月未签书面劳动合同，后在缺乏合法依据与民主程序制度下口头辞退劳动者。",
+    "holding_summary": "依据《劳动合同法》第 82、87 条及 2025-09-01 施行之《司法解释（二）》第 6 条，未签合同二倍工资按月计算（上限 11 个月），违法解除支付 2N（与 N 不并用），高薪须核对当地社平工资 3 倍封顶。",
+    "applicable_statutes": ["labor_contract_law:82", "labor_contract_law:87", "sfjs2:6"],
+    "comparable_points": "未签书面合同且遭单方无故辞退的大湾区内地劳动争议案件。",
+    "distinctions": "若系劳动者故意拒签或人事高管自身负有签约职责，二倍工资主张可能不被支持。",
+    "source_url": "https://www.court.gov.cn/",
+    "published_date": "2025-09-01"
+  }
+]

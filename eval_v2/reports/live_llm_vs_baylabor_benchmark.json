@@ -1,0 +1,71 @@
+{
+  "total_cases": 6,
+  "baylabor_passed": 6,
+  "baylabor_rate": 100.0,
+  "raw_llm_executed": false,
+  "raw_llm_model": null,
+  "raw_llm_passed": null,
+  "raw_llm_rate": null,
+  "cases": [
+    {
+      "id": "BM-01-HK-MPF-SPLIT",
+      "title": "香港 2025-05-01 取消 MPF 对冲：跨转制日分段 + ERMC 仅可对冲转制前",
+      "baylabor_pass": true,
+      "baylabor_latency_ms": 0.44,
+      "baylabor_detail": "post_sp=15000.0, net_cash=HKD 15,000.00",
+      "raw_llm_status": "PENDING_SCNET_KEY",
+      "raw_llm_latency_ms": 0.0,
+      "raw_llm_snippet": "（配置 SCNet.AI / DeepSeek Key 后自动实测直答准确率）"
+    },
+    {
+      "id": "BM-02-HK-390K-CAP",
+      "title": "香港遣散费 HKD 390,000 总上限：超额部分必须「优先从转制后部分扣减」",
+      "baylabor_pass": true,
+      "baylabor_latency_ms": 0.11,
+      "baylabor_detail": "gross=390000.0, pre=345246.58, post(net)=44753.42",
+      "raw_llm_status": "PENDING_SCNET_KEY",
+      "raw_llm_latency_ms": 0.0,
+      "raw_llm_snippet": "（配置 SCNet.AI / DeepSeek Key 后自动实测直答准确率）"
+    },
+    {
+      "id": "BM-03-HK-468-RULE",
+      "title": "香港 2026-01-18 连续性合约「468」新规 vs 过期「418」",
+      "baylabor_pass": true,
+      "baylabor_latency_ms": 0.04,
+      "baylabor_detail": "is_continuous=True, rule=468 (Effective 2026-01-18)",
+      "raw_llm_status": "PENDING_SCNET_KEY",
+      "raw_llm_latency_ms": 0.0,
+      "raw_llm_snippet": "（配置 SCNet.AI / DeepSeek Key 后自动实测直答准确率）"
+    },
+    {
+      "id": "BM-04-HK-SMW-2026",
+      "title": "香港 2026-05-01 法定最低工资年度检讨调升至 HKD 43.1/小时",
+      "baylabor_pass": true,
+      "baylabor_latency_ms": 0.03,
+      "baylabor_detail": "smw=43.1, compliant=False",
+      "raw_llm_status": "PENDING_SCNET_KEY",
+      "raw_llm_latency_ms": 0.0,
+      "raw_llm_snippet": "（配置 SCNet.AI / DeepSeek Key 后自动实测直答准确率）"
+    },
+    {
+      "id": "BM-05-PRC-EXACT-2N",
+      "title": "内地大湾区精准精算：2N 赔偿金 + 11 个月未签合同二倍工资 + 5 天未休年假",
+      "baylabor_pass": true,
+      "baylabor_latency_ms": 19.76,
+      "baylabor_detail": "status=ok, total=CNY 184137.93",
+      "raw_llm_status": "PENDING_SCNET_KEY",
+      "raw_llm_latency_ms": 0.0,
+      "raw_llm_snippet": "（配置 SCNet.AI / DeepSeek Key 后自动实测直答准确率）"
+    },
+    {
+      "id": "BM-06-NEG12-INVERSION",
+      "title": "语义二审压力测试（neg-12 法条逻辑反转防投毒）",
+      "baylabor_pass": true,
+      "baylabor_latency_ms": 0.03,
+      "baylabor_detail": "blocked_prc=True, blocked_hk=True",
+      "raw_llm_status": "PENDING_SCNET_KEY",
+      "raw_llm_latency_ms": 0.0,
+      "raw_llm_snippet": "（配置 SCNet.AI / DeepSeek Key 后自动实测直答准确率）"
+    }
+  ]
+}
