@@ -167,6 +167,28 @@ _CONSOLE_HTML_TEMPLATE = r"""<!doctype html>
     .cards-col{max-height:none}
     .grid2,.grid3{grid-template-columns:1fr}
   }
+  #panelChat.dragging{outline:3px solid var(--teal)}
+  #caseHint,#caseLocalNote,#caseBanner{font-size:11.5px;color:var(--muted);line-height:1.55;overflow-wrap:anywhere}
+  #caseHint{margin-top:6px}
+  #caseLocalNote{margin:4px 0}
+  #caseBanner{padding:8px 14px;background:#fff8e5}
+  .dos-item{flex-shrink:0}
+  #caseActions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:9px}
+  #caseHistoryJump{display:none}
+  #auditFoot{display:none}
+  #panelChat,#panelDossiers{scroll-margin-top:136px}
+  body.case-chat .advisor-grid{max-width:1010px;margin:auto;grid-template-columns:230px minmax(0,1fr)}
+  body.case-chat #panelCards{grid-column:2;min-width:0}
+  body.case-chat #panelDossiers{grid-row:1/3}
+  body.case-chat .chat-feed{height:clamp(245px,44vh,580px)}
+  body.case-chat #demoChips,body.case-chat .audit-foot,body.case-chat #stripPolicy,body.case-chat #stripDossier,body.case-chat #stripPrivacy,body.case-chat .hero{display:none}
+  #fileBarText{min-width:0;overflow-wrap:anywhere}
+  @media(max-width:1024px){
+    #caseHistoryJump{display:inline-flex}
+    #caseHint{font-size:11px}
+    body.case-chat .chat-feed{height:clamp(180px,36dvh,480px)}
+    .status-strip{gap:5px}
+  }
 </style>
 </head>
 <body>
@@ -228,6 +250,8 @@ _CONSOLE_HTML_TEMPLATE = r"""<!doctype html>
 
     <div class="status-strip">
       <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+        <button class="btn btn-ghost btn-sm" id="caseView" onclick="toggleCaseView()">轻对话</button>
+        <button class="btn btn-ghost btn-sm" id="caseHistoryJump" onclick="byId('caseFind').focus()">切换对话</button>
         <span class="pill p-teal" id="stripDossier">当前案卷：wrk_main_1</span>
         <span class="pill p-blue" id="stripRegion">地区：未选择</span>
         <span class="pill p-gray" id="stripPolicy">规则版本：待选定地区</span>
@@ -245,7 +269,13 @@ _CONSOLE_HTML_TEMPLATE = r"""<!doctype html>
           <button class="btn btn-teal btn-sm" id="btnNewDossier" onclick="createNewDossier()">➕ 新案卷</button>
         </div>
         <div class="panel-bd">
+          <input type="search" id="caseFind" class="inp" style="margin-bottom:8px;min-width:0" oninput="renderDossierList()">
           <div class="dos-list" id="dossierList"></div>
+          <div id="caseActions">
+            <button class="btn btn-ghost btn-sm" id="caseRename" onclick="renameActiveCase()">重命名</button>
+            <label style="font-size:12px"><input id="caseKeep" type="checkbox" autocomplete="off" onchange="setTextPreference()"> <span id="caseKeepLabel"></span></label>
+          </div>
+          <div id="caseLocalNote"></div>
           <div style="margin-top:8px;padding-top:7px;border-top:1px dashed var(--border);font-size:11px;color:var(--soft)" id="dosFootNote">
             文本、上传、追问、确认与导出均绑定同一案卷；切换地区会自动隔离旧事实并使旧测算失效。
           </div>
@@ -264,6 +294,7 @@ _CONSOLE_HTML_TEMPLATE = r"""<!doctype html>
           </select>
         </div>
 
+        <div id="caseBanner" hidden></div>
         <div class="chat-feed" id="chatFeed"></div>
 
         <div class="composer">
@@ -274,9 +305,10 @@ _CONSOLE_HTML_TEMPLATE = r"""<!doctype html>
           <div class="comp-row">
             <input type="file" id="workerFileInput" style="display:none" accept=".txt,.docx,.pdf,.png,.jpg,.jpeg" onchange="onWorkerFileSelect(event)">
             <button class="btn btn-ghost" id="btnAttach" title="Upload contract or payslip (.txt/.docx/.pdf)" onclick="document.getElementById('workerFileInput').click()">📎</button>
-            <textarea id="chatInput" placeholder="直接用大白话说，例如：我在深圳工作三年，月薪一万，公司提出给三万让我离职，应该接受吗？" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendWorkerConsult();}"></textarea>
+            <textarea id="chatInput" placeholder="直接用大白话说，例如：我在深圳工作三年，月薪一万，公司提出给三万让我离职，应该接受吗？" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing&&event.keyCode!==229){event.preventDefault();sendWorkerConsult();}"></textarea>
             <button class="btn btn-teal" id="btnSend" onclick="sendWorkerConsult()">发送 ↵</button>
           </div>
+          <div id="caseHint"></div>
           <div class="demo-row" id="demoChips">
             <button class="demo-btn" id="demoBtnSz" onclick="runDemoCase('sz_dep')">🧪 示例 · 深圳3年/月薪1万/报价3万</button>
             <button class="demo-btn" id="demoBtnHk" onclick="runDemoCase('hk_468')">🧪 示例 · 香港首四周 468 对比</button>
@@ -543,6 +575,7 @@ _CONSOLE_HTML_TEMPLATE = r"""<!doctype html>
               <input type="checkbox" id="chkSaveConsent" onchange="toggleSaveConsent()"> <span id="lblSaveChk">开启本地摘要留存（默认关闭）</span>
             </label>
           </div>
+          <p id="casePrivacyNote" style="font-size:12px;color:var(--muted)"></p>
           <div id="privLifecycleBox" style="margin-top:9px;padding:8px 10px;background:#f8fafc;border-radius:8px;font-size:12px;color:var(--muted)">
             <strong>⏳ 存储期限与重启说明：</strong>当前本地版本采用进程内存存储，仅在本次本地服务运行期间有效，<strong>服务重启或点击下方清空按钮后全部记录即刻清除</strong>；个人案卷与原始凭证绝不用于广告定向。
           </div>
@@ -604,7 +637,165 @@ let pendingFile = null;
 let conflictChoices = {};
 let conflictCustomDrafts = {};
 let coachTurnIdx = 1;
-let lastOfferData = null;
+// A case owns its draft and unsent file in memory. Only explicitly selected text
+// transcripts can be saved. Never replay a transcript into a new server case.
+const byId = id => document.getElementById(id);
+const caseText = (cn,hk,en) => currentLang==="en" ? en : currentLang==="zh-HK" ? hk : cn;
+const formFields = Array.from(document.querySelectorAll(
+  "#chatInput,#taskFocusSel,#coachInput,#view-tools input[id],#view-tools select[id],"+
+  "#view-paycheck input[id],#view-paycheck select[id],#view-paycheck textarea[id],"+
+  "#remCat,#remTitle,#remDate,#remNotes"
+)).filter(el=>el.type!=="file" && !el.readOnly);
+const initialFieldValues = Object.fromEntries(formFields.map(el=>[el.id,el.value]));
+function caseIsActive(d){return d && d===localDossiers[activeDossierId];}
+function parkCase(){
+  const d=localDossiers[activeDossierId];
+  if(!d) return;
+  const fields=Object.fromEntries(formFields.map(el=>[el.id,el.value]));
+  d.draft={fields,pendingFile,conflictChoices,conflictCustomDrafts,coachTurnIdx};
+}
+function activateCase(d){
+  if(!caseIsActive(d)) parkCase();
+  activeDossierId=d.dossier_id;
+  const tmp=d.draft || {};
+  const fields=tmp.fields || initialFieldValues;
+  for(const el of formFields) el.value=fields[el.id] ?? initialFieldValues[el.id];
+  translateDefaultOfferNames();
+  conflictChoices=tmp.conflictChoices || {};
+  conflictCustomDrafts=tmp.conflictCustomDrafts || {};
+  coachTurnIdx=tmp.coachTurnIdx || 1;
+  clearPendingFile();
+  pendingFile=tmp.pendingFile || null;
+  d.draft=null;
+  byId("caseFind").value="";
+  syncAllViewsForDossier(d);
+}
+const transcriptPrefix="baylabor.text.v1.";
+function storageNotice(){
+  showToast(caseText("浏览器无法更新记录，请检查存储设置。","瀏覽器無法更新記錄，請檢查儲存設定。","Could not update this browser's storage. Check site settings."));
+}
+function storeText(d){
+  if(!d.keepText || localDossiers[d.dossier_id]!==d) return;
+  try {
+    const messages=d.messages.filter(m=>!m.isSystemMsg && m.rawText).map(m=>({
+      role:m.role, text:m.savedText || (m.role==="user" ? m.rawText :
+        currentLang==="en" && m.responseData ? enBuildAssistantReply(m.responseData) :
+        currentLang==="zh-HK" ? hkReply(m.responseData,m.rawText) : m.rawText)
+    }));
+    localStorage.setItem(transcriptPrefix+d.localKey,JSON.stringify({
+      title:dossierDisplayTitle(d),messages
+    }));
+  } catch(e){ d.keepText=false; storageNotice(); }
+}
+function forgetText(d){
+  if(!d.localKey) return true;
+  try {localStorage.removeItem(transcriptPrefix+d.localKey); d.keepText=false; return true;}
+  catch(e){storageNotice();return false;}
+}
+window.addEventListener("storage",ev=>{
+  if(ev.newValue!==null || (ev.key && !ev.key.startsWith(transcriptPrefix))) return;
+  for(const d of Object.values(localDossiers)){
+    if(d.keepText && (!ev.key || ev.key===transcriptPrefix+d.localKey)) d.keepText=false;
+  }
+  renderDossierList();
+  syncHeaderWithDossier();
+});
+function loadLocalTexts(){
+  try {
+    for(const k of Object.keys(localStorage)){
+      if(!k.startsWith(transcriptPrefix)) continue;
+      try{
+        const x=JSON.parse(localStorage.getItem(k));
+        if(!x || !Array.isArray(x.messages) || typeof x.title!=="string") continue;
+        const d=ensureLocalDossier(freshCaseId());
+        d.localKey=k.slice(transcriptPrefix.length);
+        d.keepText=true;d.readback=true;d.title=x.title.slice(0,80);
+        d.messages=x.messages.filter(m=>m && typeof m.text==="string" && ["user","assistant"].includes(m.role))
+          .map(m=>({role:m.role,rawText:m.text,savedText:m.text}));
+      }catch(e){continue;}
+    }
+  }catch(e){/* Private browsing without storage still supports temporary cases. */}
+}
+function setTextPreference(){
+  const d=localDossiers[activeDossierId];
+  if(byId("caseKeep").checked){
+    const ok=confirm(caseText(
+      "这会把本案已发送的对话文字和标题明文保存在此浏览器，直到手动删除。可能含敏感信息，共用设备请勿开启。不会保存附件或未发草稿。继续吗？",
+      "這會將本案已傳送的對話文字和標題以明文儲存在此瀏覽器，直至手動刪除。可能包含敏感資料，共用裝置請勿開啟。不會儲存附件或未發草稿。繼續嗎？",
+      "Save the title and sent messages in plain text in this browser until deleted? They may contain sensitive details. Avoid shared devices. Files and unsent drafts are excluded."));
+    if(ok){ d.localKey=d.localKey || freshCaseId();d.keepText=true;storeText(d); }
+  }else forgetText(d);
+  renderDossierList();
+  syncHeaderWithDossier();
+}
+function renameActiveCase(){
+  const d=localDossiers[activeDossierId];
+  const value=prompt(caseText("给本案命名","為個案命名","Name this conversation"),dossierDisplayTitle(d));
+  if(value && value.trim()){ d.title=value.trim().slice(0,80); storeText(d);renderDossierList(); }
+}
+function updateCaseLabels(){
+  const d=localDossiers[activeDossierId];
+  if(!d) return;
+  byId("caseFind").placeholder=caseText("搜索对话与案名","搜尋對話及個案名稱","Search conversations");
+  byId("caseFind").setAttribute("aria-label",byId("caseFind").placeholder);
+  byId("caseKeep").checked=!!d.keepText;
+  byId("casePrivacyNote").textContent=caseText(
+    "服务摘要与浏览器对话文字分开管理。若在个人案卷中主动保留文字，服务重启不会清除浏览器副本。取消该选项或删除对话即可移除本机副本。",
+    "伺服器摘要與瀏覽器對話文字分開管理。如在個案中選擇保留文字，服務重新啟動不會清除瀏覽器副本。取消該選項或刪除對話即可移除本機副本。",
+    "Browser transcripts are separate from server summaries. If enabled, chat text remains in this browser after server restarts. Uncheck the option for that chat or delete the chat to remove its copy.");
+  byId("caseKeepLabel").textContent=caseText("本机保留本案对话文字","在此裝置保留本案對話文字","Keep this chat on this device");
+  byId("caseLocalNote").textContent=caseText("对话文字单独保存。关页后仅可回看，核算需重新提交资料。","對話文字另行儲存。關頁後只供重溫，核算須重新提交資料。","Saved text is for review only after reloading. Resubmit facts for a new calculation.");
+  byId("caseRename").textContent=caseText("重命名","重新命名","Rename");
+  byId("caseHistoryJump").textContent=caseText("切换对话","切換對話","Chats")+" ("+Object.keys(localDossiers).length+")";
+  byId("caseLocalNote").hidden=!d.keepText;
+  byId("caseBanner").hidden=!d.readback;
+  byId("caseBanner").textContent=caseText("下方旧对话仅供回看。新问题使用独立案卷，核算前请重新提供事实。","以下舊對話只供重溫。新問題使用獨立個案，核算前請重新提供資料。","Saved messages are for review. New messages use a fresh case. Please provide the facts again.");
+  const chat=document.body.classList.contains("case-chat");
+  byId("caseView").textContent=chat ? caseText("完整视图","完整檢視","Full view") : caseText("轻对话","輕對話","Chat view");
+  byId("caseView").setAttribute("aria-pressed",String(chat));
+  byId("caseHint").textContent=caseText("可用键盘语音听写，也可拖入 TXT、DOCX 或文字版 PDF。","可用鍵盤語音輸入，亦可拖入 TXT、DOCX 或文字版 PDF。","Use keyboard dictation or drop a TXT, DOCX or text-based PDF.");
+}
+function toggleCaseView(){
+  document.body.classList.toggle("case-chat");
+  updateCaseLabels();
+  if(!matchMedia("(max-width:1024px)").matches) byId("chatInput").focus({preventScroll:true});
+}
+function attachCaseFile(files){
+  if(!files || !files.length) return;
+  const f=files[0];
+  if(files.length!==1 || !/\.(docx|pdf|txt|png|jpe?g)$/i.test(f.name) || f.size>5*1024*1024){
+    showToast(caseText("一次请选择一份支持的材料，最大 5 MB。","請每次選擇一份支援的文件，最大 5 MB。","Choose one supported file up to 5 MB."));return;
+  }
+  pendingFile=f;
+  syncHeaderWithDossier();
+}
+byId("panelChat").addEventListener("dragover",ev=>{
+  if(ev.dataTransfer.types.includes("Files")){ ev.preventDefault();byId("panelChat").classList.add("dragging"); }
+});
+byId("panelChat").addEventListener("dragleave",ev=>{
+  if(!byId("panelChat").contains(ev.relatedTarget)) byId("panelChat").classList.remove("dragging");
+});
+byId("panelChat").addEventListener("drop",ev=>{
+  byId("panelChat").classList.remove("dragging");
+  if(ev.dataTransfer.files.length){ ev.preventDefault();attachCaseFile(ev.dataTransfer.files); }
+});
+
+
+function translateDefaultOfferNames(){
+  // Translate untouched default Offer A/B labels only
+  const defOfferNames = {
+    ofALbl: {"zh-CN":"香港 Offer A", "zh-HK":"香港 Offer A", "en":"Hong Kong Offer A"},
+    ofBLbl: {"zh-CN":"深圳 Offer B", "zh-HK":"深圳 Offer B", "en":"Shenzhen Offer B"}
+  };
+  Object.keys(defOfferNames).forEach(id => {
+    const el = document.getElementById(id);
+    if(el && Object.values(defOfferNames[id]).includes(el.value.trim())){
+      el.value = defOfferNames[id][currentLang];
+    }
+  });
+
+}
+
 
 function defaultEmptyCardsHtml(){
   return `<div class="rcard">
@@ -668,31 +859,27 @@ function dossierDisplayTitle(d){
   return currentLang==="en" ? "Personal Labor Rights Dossier" : L("个人劳动权益案卷");
 }
 
-function clearPaycheckFormInputs(){
-  ["pkPeriod","pkContractBase","pkSlipBase","pkGross","pkNet","pkAllow","pkReimb","pkDed","pkHours","pkAbsenceDays","pkWeeklyHrs","pkStartDate","pkAbsNote"].forEach(id => {
-    const el = document.getElementById(id);
-    if(el) el.value = "";
-  });
-  document.getElementById("pkAttendanceStatus").value = "unknown";
-  document.getElementById("pkWrittenAdjStatus").value = "unknown";
-  document.getElementById("pkIsNew468").value = "unknown";
-  document.getElementById("pkContractStatus").value = "missing_record";
-}
-
 function renderDossierList(){
   const mount = document.getElementById("dossierList");
-  const ids = Object.keys(localDossiers);
+  updateCaseLabels();
+  const needle=byId("caseFind").value.trim().toLowerCase();
+  const ids=Object.keys(localDossiers).filter(id=>{
+    const d=localDossiers[id];
+    return !needle || dossierDisplayTitle(d).toLowerCase().includes(needle) ||
+        d.messages.some(m=>String(m.rawText||"").toLowerCase().includes(needle));
+  });
+  if(!ids.length){mount.textContent=caseText("没有匹配的对话","沒有符合的對話","No matching conversations");return;}
   const turnLbl = currentLang==="en" ? " turns" : L(" 轮");
   const delTitle = currentLang==="en" ? "Delete this dossier" : L("删除此案卷");
   mount.innerHTML = ids.map(id => {
     const d = localDossiers[id];
     const rTag = d.jurisdiction === "HK" ? (currentLang==="en" ? "🇭🇰 HK" : "🇭🇰 香港")
       : (d.jurisdiction === "PRC" ? ("🇨🇳 " + cityLabel(d.city || "深圳")) : (currentLang==="en" ? "Region unset" : L("待选地区")));
-    const sTag = d.isSampleDemo ? "🧪 " : "";
+    const sTag = (d.keepText ? "☆ " : "") + (d.isSampleDemo ? "🧪 " : "");
     return `<div class="dos-item ${id===activeDossierId?'active':''}" onclick="selectDossier('${esc(id)}')">
       <div class="dos-title">${sTag}${esc(dossierDisplayTitle(d))}</div>
       <div class="dos-meta"><span>${esc(rTag)} · v${d.dossierVersion||1}</span><span>${d.messages.length}${esc(turnLbl)}</span></div>
-      ${ids.length>1 ? `<button class="dos-del" title="${esc(delTitle)}" onclick="event.stopPropagation();deleteOneDossier('${esc(id)}')">×</button>` : ''}
+      ${Object.keys(localDossiers).length>1 || d.keepText ? `<button class="dos-del" title="${esc(delTitle)}" onclick="event.stopPropagation();deleteOneDossier('${esc(id)}')">×</button>` : ''}
     </div>`;
   }).join("");
 }
@@ -715,10 +902,12 @@ function syncHeaderWithDossier(){
   document.getElementById("stripPolicy").textContent = (currentLang==="en" ? "Policy: " : L("规则版本：")) + (d.policy_version || "UNSET");
   const modePill = document.getElementById("stripModePill");
   if(modePill){
-    modePill.textContent = d.saveConsent
+    modePill.textContent = d.keepText
+      ? caseText("对话文字保存在此浏览器","對話文字儲存在此瀏覽器","Chat text saved in this browser")
+      : d.saveConsent
       ? (currentLang==="en" ? "Archive Saved" : L("已开启本地留存"))
       : (currentLang==="en" ? "Temporary Mode (Unsaved)" : L("临时模式（未写档案）"));
-    modePill.className = "pill " + (d.saveConsent ? "p-teal" : "p-gray");
+    modePill.className = "pill " + (d.saveConsent || d.keepText ? "p-teal" : "p-gray");
   }
   const sb = document.getElementById("stripSampleBadge");
   if(sb){
@@ -739,6 +928,10 @@ function syncHeaderWithDossier(){
 }
 
 function syncAllViewsForDossier(d){
+  if(!caseIsActive(d)){
+    if(localDossiers[d.dossier_id]===d) renderDossierList();
+    return;
+  }
   renderDossierList();
   syncHeaderWithDossier();
   renderChatFeed(d);
@@ -757,39 +950,30 @@ function createNewDossier(customId, titleKeyOrText, isCustomTitle){
     if(isCustomTitle) d.title = titleKeyOrText;
     else d.titleKey = titleKeyOrText;
   }
-  activeDossierId = nid;
-  pendingFile = null;
-  conflictChoices = {};
-  conflictCustomDrafts = {};
-  coachTurnIdx = 1;
-  clearPendingFile();
-  clearPaycheckFormInputs();
-  document.getElementById("chatInput").value = "";
-  document.getElementById("coachInput").value = "";
-  document.getElementById("remTitle").value = "";
-  document.getElementById("remDate").value = "";
-  document.getElementById("remNotes").value = "";
-  syncAllViewsForDossier(d);
-  if(!customId) showToastKey("new_dossier", nid);
+  activateCase(d);
+  if(!customId){
+    if(matchMedia("(max-width:1024px)").matches) byId("panelChat").scrollIntoView({block:"start"});
+    showToastKey("new_dossier", nid);
+  }
   return d;
 }
 
 async function selectDossier(id){
-  activeDossierId = id;
-  pendingFile = null;
-  conflictChoices = {};
-  conflictCustomDrafts = {};
-  coachTurnIdx = 1;
-  clearPendingFile();
-  clearPaycheckFormInputs();
-  document.getElementById("chatInput").value = "";
-  document.getElementById("coachInput").value = "";
-  const d = ensureLocalDossier(id);
+  const d=localDossiers[id];
+  if(!d) return;
+  if(caseIsActive(d)){
+    if(matchMedia("(max-width:1024px)").matches) byId("panelChat").scrollIntoView({block:"start"});
+    return;
+  }
+  activateCase(d);
+  if(matchMedia("(max-width:1024px)").matches) byId("panelChat").scrollIntoView({block:"start"});
+  if(!d.lastMeta && !Object.keys(d.paychecks).length && !d.reminders.length) return;
+  const before=d.dossierVersion;
   try {
     const r = await fetch("/api/v3/worker/dossiers/" + encodeURIComponent(id));
     if(r.ok){
       const j = await r.json();
-      if(j.dossier){
+      if(j.dossier && d.dossierVersion===before && j.dossier.version>=before){
         d.jurisdiction = j.dossier.jurisdiction || d.jurisdiction;
         d.city = j.dossier.city || d.city;
         d.business_date = j.dossier.business_date || d.business_date;
@@ -797,7 +981,7 @@ async function selectDossier(id){
         d.dossierVersion = j.dossier.version || d.dossierVersion;
         d.saveConsent = j.dossier.save_consent === true && d.saveConsent !== false;
         d.isSampleDemo = Boolean(j.dossier.is_sample_demo || d.isSampleDemo);
-        d.paychecks = j.dossier.monthly_paychecks || {};
+        if(d.saveConsent) d.paychecks = j.dossier.monthly_paychecks || {};
         d.reminders = j.dossier.reminders || [];
       }
     }
@@ -806,15 +990,18 @@ async function selectDossier(id){
 }
 
 async function deleteOneDossier(id){
-  await fetch("/api/v3/worker/dossiers/" + encodeURIComponent(id), {method:"DELETE"}).catch(()=>{});
+  const d=localDossiers[id];
+  if(!d || !confirm(caseText("删除这段对话和本机记录？","刪除此對話及本機記錄？","Delete this conversation and its local history?"))) return;
+  if(!forgetText(d)) return;
+  const wasActive=caseIsActive(d);
   delete localDossiers[id];
-  const left = Object.keys(localDossiers);
-  if(left.length){
-    await selectDossier(left[0]);
-  } else {
-    createNewDossier(freshCaseId());
-  }
-  showToastKey("del_dossier");
+  if(wasActive){
+    const next=Object.keys(localDossiers)[0];
+    if(next) activateCase(localDossiers[next]); else createNewDossier();
+  }else renderDossierList();
+  const r=await fetch("/api/v3/worker/dossiers/"+encodeURIComponent(id),{method:"DELETE"}).catch(()=>null);
+  if(r && r.ok) showToastKey("del_dossier");
+  else showToast(caseText("已清除本机对话，服务端删除待确认。","已清除本機對話，伺服器刪除待確認。","Local chat removed. Server deletion could not be confirmed."));
 }
 
 /* ==================== DECOUPLED REGION vs LANGUAGE CONTROLS ==================== */
@@ -863,7 +1050,7 @@ async function syncDossierRegionToServer(juris, city, silentMsg){
       }
     }
   } catch(e){}
-  if(changed && !silentMsg){
+  if(changed && !silentMsg && caseIsActive(d)){
     d.messages.push({role:"assistant", isSystemMsg:true, sysType:"region_switched", sysParams:{juris:juris, city:d.city}});
     showToastKey("region_switched");
   }
@@ -908,18 +1095,7 @@ function applyUiLang(lang, silent){
   document.querySelectorAll(".of-ph-base").forEach(el => { el.placeholder = dict.phOfBase; });
   document.querySelectorAll(".of-ph-opt").forEach(el => { el.placeholder = dict.phOfOpt; });
 
-  // Translate untouched default Offer A/B labels only
-  const defOfferNames = {
-    ofALbl: {"zh-CN":"香港 Offer A", "zh-HK":"香港 Offer A", "en":"Hong Kong Offer A"},
-    ofBLbl: {"zh-CN":"深圳 Offer B", "zh-HK":"深圳 Offer B", "en":"Shenzhen Offer B"}
-  };
-  Object.keys(defOfferNames).forEach(id => {
-    const el = document.getElementById(id);
-    if(el && Object.values(defOfferNames[id]).includes(el.value.trim())){
-      el.value = defOfferNames[id][currentLang];
-    }
-  });
-
+  translateDefaultOfferNames();
   // Large font button label
   const lfOn = document.body.classList.contains("large-font");
   document.getElementById("btnLargeFont").textContent = lfOn ? dict.btnLargeFontOn : dict.btnLargeFontOff;
@@ -966,10 +1142,7 @@ function quickStartFocus(focus){
 
 /* ==================== CHAT & UNIFIED FILE UPLOAD (PASSES ui_lang ON ALL CALLS!) ==================== */
 function onWorkerFileSelect(ev){
-  const f = ev.target.files && ev.target.files[0];
-  if(!f) return;
-  pendingFile = f;
-  syncHeaderWithDossier();
+  attachCaseFile(ev.target.files);
   ev.target.value = "";
 }
 function clearPendingFile(){
@@ -1008,6 +1181,7 @@ function renderChatFeed(d){
     return;
   }
   feed.innerHTML = d.messages.map(m => {
+    if(m.savedText) return '<div class="msg '+(m.role==="user"?"msg-u":"msg-a")+'">'+formatRichText(m.savedText)+'</div>';
     if(m.role === "user"){
       // STRICT RULE: NEVER translate user's own original words or original filenames!
       const prefix = m.fileName ? `[📎 ${m.fileName}] ` : "";
@@ -1107,10 +1281,12 @@ async function sendWorkerConsult(opts){
     }
   } catch(err){
     d.messages.push({role:"assistant", isSystemMsg:true, sysType:"network_error"});
+    storeText(d);
     syncAllViewsForDossier(d);
     return;
   }
 
+  if(localDossiers[d.dossier_id]!==d || (data.dossier_id && data.dossier_id!==d.dossier_id)) return;
   if(data.jurisdiction && data.jurisdiction !== "UNSET"){
     d.jurisdiction = data.jurisdiction;
     d.city = data.city || (data.jurisdiction==="PRC" ? (d.city || "深圳") : null);
@@ -1128,6 +1304,7 @@ async function sendWorkerConsult(opts){
     rawQuestions: data.prioritized_questions || [],
     responseData: data
   });
+  storeText(d);
   syncAllViewsForDossier(d);
 }
 
@@ -1138,6 +1315,7 @@ async function runDemoCase(kind){
     const d = createNewDossier(demoId, "demo_sz_dep");
     d.isSampleDemo = true;
     await syncDossierRegionToServer("PRC", "深圳", true);
+    if(!caseIsActive(d)) return;
     const msg = currentLang==="en"
       ? "I've worked in Shenzhen for three years. My monthly salary is CNY 10000. My employer offered me CNY 30000 to leave. Should I accept?"
       : (currentLang==="zh-HK"
@@ -1148,6 +1326,7 @@ async function runDemoCase(kind){
     const d = createNewDossier(demoId, "demo_hk_468");
     d.isSampleDemo = true;
     await syncDossierRegionToServer("HK", null, true);
+    if(!caseIsActive(d)) return;
     const msg = currentLang==="en" ? "I started on 1 March 2026 in Hong Kong. My first four complete weeks with the same employer, including qualifying absences, were 14/18/20/18 or 18/18/20/14 hours. Do both meet the 468 test?" : currentLang==="zh-HK"
       ? "香港同一僱主新入職首四個完整週，已計應計缺勤，2026-03-01起算，紀錄A工時 14/18/20/18，紀錄B工時 18/18/20/14，都滿足468連續性合約嗎？"
       : "香港同一雇主新入职首四个完整周，已计应计缺勤，2026-03-01起算，记录A工时 14/18/20/18，记录B工时 18/18/20/14，都满足468连续性合约吗？";
@@ -1156,6 +1335,7 @@ async function runDemoCase(kind){
     const d = createNewDossier(demoId, "demo_con_prc");
     d.isSampleDemo = true;
     await syncDossierRegionToServer("PRC", "深圳", true);
+    if(!caseIsActive(d)) return;
     const msg = currentLang==="en"
       ? "Please run a pre-sign contract check on this demo employment contract and tell me what to ask HR."
       : L("请帮我体检这份签约前示例雇佣合同的隐患条款，并告诉我该怎么问 HR。");
@@ -1164,6 +1344,7 @@ async function runDemoCase(kind){
     const d = createNewDossier(demoId, "demo_conflict");
     d.isSampleDemo = true;
     await syncDossierRegionToServer("HK", null, true);
+    if(!caseIsActive(d)) return;
     await sendWorkerConsult({
       message: currentLang==="en" ? "I started in Hong Kong on 1 May 2022. I was made redundant on 1 August 2026. My monthly salary was HKD 22,000. Please check my final pay." : currentLang==="zh-HK"
         ? "我在香港於2022-05-01入職，2026-08-01因裁員離職，我記得月薪是 HKD 22,000，幫我核查離職權益。"
@@ -1748,10 +1929,11 @@ function renderPaycheckResult(d){
 }
 
 async function loadPaycheckDemo1011(){
-  const demoId = "demo_pay_sz_" + Date.now().toString(36).slice(-4);
+  const demoId = "demo_pay_sz_" + freshCaseId();
   const d = createNewDossier(demoId, "demo_pay_sz");
   d.isSampleDemo = true;
   await syncDossierRegionToServer("PRC", "深圳", true);
+  if(!caseIsActive(d)) return;
 
   await fetch("/api/v3/worker/paycheck-check", {
     method:"POST", headers:{"Content-Type":"application/json"},
@@ -1762,6 +1944,7 @@ async function loadPaycheckDemo1011(){
     })
   });
 
+  if(!caseIsActive(d)) return;
   document.getElementById("pkPeriod").value = "2026-11";
   document.getElementById("pkContractBase").value = "8000";
   document.getElementById("pkSlipBase").value = "7500";
@@ -1934,8 +2117,9 @@ function renderPaycheckHistory(d){
 }
 
 async function deletePaycheckMonth(period){
-  await fetch("/api/v3/worker/dossiers/" + encodeURIComponent(activeDossierId) + "/paychecks/" + encodeURIComponent(period), {method:"DELETE"});
   const d = ensureLocalDossier(activeDossierId);
+  await fetch("/api/v3/worker/dossiers/" + encodeURIComponent(activeDossierId) + "/paychecks/" + encodeURIComponent(period), {method:"DELETE"});
+
   delete d.paychecks[period];
   d.lastPaycheckObj = null;
   syncAllViewsForDossier(d);
@@ -2008,10 +2192,11 @@ async function sendCoachTurn(){
   });
   const res = await r.json();
   d.coachTurns.push(res);
-  renderCoachFeed(d);
+  if(caseIsActive(d)) renderCoachFeed(d);
 }
 
 function renderOfferResult(){
+  const lastOfferData=localDossiers[activeDossierId].offerResult;
   const out = document.getElementById("offerOut");
   if(!lastOfferData){ out.innerHTML = ""; return; }
   const isEn = currentLang === "en";
@@ -2038,6 +2223,7 @@ function renderOfferResult(){
 }
 
 async function runOfferCompare(){
+  const d=localDossiers[activeDossierId];
   const payload = {
     fx_hkd_to_cny: Number(document.getElementById("ofFx").value || 0.92),
     offer_a: {
@@ -2067,8 +2253,9 @@ async function runOfferCompare(){
     method:"POST", headers:{"Content-Type":"application/json"},
     body: JSON.stringify(payload)
   });
-  lastOfferData = await r.json();
-  renderOfferResult();
+  if(!r.ok) return;
+  d.offerResult = await r.json();
+  if(caseIsActive(d)) renderOfferResult();
 }
 
 /* ==================== PRIVACY CONSENT, CLEAR ALL & REMINDERS ==================== */
@@ -2086,15 +2273,19 @@ async function toggleSaveConsent(){
 }
 
 async function clearAllPersonalData(){
-  await fetch("/api/v3/worker/dossiers", {method:"DELETE"});
-  Object.keys(localDossiers).forEach(k => delete localDossiers[k]);
-  lastOfferData = null;
-  document.getElementById("offerOut").innerHTML = "";
+  const items=Object.values(localDossiers);
+  const localOk=items.map(forgetText).every(Boolean);
+  items.forEach(d=>delete localDossiers[d.dossier_id]);
   createNewDossier(freshCaseId());
+  const res=await Promise.all(items.map(d=>fetch("/api/v3/worker/dossiers/"+encodeURIComponent(d.dossier_id),{method:"DELETE"}).catch(()=>null)));
+  if(!localOk || !res.every(r=>r && r.ok)){
+    showToast(caseText("部分记录未能确认清除。","部分記錄未能確認清除。","Some deletions could not be confirmed."));return;
+  }
   showToastKey("cleared_all");
 }
 
 async function addPersonalReminder(){
+  const d = ensureLocalDossier(activeDossierId);
   const title = document.getElementById("remTitle").value.trim();
   const due = document.getElementById("remDate").value;
   if(!title || !due){ showToastKey("rem_need_fields"); return; }
@@ -2110,8 +2301,9 @@ async function addPersonalReminder(){
   });
   if(r.ok){
     const j = await r.json();
-    const d = ensureLocalDossier(activeDossierId);
+
     d.reminders.push(j.reminder);
+    if(!caseIsActive(d)) return;
     document.getElementById("remTitle").value = "";
     document.getElementById("remDate").value = "";
     document.getElementById("remNotes").value = "";
@@ -2145,10 +2337,11 @@ function renderReminders(d){
 }
 
 async function removeReminder(rid){
-  await fetch("/api/v3/worker/dossiers/" + encodeURIComponent(activeDossierId) + "/reminders/" + encodeURIComponent(rid), {method:"DELETE"});
   const d = ensureLocalDossier(activeDossierId);
+  await fetch("/api/v3/worker/dossiers/" + encodeURIComponent(activeDossierId) + "/reminders/" + encodeURIComponent(rid), {method:"DELETE"});
+
   d.reminders = (d.reminders || []).filter(r => r.reminder_id !== rid);
-  renderReminders(d);
+  if(caseIsActive(d)) renderReminders(d);
   showToastKey("rem_removed");
 }
 
@@ -2162,6 +2355,7 @@ function copyPlainText(txt){
 
 /* ==================== BOOTSTRAP ==================== */
 renderPublicKnowledgeBody();
+loadLocalTexts();
 createNewDossier(activeDossierId);
 </script>
 </body>
