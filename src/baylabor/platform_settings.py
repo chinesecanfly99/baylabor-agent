@@ -38,10 +38,10 @@ PROVIDER_PRESETS: dict[str, dict[str, str]] = {
         "fast_model": "deepseek-chat",
     },
     "qwen": {
-        "label": "阿里云通义千问（DashScope OpenAI 兼容）",
+        "label": "阿里云通义千问 / 百炼（DashScope OpenAI 兼容）",
         "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
         "flagship_model": "qwen-plus",
-        "fast_model": "qwen-turbo",
+        "fast_model": "qwen-plus",
     },
     "openai": {
         "label": "OpenAI / Azure OpenAI 兼容网关",
@@ -107,36 +107,90 @@ def get_runtime_llm_credentials(tier: str = "flagship") -> dict[str, str] | None
         )
 
     if rt_key or (rt_provider == "ollama_private" and rt_base):
+        resolved_provider = rt_provider
+        resolved_base = (rt_base or preset["base_url"]).rstrip("/")
+        resolved_model = rt_model
+        # Smart auto-route if user pastes an Alibaba Cloud Bailian workspace key (`sk-ws-`) while default SCNet URL is selected
+        if rt_key.startswith("sk-ws-") and "scnet" in resolved_base and not rt_base:
+            resolved_provider = "qwen"
+            resolved_base = PROVIDER_PRESETS["qwen"]["base_url"]
+            resolved_model = PROVIDER_PRESETS["qwen"]["fast_model" if tier == "fast" else "flagship_model"]
         return {
-            "provider": rt_provider,
+            "provider": resolved_provider,
+            "source": "runtime_byok",
             "api_key": rt_key or "ollama-local",
-            "base_url": (rt_base or preset["base_url"]).rstrip("/"),
-            "model": rt_model,
+            "base_url": resolved_base,
+            "model": resolved_model,
         }
 
-    # Fallback to environment variables (.env / host env)
-    env_key = (
-        os.environ.get("SCNET_API_KEY")
-        or os.environ.get("DEEPSEEK_API_KEY")
-        or os.environ.get("ARB_LLM_API_KEY")
-        or os.environ.get("OPENAI_API_KEY")
-        or ""
-    ).strip()
+    # Fallback to environment variables (.env / Render Environment) with smart provider auto-detection
+    scnet_key = (os.environ.get("SCNET_API_KEY") or "").strip()
+    dash_key = (os.environ.get("DASHSCOPE_API_KEY") or "").strip()
+    ds_key = (os.environ.get("DEEPSEEK_API_KEY") or "").strip()
+    arb_key = (os.environ.get("ARB_LLM_API_KEY") or "").strip()
+    oa_key = (os.environ.get("OPENAI_API_KEY") or "").strip()
+
+    env_key = scnet_key or dash_key or ds_key or arb_key or oa_key
     if not env_key:
         return None
-    env_base = (
-        os.environ.get("SCNET_BASE_URL")
-        or os.environ.get("DEEPSEEK_BASE_URL")
-        or os.environ.get("ARB_LLM_BASE_URL")
-        or os.environ.get("OPENAI_BASE_URL")
-        or "https://api.deepseek.com/v1"
-    ).rstrip("/")
-    env_model = (
-        (os.environ.get("BAYLABOR_FAST_MODEL") or os.environ.get("SCNET_FAST_MODEL") or "deepseek-chat")
-        if tier == "fast"
-        else (os.environ.get("BAYLABOR_FLAGSHIP_MODEL") or os.environ.get("SCNET_FLAGSHIP_MODEL") or "deepseek-chat")
+
+    is_dashscope = (
+        (not scnet_key and bool(dash_key))
+        or env_key.startswith("sk-ws-")
+        or "dashscope" in (os.environ.get("SCNET_BASE_URL") or "").lower()
     )
-    return {"provider": "env", "api_key": env_key, "base_url": env_base, "model": env_model}
+
+    if is_dashscope:
+        env_provider = "qwen"
+        raw_base = (os.environ.get("DASHSCOPE_BASE_URL") or os.environ.get("SCNET_BASE_URL") or "").strip()
+        if not raw_base or "scnet" in raw_base.lower():
+            raw_base = PROVIDER_PRESETS["qwen"]["base_url"]
+        env_base = raw_base.rstrip("/")
+        raw_flag = (os.environ.get("DASHSCOPE_MODEL") or os.environ.get("BAYLABOR_FLAGSHIP_MODEL") or "").strip()
+        raw_fast = (os.environ.get("DASHSCOPE_FAST_MODEL") or os.environ.get("BAYLABOR_FAST_MODEL") or "").strip()
+        if not raw_flag or raw_flag in ("DeepSeek-R1", "deepseek-chat"):
+            raw_flag = PROVIDER_PRESETS["qwen"]["flagship_model"]
+        if not raw_fast or raw_fast in ("Qwen2.5-7B-Instruct", "deepseek-chat"):
+            raw_fast = PROVIDER_PRESETS["qwen"]["fast_model"]
+        env_model = raw_fast if tier == "fast" else raw_flag
+    elif scnet_key:
+        env_provider = "scnet"
+        env_base = (os.environ.get("SCNET_BASE_URL") or PROVIDER_PRESETS["scnet"]["base_url"]).rstrip("/")
+        env_model = (
+            (os.environ.get("BAYLABOR_FAST_MODEL") or os.environ.get("SCNET_FAST_MODEL") or PROVIDER_PRESETS["scnet"]["fast_model"])
+            if tier == "fast"
+            else (os.environ.get("BAYLABOR_FLAGSHIP_MODEL") or os.environ.get("SCNET_FLAGSHIP_MODEL") or PROVIDER_PRESETS["scnet"]["flagship_model"])
+        )
+    elif ds_key:
+        env_provider = "deepseek"
+        env_base = (os.environ.get("DEEPSEEK_BASE_URL") or PROVIDER_PRESETS["deepseek"]["base_url"]).rstrip("/")
+        env_model = (
+            (os.environ.get("BAYLABOR_FAST_MODEL") or PROVIDER_PRESETS["deepseek"]["fast_model"])
+            if tier == "fast"
+            else (os.environ.get("BAYLABOR_FLAGSHIP_MODEL") or PROVIDER_PRESETS["deepseek"]["flagship_model"])
+        )
+    elif oa_key and not arb_key:
+        env_provider = "openai"
+        env_base = (os.environ.get("OPENAI_BASE_URL") or PROVIDER_PRESETS["openai"]["base_url"]).rstrip("/")
+        env_model = (
+            (os.environ.get("BAYLABOR_FAST_MODEL") or PROVIDER_PRESETS["openai"]["fast_model"])
+            if tier == "fast"
+            else (os.environ.get("BAYLABOR_FLAGSHIP_MODEL") or PROVIDER_PRESETS["openai"]["flagship_model"])
+        )
+    else:
+        env_provider = "env"
+        env_base = (
+            os.environ.get("ARB_LLM_BASE_URL")
+            or os.environ.get("SCNET_BASE_URL")
+            or os.environ.get("DEEPSEEK_BASE_URL")
+            or "https://api.deepseek.com/v1"
+        ).rstrip("/")
+        env_model = (
+            (os.environ.get("BAYLABOR_FAST_MODEL") or "deepseek-chat")
+            if tier == "fast"
+            else (os.environ.get("BAYLABOR_FLAGSHIP_MODEL") or "deepseek-chat")
+        )
+    return {"provider": env_provider, "source": "env", "api_key": env_key, "base_url": env_base, "model": env_model}
 
 
 def update_llm_gateway_config(
@@ -169,17 +223,24 @@ def update_llm_gateway_config(
 
 
 def get_public_llm_config() -> dict[str, Any]:
-    """Never returns raw API keys; returns masked status + active effective tier info."""
+    """Never returns raw API keys; returns masked status + active effective tier info (UI or Render env)."""
     eff = get_runtime_llm_credentials("flagship")
+    eff_fast = get_runtime_llm_credentials("fast")
     with _LOCK:
         prov = _LLM_RUNTIME["provider"]
         preset = PROVIDER_PRESETS.get(prov, PROVIDER_PRESETS["scnet"])
+        use_env = bool(eff and eff.get("source") == "env")
+        active_provider = eff["provider"] if use_env else prov
+        active_base = eff["base_url"] if use_env else (_LLM_RUNTIME["base_url"] or preset["base_url"])
+        active_flag = eff["model"] if use_env else (_LLM_RUNTIME["flagship_model"] or preset["flagship_model"])
+        active_fast = (eff_fast["model"] if (use_env and eff_fast) else (_LLM_RUNTIME["fast_model"] or preset["fast_model"]))
         return {
-            "provider": prov,
+            "provider": active_provider,
+            "source": eff.get("source", "offline") if eff else "offline",
             "enabled": _LLM_RUNTIME["enabled"],
-            "base_url": _LLM_RUNTIME["base_url"] or preset["base_url"],
-            "flagship_model": _LLM_RUNTIME["flagship_model"] or preset["flagship_model"],
-            "fast_model": _LLM_RUNTIME["fast_model"] or preset["fast_model"],
+            "base_url": active_base,
+            "flagship_model": active_flag,
+            "fast_model": active_fast,
             "api_key_configured": bool(eff),
             "api_key_masked": _mask_secret(eff["api_key"]) if eff else "",
             "active_mode": "live_llm_ready" if eff else "deterministic_fallback",
@@ -204,12 +265,15 @@ def test_llm_connectivity(timeout: int = 6) -> dict[str, Any]:
             _LLM_RUNTIME["last_ping"] = res
         return res
 
-    body = json.dumps({
+    ping_payload: dict[str, Any] = {
         "model": cfg["model"],
         "max_tokens": 8,
         "temperature": 0.0,
         "messages": [{"role": "user", "content": "Reply OK"}],
-    }).encode("utf-8")
+    }
+    if "dashscope" in cfg["base_url"]:
+        ping_payload["enable_thinking"] = False
+    body = json.dumps(ping_payload).encode("utf-8")
     req = urllib.request.Request(
         f"{cfg['base_url']}/chat/completions",
         data=body,
@@ -229,13 +293,30 @@ def test_llm_connectivity(timeout: int = 6) -> dict[str, Any]:
             "detail": f"连通成功！远端模型返回：{str(reply)[:40]}（已就绪，所有发往该模型的文本将强制先过本地 PII 脱敏金库）",
         }
     except urllib.error.HTTPError as exc:
+        err_code = ""
+        try:
+            err_body = exc.read().decode("utf-8", errors="ignore")[:500]
+            err_json = json.loads(err_body)
+            err_code = str(err_json.get("error", {}).get("code") or err_json.get("code") or "")
+        except Exception:
+            err_code = ""
+        if "Arrearage" in err_code or "overdue" in err_code.lower():
+            hint = "HTTP 400 (Arrearage 账户欠费/免费额度已用完)：请给百炼账户充值或切换 SCNet.AI 算力 Key；当前已自动 Fail-Closed 保护，本地确定性内核零中断运行。"
+        elif exc.code == 401:
+            hint = "HTTP 401 鉴权失败（API Key 无效或与接口地址不匹配）：已自动 Fail-Closed 保护，本地确定性内核继续服务。"
+        elif exc.code == 429:
+            hint = "HTTP 429 触发上游并发/配额限流：已自动 Fail-Closed 保护，本地确定性内核继续服务。"
+        else:
+            suffix = f" ({err_code})" if err_code else ""
+            hint = f"HTTP {exc.code}{suffix} 鉴权或模型名异常：已自动 Fail-Closed 保护，系统继续由本地确定性内核提供服务。"
         res = {
             "reachable": False,
             "mode": "deterministic_fallback",
             "latency_ms": round((time.perf_counter() - t0) * 1000.0, 2),
             "provider": cfg["provider"],
             "model": cfg["model"],
-            "detail": f"HTTP {exc.code} 鉴权或模型名异常：已自动 Fail-Closed 保护，系统继续由本地确定性内核提供服务。",
+            "error_code": err_code or f"HTTP_{exc.code}",
+            "detail": hint,
         }
     except Exception as exc:
         res = {

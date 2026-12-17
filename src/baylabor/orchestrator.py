@@ -331,7 +331,7 @@ def analyze_case(req: AnalyzeRequest) -> AnalyzeResponse:
                 remediation="安全网关已自动防护，本次确定性精算未受任何篡改。",
             ))
 
-        # Stage L4: Grounded Adversarial Rehearsal Starter
+        # Stage L4: Grounded Adversarial Rehearsal Starter (L0 instant starter; live LLM fires in /rehearsal/stream!)
         t4 = time.perf_counter()
         reh_starter = run_adversarial_rehearsal_turn(
             role=req.role,
@@ -341,6 +341,7 @@ def analyze_case(req: AnalyzeRequest) -> AnalyzeResponse:
             masked_user_msg_xml=vault.wrap_untrusted(headline, "summary"),
             history=[],
             turn_index=1,
+            use_live_llm=False,
         )
         stage_ms["L4_adversarial_and_drafting"] = round((time.perf_counter() - t4) * 1000, 2)
 

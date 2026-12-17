@@ -28,15 +28,22 @@ def call_chat_json(system_prompt: str, user_payload: str, tier: str = "flagship"
     cfg = resolve_llm_config(tier=tier)
     if cfg is None:
         return None, "deterministic_fallback"
-    body = json.dumps({
+    payload_dict: dict[str, Any] = {
         "model": cfg["model"],
         "temperature": 0.2 if tier == "flagship" else 0.0,
-        "response_format": {"type": "json_object"},
+        "max_tokens": 700 if tier == "flagship" else 420,
         "messages": [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_payload},
         ],
-    }).encode("utf-8")
+    }
+    if "dashscope" in cfg["base_url"]:
+        low_model = cfg["model"].lower()
+        if "thinking" not in low_model and "qwq" not in low_model:
+            payload_dict["enable_thinking"] = False
+    else:
+        payload_dict["response_format"] = {"type": "json_object"}
+    body = json.dumps(payload_dict).encode("utf-8")
     req = urllib.request.Request(
         f"{cfg['base_url']}/chat/completions",
         data=body,
@@ -46,7 +53,13 @@ def call_chat_json(system_prompt: str, user_payload: str, tier: str = "flagship"
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             raw = json.loads(resp.read().decode("utf-8"))
-        content = raw["choices"][0]["message"]["content"]
+        content = str(raw["choices"][0]["message"]["content"]).strip()
+        if content.startswith("```"):
+            content = content.strip("`").removeprefix("json").strip()
+        start_i = content.find("{")
+        end_i = content.rfind("}")
+        if start_i != -1 and end_i != -1:
+            content = content[start_i : end_i + 1]
         return json.loads(content), "live"
     except Exception:
         return None, "deterministic_fallback"
@@ -60,6 +73,7 @@ def run_adversarial_rehearsal_turn(
     masked_user_msg_xml: str,
     history: list[dict[str, str]],
     turn_index: int,
+    use_live_llm: bool = True,
 ) -> dict[str, Any]:
     """Run one grounded turn of adversarial rehearsal (live LLM if configured, else deterministic expert)."""
     t0 = time.perf_counter()
@@ -79,7 +93,7 @@ def run_adversarial_rehearsal_turn(
         )
 
     user_prompt = f"Jurisdiction={jurisdiction}, Lang={lang}, Turn={turn_index}\n{masked_context_xml}\nHistory={json.dumps(history[-4:], ensure_ascii=False)}\n{masked_user_msg_xml}"
-    live_res, mode = call_chat_json(sys_prompt, user_prompt, tier="flagship")
+    live_res, mode = call_chat_json(sys_prompt, user_prompt, tier="flagship") if use_live_llm else (None, "deterministic_fallback")
     if live_res and "challenge_reply" in live_res:
         return {
             "persona": persona,

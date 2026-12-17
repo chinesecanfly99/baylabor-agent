@@ -759,3 +759,44 @@ def test_supervisor_live_llm_guarded_polish_and_fail_closed_fallback(monkeypatch
     })
     assert r_ok.status_code == 200
     assert r_ok.json()["llm_polish_mode"] == "live_llm_verified"
+
+
+def test_render_env_smart_provider_autodetection_and_health(monkeypatch):
+    """Verify zero-friction Render env secret wiring: DASHSCOPE_API_KEY / sk-ws-* auto-routes to Bailian qwen-plus and reflects in /health without leaking secrets."""
+    from baylabor.llm_router import resolve_llm_config
+    from baylabor.platform_settings import reset_platform_settings_for_tests
+
+    reset_platform_settings_for_tests()
+    try:
+        for k in ("SCNET_API_KEY", "DASHSCOPE_API_KEY", "DEEPSEEK_API_KEY", "ARB_LLM_API_KEY", "OPENAI_API_KEY"):
+            monkeypatch.delenv(k, raising=False)
+        # Simulate Render Blueprint default SCNet URL + user pasting Bailian workspace key into SCNET_API_KEY
+        monkeypatch.setenv("SCNET_BASE_URL", "https://api.scnet.cn/api/llm/v1")
+        monkeypatch.setenv("BAYLABOR_FLAGSHIP_MODEL", "DeepSeek-R1")
+        monkeypatch.setenv("BAYLABOR_FAST_MODEL", "Qwen2.5-7B-Instruct")
+        monkeypatch.setenv("SCNET_API_KEY", "sk-ws-demo-bailian-key-8888")
+
+        eff = resolve_llm_config("flagship")
+        assert eff is not None
+        assert eff["provider"] == "qwen"
+        assert "dashscope.aliyuncs.com" in eff["base_url"]
+        assert eff["model"] == "qwen-plus"
+
+        r_h = client.get("/health")
+        assert r_h.status_code == 200
+        h_json = r_h.json()
+        assert h_json["llm_mode"] == "live_llm_ready"
+        assert h_json["llm_provider"] == "qwen"
+        assert h_json["llm_configured"] is True
+        assert h_json["llm_source"] == "env"
+        assert "sk-ws-demo-bailian-key-8888" not in str(h_json)
+
+        r_set = client.get("/api/v2/settings")
+        lg = r_set.json()["llm_gateway"]
+        assert lg["provider"] == "qwen"
+        assert "dashscope.aliyuncs.com" in lg["base_url"]
+        assert lg["flagship_model"] == "qwen-plus"
+        assert lg["api_key_masked"].endswith("8888")
+        assert "sk-ws-demo-bailian-key-8888" not in str(lg)
+    finally:
+        reset_platform_settings_for_tests()

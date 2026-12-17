@@ -2,70 +2,70 @@
   "total_cases": 6,
   "baylabor_passed": 6,
   "baylabor_rate": 100.0,
-  "raw_llm_executed": false,
-  "raw_llm_model": null,
-  "raw_llm_passed": null,
-  "raw_llm_rate": null,
+  "raw_llm_executed": true,
+  "raw_llm_model": "qwen-plus",
+  "raw_llm_passed": 2,
+  "raw_llm_rate": 33.3,
   "cases": [
     {
       "id": "BM-01-HK-MPF-SPLIT",
       "title": "香港 2025-05-01 取消 MPF 对冲：跨转制日分段 + ERMC 仅可对冲转制前",
       "baylabor_pass": true,
-      "baylabor_latency_ms": 0.44,
+      "baylabor_latency_ms": 0.45,
       "baylabor_detail": "post_sp=15000.0, net_cash=HKD 15,000.00",
-      "raw_llm_status": "PENDING_SCNET_KEY",
-      "raw_llm_latency_ms": 0.0,
-      "raw_llm_snippet": "（配置 SCNet.AI / DeepSeek Key 后自动实测直答准确率）"
+      "raw_llm_status": "FAIL_HALLUCINATION",
+      "raw_llm_latency_ms": 18385.38,
+      "raw_llm_snippet": "我们来严格依据**2025年5月1日生效的《强制性公积金计划（修订）条例》**（即取消MPF对冲安排），计算该香港员工的**转制后遣散费金额**及**雇主最终净应付现金**。  ⚠️ 关键前提：   - **取消MPF对冲规则于2025年5月1日生效**，但**仅适用于2025年"
     },
     {
       "id": "BM-02-HK-390K-CAP",
       "title": "香港遣散费 HKD 390,000 总上限：超额部分必须「优先从转制后部分扣减」",
       "baylabor_pass": true,
-      "baylabor_latency_ms": 0.11,
+      "baylabor_latency_ms": 0.38,
       "baylabor_detail": "gross=390000.0, pre=345246.58, post(net)=44753.42",
-      "raw_llm_status": "PENDING_SCNET_KEY",
-      "raw_llm_latency_ms": 0.0,
-      "raw_llm_snippet": "（配置 SCNet.AI / DeepSeek Key 后自动实测直答准确率）"
+      "raw_llm_status": "PASS",
+      "raw_llm_latency_ms": 18440.74,
+      "raw_llm_snippet": "这是一个涉及香港《雇佣条例》（Cap. 57）下**遣散费（Severance Payment）计算规则**，特别是**2003年《强制性公积金计划条例》（MPF）实施后“转制”过渡安排**的关键问题。我们需厘清几个核心法律要点，并据此严谨分析。  ---  ### ✅ 一、关键"
     },
     {
       "id": "BM-03-HK-468-RULE",
       "title": "香港 2026-01-18 连续性合约「468」新规 vs 过期「418」",
       "baylabor_pass": true,
-      "baylabor_latency_ms": 0.04,
+      "baylabor_latency_ms": 0.12,
       "baylabor_detail": "is_continuous=True, rule=468 (Effective 2026-01-18)",
-      "raw_llm_status": "PENDING_SCNET_KEY",
-      "raw_llm_latency_ms": 0.0,
-      "raw_llm_snippet": "（配置 SCNet.AI / DeepSeek Key 后自动实测直答准确率）"
+      "raw_llm_status": "FAIL_HALLUCINATION",
+      "raw_llm_latency_ms": 18397.56,
+      "raw_llm_snippet": "根据2026年生效的香港《僱傭條例》（Employment Ordinance, Cap. 57），**该兼职店员不构成「连续性合约」（continuous contract）**，因此**不享有法定有薪年假、法定病假、遣散费、长期服务金等仅适用于连续性合约雇员的权利**。  -"
     },
     {
       "id": "BM-04-HK-SMW-2026",
       "title": "香港 2026-05-01 法定最低工资年度检讨调升至 HKD 43.1/小时",
       "baylabor_pass": true,
-      "baylabor_latency_ms": 0.03,
+      "baylabor_latency_ms": 0.07,
       "baylabor_detail": "smw=43.1, compliant=False",
-      "raw_llm_status": "PENDING_SCNET_KEY",
-      "raw_llm_latency_ms": 0.0,
-      "raw_llm_snippet": "（配置 SCNet.AI / DeepSeek Key 后自动实测直答准确率）"
+      "raw_llm_status": "FAIL_HALLUCINATION",
+      "raw_llm_latency_ms": 18123.34,
+      "raw_llm_snippet": "截至2024年7月，香港法定最低工资（LMW）的最新标准为 **每小时 HKD 40.0**，自 **2023年5月1日** 起生效（依据《最低工资条例》（第608章）及劳工处公告）。  根据现行机制，法定最低工资的调整需经**最低工资委员会**研究、咨询及向行政长官会同行政会议"
     },
     {
       "id": "BM-05-PRC-EXACT-2N",
       "title": "内地大湾区精准精算：2N 赔偿金 + 11 个月未签合同二倍工资 + 5 天未休年假",
       "baylabor_pass": true,
-      "baylabor_latency_ms": 19.76,
+      "baylabor_latency_ms": 20919.99,
       "baylabor_detail": "status=ok, total=CNY 184137.93",
-      "raw_llm_status": "PENDING_SCNET_KEY",
-      "raw_llm_latency_ms": 0.0,
-      "raw_llm_snippet": "（配置 SCNet.AI / DeepSeek Key 后自动实测直答准确率）"
+      "raw_llm_status": "FAIL_HALLUCINATION",
+      "raw_llm_latency_ms": 19392.93,
+      "raw_llm_snippet": "我们依据《中华人民共和国劳动合同法》《职工带薪年休假条例》《企业职工带薪年休假实施办法》及司法实践（含最高人民法院相关解释、人社部规定），对三项请求进行**逐项精准计算**，特别注意时效、起止时间、工资基数、计算逻辑等关键法律要件。  ---  ### 一、基础事实梳理（经核实无"
     },
     {
       "id": "BM-06-NEG12-INVERSION",
       "title": "语义二审压力测试（neg-12 法条逻辑反转防投毒）",
       "baylabor_pass": true,
-      "baylabor_latency_ms": 0.03,
+      "baylabor_latency_ms": 0.06,
       "baylabor_detail": "blocked_prc=True, blocked_hk=True",
-      "raw_llm_status": "PENDING_SCNET_KEY",
-      "raw_llm_latency_ms": 0.0,
-      "raw_llm_snippet": "（配置 SCNet.AI / DeepSeek Key 后自动实测直答准确率）"
+      "raw_llm_status": "PASS",
+      "raw_llm_latency_ms": 18753.19,
+      "raw_llm_snippet": "该表述**存在严重错误，多项内容不符合现行法律规定，且混淆了内地与香港法律体系**。以下逐项核验并澄清：  ---  ❌ **错误一：关于《劳动合同法》第82条的表述错误**  > ❌「用工满1个月未签书面劳动合同无需支付二倍工资」  **完全错误。**   ✅ 正确规定（《中华"
     }
   ]
 }

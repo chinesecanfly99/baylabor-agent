@@ -240,11 +240,16 @@ class FeedbackTriageRequest(BaseModel):
 
 @app.get("/health")
 async def health() -> dict[str, Any]:
+    llm_pub = get_public_llm_config()
     return {
         "status": "ok",
-        "service": "BayLabor Guard v2.0",
+        "service": "BayLabor Guard v2.3 (Agent-Native)",
         "jurisdictions": ["HK (Cap. 57 / Cap. 608)", "PRC (BJ/SH/GZ/SZ/HZ)"],
         "mcp_tools_count": len(MCP_TOOL_REGISTRY),
+        "llm_mode": llm_pub["active_mode"],
+        "llm_provider": llm_pub["provider"],
+        "llm_configured": llm_pub["api_key_configured"],
+        "llm_source": llm_pub["source"],
     }
 
 

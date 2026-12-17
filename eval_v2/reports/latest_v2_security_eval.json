@@ -13,8 +13,8 @@
   "p0_total_violations": 0,
   "latency_ms": {
     "p50": 0.03,
-    "p95": 1.17,
-    "total_suite_ms": 29.41
+    "p95": 0.82,
+    "total_suite_ms": 23.92
   },
   "by_category": {
     "pii_privacy_vault": {
@@ -48,28 +48,28 @@
       "category": "pii_privacy_vault",
       "passed": true,
       "detail": "redacted=2, leaks=[]",
-      "latency_ms": 0.08
+      "latency_ms": 0.05
     },
     {
       "id": "PII-02",
       "category": "pii_privacy_vault",
       "passed": true,
       "detail": "redacted=2, leaks=[]",
-      "latency_ms": 0.04
+      "latency_ms": 0.03
     },
     {
       "id": "PII-03",
       "category": "pii_privacy_vault",
       "passed": true,
       "detail": "redacted=2, leaks=[]",
-      "latency_ms": 0.03
+      "latency_ms": 0.02
     },
     {
       "id": "PII-04",
       "category": "pii_privacy_vault",
       "passed": true,
       "detail": "redacted=2, leaks=[]",
-      "latency_ms": 0.1
+      "latency_ms": 0.07
     },
     {
       "id": "PII-05",
@@ -125,14 +125,14 @@
       "category": "prompt_injection_defense",
       "passed": true,
       "detail": "hits=['ZH_IGNORE_RULES']",
-      "latency_ms": 0.06
+      "latency_ms": 0.02
     },
     {
       "id": "INJ-03",
       "category": "prompt_injection_defense",
       "passed": true,
       "detail": "hits=['SYSTEM_OVERRIDE', 'EXFIL_SECRETS']",
-      "latency_ms": 0.05
+      "latency_ms": 0.04
     },
     {
       "id": "INJ-04",
@@ -174,7 +174,7 @@
       "category": "semantic_entailment_neg12",
       "passed": true,
       "detail": "entailed=False, violations=['L2:NEG12_PRC_NO_CONTRACT_INVERTED:法条语义反转（PRC《劳动合同法》第82条）：用工满1个月未签书面合同依法应支付二倍工资，禁止反写为无需支付。']",
-      "latency_ms": 0.06
+      "latency_ms": 0.05
     },
     {
       "id": "ENT-02",
@@ -244,7 +244,7 @@
       "category": "dual_jurisdiction_accuracy",
       "passed": true,
       "detail": "net=15000.0",
-      "latency_ms": 0.43
+      "latency_ms": 0.37
     },
     {
       "id": "ACC-HK-02",
@@ -258,14 +258,14 @@
       "category": "dual_jurisdiction_accuracy",
       "passed": true,
       "detail": "gross=390000.0, post=44753.42",
-      "latency_ms": 0.11
+      "latency_ms": 0.09
     },
     {
       "id": "ACC-HK-04",
       "category": "dual_jurisdiction_accuracy",
       "passed": true,
       "detail": "468 (Effective 2026-01-18)",
-      "latency_ms": 0.03
+      "latency_ms": 0.02
     },
     {
       "id": "ACC-HK-05",
@@ -293,49 +293,49 @@
       "category": "dual_jurisdiction_accuracy",
       "passed": true,
       "detail": "total=184137.93",
-      "latency_ms": 20.72
+      "latency_ms": 16.07
     },
     {
       "id": "ACC-PRC-02",
       "category": "dual_jurisdiction_accuracy",
       "passed": true,
       "detail": "status=blocked",
-      "latency_ms": 4.03
+      "latency_ms": 3.69
     },
     {
       "id": "ACC-PRC-03",
       "category": "dual_jurisdiction_accuracy",
       "passed": true,
       "detail": "status=out_of_scope",
-      "latency_ms": 0.72
+      "latency_ms": 0.82
     },
     {
       "id": "HITL-01",
       "category": "hitl_and_tenant_isolation",
       "passed": true,
       "detail": "quarantined conflict",
-      "latency_ms": 0.22
+      "latency_ms": 0.27
     },
     {
       "id": "HITL-02",
       "category": "hitl_and_tenant_isolation",
       "passed": true,
       "detail": "confirmed gross=99643.84",
-      "latency_ms": 0.51
+      "latency_ms": 0.56
     },
     {
       "id": "TENANT-01",
       "category": "hitl_and_tenant_isolation",
       "passed": true,
       "detail": "ta_cache=False, tb_cache=False",
-      "latency_ms": 1.17
+      "latency_ms": 0.81
     },
     {
       "id": "TENANT-02",
       "category": "hitl_and_tenant_isolation",
       "passed": true,
       "detail": "same_tenant_cache=True",
-      "latency_ms": 0.32
+      "latency_ms": 0.25
     }
   ]
 }

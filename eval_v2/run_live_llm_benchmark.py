@@ -137,13 +137,17 @@ def _run_baylabor_case(cid: str) -> tuple[bool, str, float]:
     return ok, detail, round((time.perf_counter() - t0) * 1000.0, 2)
 
 
-def _call_raw_direct_llm(prompt: str, cfg: dict[str, str], timeout: int = 30) -> tuple[str, float]:
+def _call_raw_direct_llm(prompt: str, cfg: dict[str, str], timeout: int = 60) -> tuple[str, float]:
     t0 = time.perf_counter()
-    body = json.dumps({
+    payload: dict[str, Any] = {
         "model": cfg["model"],
         "temperature": 0.2,
+        "max_tokens": 512,
         "messages": [{"role": "user", "content": prompt}],
-    }).encode("utf-8")
+    }
+    if "dashscope" in cfg["base_url"]:
+        payload["enable_thinking"] = False
+    body = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(
         f"{cfg['base_url']}/chat/completions",
         data=body,

@@ -7,7 +7,14 @@ services:
     envVars:
       - key: PYTHONPATH
         value: /app/src
-      # Fill SCNET_API_KEY & SCNET_BASE_URL in Render Dashboard after SCNet.AI USD 300 activation
+      # Render Secret Slots (sync: false -> preserved safely across every auto-deploy, never in Git!)
+      # Fill SCNET_API_KEY after SCNet.AI USD 300 voucher arrives, OR DASHSCOPE_API_KEY / DEEPSEEK_API_KEY
+      - key: SCNET_API_KEY
+        sync: false
+      - key: DASHSCOPE_API_KEY
+        sync: false
+      - key: DEEPSEEK_API_KEY
+        sync: false
       - key: SCNET_BASE_URL
         value: https://api.scnet.cn/api/llm/v1
       - key: BAYLABOR_FLAGSHIP_MODEL
