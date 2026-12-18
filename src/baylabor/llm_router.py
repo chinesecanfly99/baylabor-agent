@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 import urllib.error
 import time
@@ -24,6 +25,11 @@ load_dotenv()
 
 def resolve_llm_config(tier: str = "flagship") -> dict[str, str] | None:
     """Resolve runtime BYOK UI config first, then SCNet.AI / DeepSeek / OpenAI env vars."""
+    if ops.feature.get() == "moderation":
+        key = os.getenv("DEEPSEEK_API_KEY", "").strip()
+        return {"provider": "deepseek", "base_url": personal_ai.CATALOG["deepseek"][0],
+                "model": "deepseek-flash" if tier == "fast" else "deepseek-v4-pro",
+                "api_key": key} if key else None
     if personal_ai.current.get() is not None:
         return personal_ai.config()  # An expired personal session may never spend a site key.
     return get_runtime_llm_credentials(tier=tier)
@@ -155,7 +161,9 @@ def call_chat_json(system_prompt: str, user_payload: str, tier: str = "flagship"
             payload["max_tokens"] = 1800 if tier=="flagship" else 1100
             if "json" not in system_prompt.lower():
                 payload["messages"][0]["content"] += " Return a JSON object."
-        if cfg.get("personal"):
+        if cfg.get("personal") or ops.feature.get() == "moderation":
+            if ops.feature.get() == "moderation":
+                payload["max_tokens"] = 40
             if ops.feature.get()=="coach":
                 payload["max_tokens"]=300
             elif cfg.get("think") and tier == "flagship" and ops.feature.get() in {"signing","career","coach_review"}:

@@ -19,7 +19,12 @@ from . import operations as ops, accounts, personal_ai
 from .platform_settings import get_public_llm_config
 
 router = APIRouter()
-_SIGN = secrets.token_bytes(32)
+def _space_key():
+    value = os.getenv("BAYLABOR_SPACE_SECRET", "").strip()
+    return value.encode() if len(value) >= 32 else secrets.token_bytes(32)
+
+
+_SIGN = _space_key()
 _sessions = {}
 _attempts = defaultdict(deque)
 LIFE = 3600
@@ -125,7 +130,8 @@ class Login(BaseModel):
 
 @router.get("/admin", include_in_schema=False)
 async def page():
-    return HTMLResponse(Path(__file__).with_name("admin.html").read_text(encoding="utf-8"),
+    page = Path(__file__).with_name("admin.html").read_text(encoding="utf-8")
+    return HTMLResponse(page.replace("__INBOX__", Path(__file__).with_name("inbox.js").read_text(encoding="utf-8")),
                         headers={"Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; "
                                  "style-src 'self' 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"})
 

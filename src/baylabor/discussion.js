@@ -102,10 +102,10 @@ function discussionReplies(p,thread){
  const list=thread.filter(x=>accepts(x,active));
  if(active!=='latest')list.reverse();
  if(active==='all')list.sort((x,y)=>Number(y.chosen)-Number(x.chosen));
- const rows=list.map(r=>`<div class="reply ${r.chosen?'highlighted':''}">
+ const rows=list.map(r=>`<div id="reply${r.id}" class="reply ${r.chosen?'highlighted':''}">
  <small>${r.own_update?tr('楼主更新','樓主更新','Author update'):tr('湾友 ','灣友 ','Peer ')+safe(r.author)}
- · ${new Date(r.stamp*1000).toLocaleDateString()} ${r.chosen?' · '+tr('楼主采纳','樓主採納','Chosen by author'):''}</small><p>${safe(r.situation)}</p>${attachment(r)}
+ · ${new Date(r.stamp*1000).toLocaleDateString()} ${r.chosen?' · '+tr('楼主采纳','樓主採納','Chosen by author'):''}</small><p>${safe(r.situation)}</p>${attachment(r)}${flagButton(r)}
  ${own&&!r.own_update&&enabled?`<button class="pickReply" onclick="chooseReply('${p.id}','${r.chosen?'clear':r.id}')">${r.chosen?tr('取消采纳','取消採納','Undo choice'):tr('采纳这条回复','採納此回覆','Choose this reply')}</button>`:''}</div>`).join('');
- const label=enabled?(own?tr('补充进展','補充進展','Add an update'):tr('分享我的看法','分享我的看法','Reply')):tr('写一份回复草稿','寫一份回覆草稿','Draft a reply');
+ const label=enabled?(own?tr('补充进展','補充進展','Add an update'):tr('写评论','寫回覆','Reply')):tr('写一份回复草稿','寫一份回覆草稿','Draft a reply');
  return toolbar+rows+`<button onclick="writePost('${p.id}','${p.topic}')">${icon('create')} ${label}</button>`;
 }

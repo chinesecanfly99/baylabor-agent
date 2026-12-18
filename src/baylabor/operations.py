@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field
 owner = ContextVar("owner", default="local")
 network = ContextVar("network", default="local")
 feature = ContextVar("feature", default="legacy")
+moderation_cap = ContextVar("moderation_cap", default=0)
 CST = timezone(timedelta(hours=8))
 _ready = set()
 _init = Lock()
@@ -111,10 +112,15 @@ def reserve(cfg, tier):
         reason = ("site_limit" if total >= policy.daily else
                   "user_limit" if (personal or 0) >= policy.per_user else
                   "network_limit" if (subnet or 0) >= policy.per_user * 3 else None)
+        if not reason and feature.get() == "moderation":
+            used = db.execute("SELECT count(*) FROM calls WHERE stamp>=? AND feature='moderation'",
+                              (midnight(),)).fetchone()[0]
+            if used >= moderation_cap.get():
+                reason = "moderation_limit"
         if reason:
             _event(db, "visitor", feature.get(), reason)
             return None, reason
-        if not cfg.get("personal"):
+        if not cfg.get("personal") and feature.get() != "moderation":
             cfg["model"] = getattr(policy, tier) or cfg["model"]
         # User-defined deployment names can contain private project identifiers.
         model_log = "custom" if cfg.get("personal") and cfg.get("custom") else cfg["model"]

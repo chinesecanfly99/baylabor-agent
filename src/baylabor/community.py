@@ -4,7 +4,6 @@ import hashlib
 from pathlib import Path
 from html import escape as html_escape
 from fastapi.responses import HTMLResponse
-import re
 import secrets
 import time
 from typing import Literal
@@ -12,18 +11,24 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import operations as ops, accounts
-from .privacy_vault import EphemeralPrivacyVault
+from . import operations as ops, accounts, moderation as mod, forum_backup
 
 router = APIRouter()
 EDITORIAL_IDS = {f"{i:024x}" for i in range(1,10)}
+
+
+# Replies cannot leak through the public feed, cursors or purchases while a thread is hidden.
+PUBLIC = """c.state='visible' AND NOT EXISTS
+            (SELECT 1 FROM community root WHERE root.id=c.parent AND root.state<>'visible')"""
 
 
 class Story(BaseModel):
     model_config = ConfigDict(extra="forbid",str_strip_whitespace=True)
     parent: str = Field(default="", pattern="^(?:[a-f0-9]{24})?$")
     subject: str = Field(default="",max_length=70)
-    situation: str = Field(min_length=6,max_length=500)
+    situation: str = Field(min_length=2,max_length=500)
+    instant: bool = Field(default=False, strict=True)
+    semantic: bool = Field(default=False, strict=True)
     steps: str = Field(default="",max_length=500)
     outcome: str = Field(default="",max_length=300)
     consent: Literal[True]
@@ -56,6 +61,7 @@ def table(db):
     db.execute("CREATE TABLE IF NOT EXISTS chosen_replies(thread TEXT PRIMARY KEY, reply TEXT UNIQUE, stamp INTEGER)")
     db.execute("CREATE INDEX IF NOT EXISTS community_parent ON community(parent,state,stamp)")
     db.execute("CREATE INDEX IF NOT EXISTS community_feed ON community(state,stamp)")
+    mod.setup(db)
 
 
 def rows(db,where,values=(),limit=150):
@@ -77,12 +83,12 @@ def listing(response: Response, thread:str=Query("",pattern="^(?:[a-f0-9]{24})?$
     response.headers["Cache-Control"]="no-store"
     with ops.ledger() as db:
         table(db)
-        where,values = "state='visible'",[]
+        where,values = PUBLIC,[]
         if thread:
             where+=" AND (parent=? OR (id=? AND parent=''))"
             values.extend((thread,thread))
         if before:
-            cursor=db.execute("SELECT stamp,rowid FROM community WHERE id=? AND state='visible'",(before,)).fetchone()
+            cursor=db.execute("SELECT stamp,rowid FROM community c WHERE id=? AND "+PUBLIC,(before,)).fetchone()
             if not cursor:
                 raise HTTPException(404,"stale_cursor")
             where+=" AND (stamp,rowid)<(?,?)"
@@ -94,7 +100,7 @@ def listing(response: Response, thread:str=Query("",pattern="^(?:[a-f0-9]{24})?$
         roots={p["parent"] or p["id"] for p in data}
         if roots:
             slots=",".join("?" for _ in roots)
-            context=rows(db,f"""state='visible' AND (
+            context=rows(db,PUBLIC+f""" AND (
                 (parent='' AND id IN ({slots})) OR
                 id IN (SELECT reply FROM chosen_replies WHERE thread IN ({slots})) OR
                 id IN (SELECT (SELECT u.id FROM community u WHERE u.parent=t.id AND u.owner=t.owner
@@ -102,7 +108,9 @@ def listing(response: Response, thread:str=Query("",pattern="^(?:[a-f0-9]{24})?$
                        FROM community t WHERE t.id IN ({slots})))""",list(roots)*3,450)
             present={p["id"] for p in data}
             data.extend(p for p in context if p["id"] not in present)
-        return {"posts":data,"enabled":enabled(),"before":more}
+        settings=mod.policy(db)
+        return {"posts":data,"enabled":enabled(),"before":more,
+                "semantic":bool(settings.instant and settings.ai and settings.budget and mod.ready())}
 
 
 @router.get("/api/v3/worker/stories")
@@ -110,7 +118,9 @@ def mine(response: Response):
     response.headers["Cache-Control"]="no-store"
     with ops.ledger() as db:
         table(db)
-        return {"posts":rows(db,"owner=?",(ops.owner.get(),))}
+        posts=rows(db,"owner=?",(ops.owner.get(),))
+        mod.annotate(db, posts)
+        return {"posts":posts}
 
 
 @router.post("/api/v3/worker/stories")
@@ -123,25 +133,83 @@ def submit(req: Request, story: Story):
         raise HTTPException(422,"original")
     if not story.parent and len(story.subject)<3:
         raise HTTPException(422,"incomplete")
+    if story.instant and (not story.parent or story.subject or story.material or story.steps or story.outcome):
+        raise HTTPException(422,"incomplete")
+    if not story.instant and len(story.situation)<6:
+        raise HTTPException(422,"incomplete")
     text="\n".join([story.subject,story.situation,story.steps,story.outcome,story.material])
-    vault=EphemeralPrivacyVault()
-    vault.sanitize_and_mask(text)
-    if any(vault.counters.values()) or any(ord(c)<32 and c not in "\n\r\t" for c in text) or re.search(
-        r"https?://|www\.|@|[<>]|(?:\d[ \-]*){7}|有限公司|身份证|身份證|微信号|電話號碼|加微信|wechat id|address:",text,re.I):
-        raise HTTPException(422,"private")
+    if not any(c.isalnum() for c in story.situation):
+        raise HTTPException(422,"incomplete")
+    injection=mod.check_privacy(text)
+    fp=mod.fingerprint(story)
+
+    def validate(db):
+        table(db)
+        if story.parent and story.parent not in EDITORIAL_IDS and not db.execute(
+                "SELECT 1 FROM community WHERE id=? AND parent='' AND state='visible'",(story.parent,)).fetchone():
+            raise HTTPException(404,"missing")
+        mod.guard(db,story,fp)
+        return mod.policy(db)
+
+    with ops.ledger() as db:
+        settings=validate(db)
+    # No database lock during inference. Moderators can pause or mute during a call.
+    state,reason,method=mod.assess(story,injection,settings)
+    with ops.ledger(True) as db:
+        if validate(db)!=settings or (method!="rules" and not mod.ready()):
+            state,reason,method="pending","manual","rules"
+        uid,stamp=secrets.token_hex(12),int(time.time())
+        db.execute("""DELETE FROM forum_checks WHERE stamp<? AND NOT EXISTS
+                      (SELECT 1 FROM community c WHERE c.id=forum_checks.post)""",(ops.midnight(),))
+        identity=(uid,ops.owner.get(),ops.network.get(),stamp)
+        db.execute("INSERT INTO community VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                   (uid,story.parent,*identity[1:],state,story.subject,story.situation,story.steps,
+                    story.outcome,story.topic,story.material,story.price))
+        db.execute("INSERT INTO forum_checks VALUES(?,?,?,?,?,?,?,?,'')", (*identity,fp,state,reason,method))
+        if state=="visible":
+            reward_reply(db,uid)
+        ops._event(db,"visitor","story_submit",state,uid+" "+reason+" "+method)
+    return {"id":uid,"state":state,"reason":reason}
+
+
+def reward_reply(db,uid):
+    post=db.execute("SELECT * FROM community WHERE id=?",(uid,)).fetchone()
+    if not post["parent"] or len("".join(c for c in post["situation"] if c.isalnum()))<6:
+        return
+    author=db.execute("SELECT owner FROM community WHERE id=?",(post["parent"],)).fetchone()
+    if post["parent"] not in EDITORIAL_IDS and (not author or author[0]==post["owner"]):
+        return
+    day=(post["stamp"]+28800)//86400
+    key="reply-"+str(day)
+    # One grant per identity, at most three per network/day, no repeated grants on restoration.
+    count=db.execute("""SELECT count(DISTINCT c.owner) FROM forum_checks c JOIN points p
+                        ON p.owner=c.owner AND p.key=? WHERE c.net=? AND c.stamp>=? AND c.stamp<?""",
+                     (key,post["net"],day*86400-28800,(day+1)*86400-28800)).fetchone()[0]
+    if count<3:
+        award(db,post["owner"],key,bonus=2)
+
+
+@router.post("/api/v3/worker/stories/{uid}/feedback")
+def feedback(uid:str, data:mod.Feedback, req:Request):
+    if not enabled() or not req.headers.get("x-baylabor-space"):
+        raise HTTPException(403,"private")
     with ops.ledger(True) as db:
         table(db)
-        if story.parent and story.parent not in EDITORIAL_IDS and not db.execute("SELECT 1 FROM community WHERE id=? AND parent='' AND state='visible'",(story.parent,)).fetchone():
+        who=ops.owner.get()
+        if data.kind=="appeal":
+            valid=db.execute("SELECT 1 FROM community WHERE id=? AND owner=? AND state='hidden'",(uid,who))
+        else:
+            valid=db.execute("SELECT 1 FROM community c WHERE id=? AND owner<>? AND "+PUBLIC,(uid,who))
+        if not valid.fetchone():
             raise HTTPException(404,"missing")
-        if db.execute("SELECT COUNT(*) FROM community WHERE (owner=? OR net=?) AND stamp>?",
-                      (ops.owner.get(),ops.network.get(),ops.midnight())).fetchone()[0]>=8:
+        if db.execute("SELECT count(*) FROM forum_flags WHERE actor=? AND stamp>=?",
+                      (who,ops.midnight())).fetchone()[0]>=12:
             raise HTTPException(429,"limit")
-        uid=secrets.token_hex(12)
-        db.execute("INSERT INTO community VALUES(?,?,?,?,?,'pending',?,?,?,?,?,?,?)",
-                   (uid,story.parent,ops.owner.get(),ops.network.get(),int(time.time()),
-                    story.subject,story.situation,story.steps,story.outcome,story.topic,story.material,story.price))
-        ops._event(db,"visitor","story_submit","pending",uid)
-    return {"id":uid,"state":"pending"}
+        if not db.execute("INSERT OR IGNORE INTO forum_flags VALUES(?,?,?,?,'open')",
+                          (uid,who,data.kind,int(time.time()))).rowcount:
+            raise HTTPException(409,"already_flagged")
+        ops._event(db,"visitor","forum_feedback",data.kind,uid)
+    return {"ok":True}
 
 
 @router.post("/api/v3/worker/stories/{uid}/choice/{reply}")
@@ -184,33 +252,98 @@ def queue(req:Request):
         raise HTTPException(403,"admin")
     with ops.ledger() as db:
         table(db)
-        posts=rows(db,"state='pending'")+rows(db,"state='visible'")
+        # Open reports and appeals have priority even for old threads outside the recent page.
+        flagged=rows(db,"id IN (SELECT post FROM forum_flags WHERE status='open')",limit=300)
+        posts={r["id"]:r for r in flagged}
+        for state in ("pending","hidden","visible"):
+            for post in rows(db,"state=?",(state,)):
+                posts.setdefault(post["id"],post)
+        posts=list(posts.values())
+        mod.annotate(db,posts,admin=True)
         for post in posts:
-            if post['size']:
-                post["material"]=db.execute("SELECT material FROM community WHERE id=?",(post['id'],)).fetchone()[0]
-        return {"posts":posts,"requests":[dict(r) for r in db.execute(
+            if post["size"]:
+                post["material"]=db.execute("SELECT material FROM community WHERE id=?",(post["id"],)).fetchone()[0]
+        return {"posts":posts,**mod.dashboard(db),"backup_ready":forum_backup.available(),
+                "requests":[dict(r) for r in db.execute(
             "SELECT id,amount,stamp FROM simulation WHERE state='pending' ORDER BY stamp LIMIT 150")]}
 
 
-@router.post("/api/ops/stories/{uid}/{action}")
-def decide(uid:str,action:Literal["publish","remove"],req:Request):
+@router.post("/api/ops/forum-export")
+def export_forum(req:Request):
     if req.state.role!="admin":
         raise HTTPException(403,"admin")
     with ops.ledger(True) as db:
         table(db)
-        if not db.execute("SELECT 1 FROM community WHERE id=?",(uid,)).fetchone():
+        return forum_backup.archive(db)
+
+
+@router.post("/api/ops/forum-import")
+def import_forum(snapshot:forum_backup.Snapshot,req:Request):
+    if req.state.role!="admin":
+        raise HTTPException(403,"admin")
+    with ops.ledger(True) as db:
+        table(db)
+        return forum_backup.restore(db,snapshot)
+
+
+@router.post("/api/ops/forum-policy")
+def update_forum(settings:mod.Policy,req:Request):
+    if req.state.role!="admin":
+        raise HTTPException(403,"admin")
+    if settings.ai and not mod.ready():
+        raise HTTPException(409,"请先在服务器配置平台 DeepSeek 密钥")
+    with ops.ledger(True) as db:
+        table(db)
+        db.execute("REPLACE INTO forum_policy VALUES(1,?)",(settings.model_dump_json(),))
+        ops._event(db,"admin","forum_policy","saved",settings.model_dump_json())
+    return {"ok":True}
+
+
+@router.post("/api/ops/forum-mutes/{mid}/restore")
+def unmute(mid:str,req:Request):
+    if req.state.role!="admin":
+        raise HTTPException(403,"admin")
+    with ops.ledger(True) as db:
+        table(db)
+        if not db.execute("DELETE FROM forum_mutes WHERE id=?",(mid,)).rowcount:
             raise HTTPException(404,"missing")
+        ops._event(db,"admin","forum_restore","ok",mid)
+    return {"ok":True}
+
+
+@router.post("/api/ops/stories/{uid}/{action}")
+def decide(uid:str,action:Literal["publish","remove","hide","dismiss","mute","suspend"],req:Request):
+    if req.state.role!="admin":
+        raise HTTPException(403,"admin")
+    with ops.ledger(True) as db:
+        table(db)
+        post=db.execute("SELECT * FROM community WHERE id=?",(uid,)).fetchone()
+        if not post:
+            raise HTTPException(404,"missing")
+        if action in ("mute","suspend"):
+            stamp=int(time.time())
+            until=stamp+86400*(1 if action=="mute" else 30)
+            mid=secrets.token_hex(12)
+            db.execute("REPLACE INTO forum_mutes VALUES(?,?,?,?)",(mid,post["owner"],until,stamp))
+            ops._event(db,"admin","story_"+action,"ok",uid+" "+mid)
+            return {"ok":True}
         if action=="publish":
-            post=db.execute("SELECT * FROM community WHERE id=?",(uid,)).fetchone()
-            if post["parent"] and post["state"]=="pending":
-                author=db.execute("SELECT owner FROM community WHERE id=?",(post["parent"],)).fetchone()
-                if post["parent"] in EDITORIAL_IDS or (author and author[0]!=post["owner"]):
-                    # Beijing posting date, credited only after review. Unique per member and day.
-                    day=(post["stamp"]+28800)//86400
-                    award(db,post["owner"],"reply-"+str(day),bonus=2)
+            if post["parent"] and post["parent"] not in EDITORIAL_IDS and not db.execute(
+                    "SELECT 1 FROM community WHERE id=? AND state='visible'",(post["parent"],)).fetchone():
+                raise HTTPException(409,"请先恢复主帖")
+            if post["state"]!="visible":
+                reward_reply(db,uid)
             db.execute("UPDATE community SET state='visible' WHERE id=?",(uid,))
-        else:
+        elif action=="hide":
+            db.execute("UPDATE community SET state='hidden' WHERE id=?",(uid,))
+            db.execute("DELETE FROM chosen_replies WHERE reply=?",(uid,))
+        elif action=="remove":
             remove_post(db,uid)
+        elif not db.execute("SELECT 1 FROM forum_flags WHERE post=? AND status='open'",(uid,)).fetchone():
+            raise HTTPException(409,"已处理")
+        if action!="remove":
+            db.execute("UPDATE forum_flags SET status=? WHERE post=? AND status='open'",(action,uid))
+            db.execute("UPDATE forum_checks SET resolution=? WHERE post=?",(action,uid))
         ops._event(db,"admin","story_"+action,"ok",uid)
     return {"ok":True}
 
@@ -235,6 +368,7 @@ def remove_post(db,uid):
             if sale["credit"]:
                 award(db,sale["seller"],"reverse-"+post+sale["buyer"],earned=-sale["credit"])
         db.execute("DELETE FROM unlocks WHERE post=?",(post,))
+        db.execute("DELETE FROM forum_flags WHERE post=?",(post,))
         db.execute("DELETE FROM community WHERE id=?",(post,))
 
 
@@ -302,7 +436,7 @@ def material(uid:str,req:Request,response:Response):
     with ops.ledger(True) as db:
         table(db)
         who=ops.owner.get()
-        post=db.execute("SELECT * FROM community WHERE id=? AND state='visible' AND material<>''",(uid,)).fetchone()
+        post=db.execute("SELECT * FROM community c WHERE id=? AND material<>'' AND "+PUBLIC,(uid,)).fetchone()
         if not post:
             raise HTTPException(404,"missing")
         price=post["price"]
