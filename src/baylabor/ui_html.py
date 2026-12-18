@@ -677,7 +677,6 @@ function freshCaseId(){
 }
 let activeDossierId = freshCaseId();
 const localDossiers = {};
-let chatSerial = 0;
 let pendingFile = null;
 let conflictChoices = {};
 let conflictCustomDrafts = {};
@@ -728,7 +727,8 @@ function storeText(d){
         currentLang==="zh-HK" ? hkReply(m.responseData,m.rawText) : m.rawText)
     }));
     localStorage.setItem(transcriptPrefix+d.localKey,JSON.stringify({
-      title:dossierDisplayTitle(d),messages,lastVisit:d.lastVisit||Date.now()
+      // A generated number is a list label, not a saved conversation title.
+      title:hasDefaultTitle(d) ? "" : dossierDisplayTitle(d),messages,lastVisit:d.lastVisit||Date.now()
     }));
   } catch(e){ d.keepText=false; storageNotice(); }
 }
@@ -868,7 +868,6 @@ function defaultPaycheckPromptHtml(){
 function ensureLocalDossier(id){
   if(!localDossiers[id]){
     localDossiers[id] = {
-      ordinal: ++chatSerial,
       dossier_id: id,
       title: "",          // empty means default localized title; custom/user titles preserved verbatim!
       titleKey: "default",
@@ -892,6 +891,19 @@ function ensureLocalDossier(id){
   return localDossiers[id];
 }
 
+function hasDefaultTitle(d){return !d.title && d.titleKey==="default";}
+function renumberChats(){
+  // Use creation order before search and recent-first sorting. IDs and drafts never change.
+  const chats=Object.values(localDossiers);
+  const named=new Set(chats.map(d=>d.title));
+  const prefix=caseText("新对话","新對話","New chat")+" ";
+  let number=0;
+  for(const d of chats){
+    if(!hasDefaultTitle(d))continue;
+    do{number++}while(named.has(prefix+number));
+    d.defaultTitle=prefix+number;
+  }
+}
 function dossierDisplayTitle(d){
   if(d.title) return d.title; // preserve user's own title verbatim!
   if(d.titleKey === "demo_sz_dep") return currentLang==="en" ? "Demo: Shenzhen 3y Exit Offer" : L("深圳3年离职报价示例");
@@ -899,11 +911,11 @@ function dossierDisplayTitle(d){
   if(d.titleKey === "demo_con_prc") return currentLang==="en" ? "Demo: Pre-Sign Contract Check" : L("个人合同体检示例");
   if(d.titleKey === "demo_conflict") return currentLang==="en" ? "Demo: Evidence Conflict Pause" : L("凭证冲突拦截示例");
   if(d.titleKey === "demo_pay_sz") return currentLang==="en" ? "Demo: Shenzhen Oct-Nov Paycheck" : L("深圳10-11月工资体检示例");
-  const ordinal=d.ordinal;
-  return caseText("新对话","新對話","New chat")+" "+ordinal;
+  return d.defaultTitle;
 }
 
 function renderDossierList(){
+  renumberChats();
   const mount = document.getElementById("dossierList");
   updateCaseLabels();
   const needle=byId("caseFind").value.trim().toLowerCase();
