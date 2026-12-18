@@ -52,8 +52,14 @@
 #coachComposer #coachInput{font:inherit;font-size:16px;width:100%;display:block;line-height:1.55;padding:5px 6px 10px;background:none;box-shadow:none;border:0;outline:none;resize:vertical;min-height:68px}
 #coachAttachment{justify-content:space-between;color:var(--action);border-radius:13px;font-size:13px;background:var(--tint);padding-left:10px}
 #coachAttachment span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:1}
-.sendFloor{gap:5px}
-#practice #btnCoachSend{margin-left:auto}
+#coachText{display:flex;align-items:center;gap:6px}
+#coachText #coachInput{min-width:0;resize:none}
+#practice #coachText #btnCoachSend{flex:none;width:40px;height:40px;min-height:40px;padding:0;border-radius:50%}
+#coachText #btnCoachSend span{display:none}
+#practice #coachText #btnCoachSend svg{width:21px;height:21px}
+#practice .sendFloor{display:grid;grid-template-columns:1.13fr 2.15fr 1.13fr;gap:8px;align-items:stretch}
+#practice .sendFloor button{min-width:0;white-space:nowrap;min-height:44px;font-size:14px;padding:8px 4px;gap:5px}
+#practice .sendFloor :is(#voiceAI,#coachAssist){color:var(--voice);font-weight:600}
 #recap{scroll-margin-top:90px;background:var(--control);padding:18px;border-radius:19px;color:var(--ink)}
 #recap h3{margin:0 0 5px}
 #recap dt{font-size:13px;color:var(--link);font-weight:600}
@@ -65,13 +71,58 @@
 #studio:before{content:"";pointer-events:none;position:absolute;inset:18px 0 auto;height:clamp(160px,26dvh,246px);background:radial-gradient(ellipse 13% 4% at 50% 89%,#165e5729,transparent 95%)}
 #studio #avatar{position:relative;width:min(100%,400px);margin:auto}
 @media(max-width:520px){#studio:before{height:clamp(155px,22dvh,190px)}}
-#practice #holdCoach,#practice #captionToggle,#practice #connectVoice{background:white;color:var(--voice);min-height:44px;border:1px solid #dce5f2}
+#practice #holdCoach,#practice #captionToggle{background:white;color:var(--voice);min-height:44px;border:1px solid #dce5f2}
 #practice #holdCoach{touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;font-weight:600;min-width:122px}
 #practice #holdCoach *{pointer-events:none}
-#practice #holdCoach.pressed,#practice #connectVoice{background:var(--voice);color:#fff}
+#practice #holdCoach.pressed{background:var(--voice);color:#fff}
 #practice #holdCoach.cancel{background:#c14545}
 #micPrivacy,#micHelp,#dictationHint{font-size:12px;text-align:center;color:var(--copy);padding:3px 16px;line-height:1.6;max-width:480px;margin:0 auto}
-#studio:has(#micHelp:not([hidden])) #micPrivacy{display:none}
+#composerVoice{margin:3px 0 0;border-top:1px solid #edf1f7;padding-top:11px;text-align:center}
+#composerButtons{width:100%;min-width:0;margin:0 auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-width:345px;align-items:stretch}
+#composerButtons #holdCoach,#composerButtons #micCoach{min-width:0;-webkit-tap-highlight-color:transparent;font-weight:600}
+#composerButtons #holdCoach{background:var(--voice-soft);border:0}
+#composerButtons #holdCoach.pressed{background:var(--voice)}
+#composerButtons #holdCoach.cancel{background:#c14545}
+#composerVoice:has(#micHelp:not([hidden])) #micPrivacy,.callButtons:not(:has(button:not([hidden]))){display:none}
+#composerVoice #micPrivacy,#holdStatus{margin:7px auto 0;line-height:1.6;padding:0 3px;min-height:2.9em;max-width:380px;display:grid;place-items:center;white-space:pre-line;text-wrap:balance}
+#composerVoice #micPrivacy{font-size:12px;color:#57667e}
+#holdStatus{font-size:13px;color:var(--voice)}
+#coachCall #micHelp{margin:12px auto 0}
+#coachCall #studio:has(#micHelp:not([hidden])) #avatar{height:clamp(108px,24dvh,230px)}
+#coachCall #studio:has(#micHelp:not([hidden])) .speechStatus{margin:10px auto}
+#micHelp{padding:6px 0 0}
+#micHelp #clipInfo{font-size:12px;line-height:1.6;padding:6px 8px}
+#micHelp button{background:white}
+#micMessage{overflow-wrap:anywhere}
+@media(max-width:650px){
+ #practice .sendFloor,#composerButtons{gap:5px}
+ #practice .sendFloor button{font-size:13px;padding:8px 1px;gap:3px}
+ #practice .sendFloor button svg{width:16px;height:16px}
+}
+@media(max-width:494px){
+ #practice .sendFloor{grid-template-columns:1.07fr 2.07fr 1.07fr}
+ #practice .sendFloor button svg{display:none}
+ #practice .sendFloor button{font-size:13px}
+}
+@media(max-width:380px){
+ #practice .sendFloor,#composerButtons{gap:3px}
+ #practice .sendFloor button{font-size:12px}
+ #practice #coachComposer{padding:8px}
+}
+@media(max-width:340px){
+ #practice .sendFloor button{font-size:11.5px}
+}
+@media(max-width:494px){
+ html:lang(en) #practice .sendFloor #attachCoach span{display:none}
+ html:lang(en) #practice .sendFloor #attachCoach:after{content:'Attach'}
+}
+@media(max-width:400px){
+ html:lang(en) #practice #composerButtons button span{display:none}
+ html:lang(en) #composerButtons #holdCoach:after{content:'Hold'}
+ html:lang(en) #composerButtons #holdCoach.pressed:after{content:'Release'}
+ html:lang(en) #composerButtons #holdCoach.cancel:after{content:'Cancel'}
+ html:lang(en) #composerButtons #micCoach:after{content:'Call'}
+}
 #micMessage{margin:0 auto 7px;max-width:33em;font-size:14px}
 #practice #micHelp button{margin:2px;min-height:42px}
 #callHead,#coachCall:not([open]){display:none}

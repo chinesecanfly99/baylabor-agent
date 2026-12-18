@@ -23,19 +23,11 @@
             <div id="callCaption" hidden><div id="callUser"></div><div id="callReply"></div></div>
             <div class="speechStatus" role="status"><span class="soundBars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span id="spokenState"></span></div>
             <div id="liveWords" hidden></div>
-            <div class="callButtons">
-              <button id="holdCoach" type="button" aria-describedby="micPrivacy"></button>
+            <div class="callButtons" id="callControls">
               <button id="pauseCoach" type="button" hidden onclick="pauseCall()"></button>
-              <button id="micCoach" type="button" onclick="talkAction()"></button>
               <button id="endPractice" type="button" hidden onclick="finishPractice()"></button>
             </div>
-            <div id="micPrivacy"></div>
-            <div id="micHelp" hidden>
-              <p id="micMessage" role="status"></p>
-              <button type="button" id="connectVoice"></button>
-              <button type="button" id="voiceAI" onclick="coachConsent()"></button>
-              <button type="button" id="keyboardMic" onclick="keyboardMicInput()"></button>
-            </div>
+            <div id="callHelp"></div>
           </div>
         </div>
         <p id="coachSub"></p>
@@ -43,12 +35,31 @@
         <div id="coachComposer">
           <div id="dictationHint" hidden></div>
           <div id="coachAttachment" hidden><span></span><button id="removeMaterial" onclick="setMaterial(null)">×</button></div>
-          <textarea id="coachInput" maxlength="4000" rows="2"></textarea>
-          <div class="sendFloor">
-            <input id="coachFile" type="file" hidden accept=".jpg,.jpeg,.png,.pdf,.docx,.txt">
-            <button id="attachCoach" onclick="byId('coachFile').click()"></button>
-            <button id="coachAssist" onclick="coachConsent()"></button>
-            <button class="btn btn-teal" id="btnCoachSend" onclick="sendCoachTurn()"></button>
+          <div id="coachText">
+            <textarea id="coachInput" maxlength="4000" rows="2"></textarea>
+            <button type="button" class="btn btn-teal" id="btnCoachSend" onclick="sendCoachTurn()"></button>
+          </div>
+          <div id="composerVoice">
+            <div class="sendFloor">
+              <input id="coachFile" type="file" hidden accept=".jpg,.jpeg,.png,.pdf,.docx,.txt">
+              <button type="button" id="attachCoach" onclick="byId('coachFile').click()"></button>
+              <div id="composerButtons">
+                <button id="holdCoach" type="button" aria-describedby="micPrivacy"></button>
+                <button id="micCoach" type="button" aria-describedby="micPrivacy" onclick="talkAction()"></button>
+              </div>
+              <button type="button" id="voiceAI" onclick="coachConsent()" hidden></button>
+              <button type="button" id="coachAssist" onclick="coachConsent()"></button>
+            </div>
+            <div id="micPrivacy"></div>
+            <div id="holdStatus" role="status" hidden></div>
+            <div id="micHelp" hidden>
+              <p id="micMessage" role="status"></p>
+              <button type="button" id="keyboardMic" onclick="keyboardMicInput()"></button>
+              <button type="button" id="voiceLink" hidden></button>
+              <input id="voiceClip" type="file" hidden accept="audio/*,.m4a,.wav,.mp3,.aac">
+              <button type="button" id="pickVoiceClip" hidden></button>
+              <div id="clipInfo" hidden></div>
+            </div>
           </div>
         </div>
         <p id="materialHelp"></p>

@@ -13,7 +13,8 @@ PCM = {"content-type": "application/octet-stream", "x-baylabor-voice": "pcm16"}
 def test_audio_boundaries(monkeypatch):
     monkeypatch.setattr(coach_speech, "_windows", OrderedDict())
     seen = []
-    def decode(data):
+    def decode(data, lang):
+        assert lang == "zh-CN"
         seen.append(len(data))
         return "测试转写"
 
@@ -39,11 +40,24 @@ def test_audio_boundaries(monkeypatch):
 
 def test_unavailable_asr_releases_decoder(monkeypatch):
     monkeypatch.setattr(coach_speech, "_windows", OrderedDict())
-    monkeypatch.setattr(coach_speech, "_model", lambda: 1/0)
+    monkeypatch.setattr(coach_speech, "_model", lambda lang: 1/0)
     c = TestClient(app)
     for _ in range(2):
         res = c.post(ROOT + "transcribe", headers=PCM, content=bytes(10000))
         assert res.status_code == 503 and "speech_unavailable" in res.text
+
+
+def test_transcription_language_is_explicit_and_bounded(monkeypatch):
+    monkeypatch.setattr(coach_speech, "_windows", OrderedDict())
+    monkeypatch.setattr(coach_speech, "_decode", lambda data, lang: lang)
+    c = TestClient(app)
+    for locale in ("zh-CN", "zh-HK", "en", "unknown"):
+        res = c.post(ROOT + "transcribe", headers={**PCM, "x-baylabor-language": locale},
+                     content=bytes(8000))
+        if locale == "unknown":
+            assert res.status_code == 400
+        else:
+            assert res.json() == {"text": locale}
 
 
 def test_call_speaks_contextual_answer_with_consent_only(monkeypatch):

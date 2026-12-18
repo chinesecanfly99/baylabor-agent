@@ -3,7 +3,6 @@ import asyncio
 import os
 import time
 from collections import OrderedDict
-from functools import lru_cache
 from pathlib import Path
 from threading import BoundedSemaphore, Lock
 
@@ -34,9 +33,33 @@ def _admit():
                 raise HTTPException(429, "speech_limit")
 
 
-@lru_cache(maxsize=1)
-def _model():
+_loaded = None
+_loaded_lang = None
+
+
+def _model(lang):
+    # Called only under _decoder. Release the previous model before loading
+    # another language on the single, memory-limited web worker.
+    global _loaded, _loaded_lang
+    if _loaded is None or _loaded_lang != lang:
+        _loaded = None
+        _loaded = _load(lang)
+        _loaded_lang = lang
+    return _loaded
+
+
+def _load(lang):
     folder = Path(os.environ["BAYLABOR_SPEECH_MODEL"])
+    if lang in ("zh-HK", "en"):
+        import sherpa_onnx
+        folder /= lang
+        files = {part: str(folder / (part + ".onnx")) for part in ("encoder", "decoder", "joiner")}
+        files["tokens"] = str(folder / "tokens.txt")
+        if not all(Path(path).is_file() for path in files.values()):
+            raise FileNotFoundError()
+        return sherpa_onnx.OfflineRecognizer.from_transducer(
+            **files, num_threads=1, provider="cpu", blank_penalty=1.2 if lang == "zh-HK" else 0.0,
+        )
     if not all((folder / name).is_file() for name in ("tokens.txt", "model.int8.onnx")):
         raise FileNotFoundError()
     import sherpa_onnx
@@ -46,16 +69,28 @@ def _model():
     )
 
 
-def _decode(raw):
+def _decode(raw, lang='zh-CN'):
     # Hold the slot in the worker even when a client hangs up mid-decode.
     if not _decoder.acquire(blocking=False):
         raise HTTPException(429, "speech_busy")
     try:
-        model = _model()
+        model = _model(lang)
         import numpy as np
         audio = np.frombuffer(raw, dtype="<i2").astype(np.float32) / 32768
         if np.max(np.abs(audio)) < .003:
             return ""
+        if lang != "zh-CN":
+            # Keep transient tensors bounded even on the longest allowed turns.
+            parts = []
+            for start in range(0, len(audio), 16000 * 14):
+                segment = audio[start:start+16000*14]
+                if len(segment) < 3200:
+                    segment = np.pad(segment, (0, 3200-len(segment)))
+                stream = model.create_stream()
+                stream.accept_waveform(16000, segment)
+                model.decode_stream(stream)
+                parts.append(stream.result.text.strip())
+            return (" " if lang == "en" else "").join(parts).strip()[:1500]
         stream = model.create_stream()
         stream.accept_waveform(16000, audio)
         stream.accept_waveform(16000, np.zeros(12800, dtype=np.float32))
@@ -76,6 +111,9 @@ async def transcribe(request: Request):
         raise HTTPException(403, "speech_origin")
     if request.headers.get("content-type") != "application/octet-stream":
         raise HTTPException(415, "speech_format")
+    lang = request.headers.get("x-baylabor-language", "zh-CN")
+    if lang not in ("zh-CN", "zh-HK", "en"):
+        raise HTTPException(400, "speech_language")
     _admit()
     data = bytearray()
     async for chunk in request.stream():
@@ -84,5 +122,5 @@ async def transcribe(request: Request):
         data.extend(chunk)
     if len(data) < 6400 or len(data) % 2:
         raise HTTPException(400, "speech_length")
-    text = await asyncio.to_thread(_decode, data)
+    text = await asyncio.to_thread(_decode, data, lang)
     return JSONResponse({"text": text}, headers={"Cache-Control": "no-store"})

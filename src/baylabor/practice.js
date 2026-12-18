@@ -42,7 +42,7 @@ function repaintVoice(){
  control('readAloud',voiceOn?'sound':'mute',soundLabel,false);
  byId('readAloud').setAttribute('aria-pressed',String(voiceOn));
  const call=phone?.kind==='call';
- const speak=call&&['connecting','decoding','thinking'].includes(phase)?tr('请稍候','請稍候','One moment'):playingLine&&call?tr('我来说','我來講','My turn'):phone?.paused?tr('继续说','繼續講','Resume'):call?tr('说完了','講完了','Send now'):tr('语音对话','語音對話','Voice call');
+ const speak=call&&['connecting','decoding','thinking'].includes(phase)?tr('请稍候','請稍候','One moment'):playingLine&&call?tr('我来说','我來講','My turn'):phone?.failed?tr('重试','重試','Retry'):phone?.paused?tr('继续说','繼續講','Resume'):call?tr('说完了','講完了','Send now'):tr('语音对话','語音對話','Voice call');
  control('micCoach',!call?'call':!phone.paused&&!playingLine?'wave':'mic',speak);
  byId('micCoach').disabled=!!busy||!!phone&&!phone.paused&&(!call||!playingLine&&phase!=='listening');
  const pause=byId('pauseCoach');pause.hidden=!call||phone.paused;
@@ -85,7 +85,7 @@ function stopCall(){
 function pauseCall(){
  if(!phone)return;
  phone.paused=!phone.paused;releaseMic();stopSpeaking();
- if(phone.paused)dropCapture(phone);else{micNotice();startMic(phone)}
+ if(phone.paused)dropCapture(phone);else{phone.failed=false;micNotice();startMic(phone)}
  repaintVoice();
 }
 function listenNext(delay=200){
@@ -144,6 +144,7 @@ function speakReply(item,explicit=false){
   const voice=byId('voiceList').value;
   const choices=coachVoices(lang);
   const choice=(choices.find(v=>v.id===voice)||choices[0])?.voice;
+  if(lang==='zh-HK'&&!choice){local();return}
   const u=utterance=new SpeechSynthesisUtterance(item.speech);
   u.lang=choice?.lang||(lang==='en'?'en-US':lang);
   if(choice)u.voice=choice;
@@ -168,7 +169,7 @@ function stageLabels(){
  labelButton('moreVoice',tr('声音设置','聲音設定','Voice settings'));
  labelButton('removeMaterial',tr('移除材料','移除文件','Remove file'));
  const d=activePractice();if(!d)return;
- text('coachAssist',d.optIn?tr('AI 已开','AI 已開','AI on'):tr('启用 AI','啟用 AI','Enable AI'));
+ text('coachAssist',d.optIn?tr('AI 已开','AI 已開','AI on'):tr('启用 AI','啟用 AI','Use AI'));
  control('attachCoach','attach',tr('图片或文档','圖片或文件','Image or file'));
  control('btnCoachSend','send',tr('发送','傳送','Send'));
  byId('coachInput').placeholder=tr('贴上 HR 的原话，或说说你想争取什么…','貼上 HR 原話，或講低你想爭取甚麼…','Paste what HR said or tell me your goal…');
@@ -189,7 +190,6 @@ function coachConsent(){
   switchTab('privacy');byId('personalAI').scrollIntoView({block:'center'});return;
  }
  helpWithAI();
- if(activePractice().optIn)byId('voiceAI').hidden=true;
  repaintVoice();renderReview(activePractice());
 }
 function drawMaterial(d){
@@ -298,7 +298,11 @@ async function sendCoachTurn(transcript){
   if(!voiced&&caseIsActive(d)&&!input.value)input.value=message;
   else if(!voiced&&d.draft&&!d.draft.fields.coachInput)d.draft.fields.coachInput=message;
   else d.failedLine=message;
-  if(caseIsActive(d)){stopCall();showPracticeError(code);if(voiced)micNotice(byId('practiceNote').textContent)}
+  if(caseIsActive(d)&&epoch===voiceEpoch){
+   showPracticeError(code);
+   if(voiced)suspendCall(byId('practiceNote').textContent);
+   else stopCall();
+  }
  }finally{
   if(sameRun(d,run)){
    d.coachBusy=false;d.pendingCoach=null;d.readingFile=false;
@@ -389,6 +393,13 @@ function initStudio(){
   if(b.hasAttribute('data-copy-index'))copyPlainText(d.coachTurns[+b.dataset.copyIndex].speech);
  };
  document.addEventListener('click',e=>{if(!e.target.closest('#voicePrefs'))byId('voicePrefs').open=false});
- document.addEventListener('visibilitychange',()=>{if(document.hidden)stopVoice()});
+ document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden)return;
+  // iOS may briefly cover the page to request permission. Always stop capture,
+  // but keep the call screen and require an explicit resume when returning.
+  if(phone?.kind==='call'){
+   if(!phone.paused)pauseCall();
+  }else stopVoice();
+ });
  window.addEventListener('pagehide',stopVoice);
 }

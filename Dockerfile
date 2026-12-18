@@ -17,10 +17,13 @@ ENV OMP_THREAD_LIMIT=1 OPENBLAS_NUM_THREADS=1 BAYLABOR_SPEECH_MODEL=/opt/coach-a
 COPY requirements.txt ./
 RUN pip install --no-cache-dir --upgrade pip && pip install --no-cache-dir -r requirements.txt
 
-# Mandarin speech stays inside the app, independent of model API keys.
+# Verify all three local speech engines against upstream recordings during build.
+RUN pip install --no-cache-dir numpy==1.26.4 sherpa-onnx==1.12.40
+COPY src/baylabor/__init__.py src/baylabor/operations.py src/baylabor/coach_speech.py ./src/baylabor/
 COPY tools/install_coach_asr.py /tmp/
-RUN pip install --no-cache-dir numpy==1.26.4 sherpa-onnx==1.12.40 && \
-    python /tmp/install_coach_asr.py && python -c "import sherpa_onnx, numpy"
+RUN python /tmp/install_coach_asr.py zh-CN
+RUN python /tmp/install_coach_asr.py zh-HK
+RUN python /tmp/install_coach_asr.py en
 
 # Copy source code and statutory data registries (no secrets!)
 COPY src ./src

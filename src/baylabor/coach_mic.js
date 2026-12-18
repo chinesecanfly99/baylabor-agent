@@ -1,9 +1,29 @@
 // Each call owns a microphone and each turn owns a fresh, abortable decoder.
-const CoachAudio=window.AudioContext||window.webkitAudioContext;
-const canRecord=()=>currentLang==='zh-CN'&&!!CoachAudio&&!!navigator.mediaDevices?.getUserMedia;
-const usesPCM=kind=>canRecord()&&(kind==='hold'||isWeChat||!Recognition||/iPhone|iPad|Android/.test(navigator.userAgent));
+// Use site transcription on desktop and mobile in every supported language. A browser
+// can expose SpeechRecognition even when its cloud service is unavailable.
+const coachContext=()=>window.AudioContext||window.webkitAudioContext;
+function coachRecorder(){
+ const media=navigator.mediaDevices;
+ if(typeof media?.getUserMedia==='function')return settings=>media.getUserMedia(settings);
+ const legacy=navigator.getUserMedia||navigator.webkitGetUserMedia||navigator.mozGetUserMedia;
+ if(legacy)return settings=>new Promise((resolve,reject)=>legacy.call(navigator,settings,resolve,reject));
+}
+const usesPCM=()=>!!coachContext()&&!!coachRecorder();
+function requestCoachAudio(){
+ const record=coachRecorder();
+ if(!record)throw new Error('no recorder');
+ return record({audio:true,video:false});
+}
+function micReason(err){
+ return ({
+  NotAllowedError:'permission',PermissionDeniedError:'permission',SecurityError:'permission',
+  NotFoundError:'device',DevicesNotFoundError:'device',NotReadableError:'occupied',
+  TrackStartError:'occupied',AbortError:'occupied',OverconstrainedError:'device'
+ })[err?.name]||'unsupported';
+}
 function micStatus(c,phase){
  if(!c)return '';
+ if(c.failed&&phase==='paused')return tr('通话已暂停','通話已暫停','Call paused');
  if(phase==='connecting')return tr('正在连接麦克风…','正在連接咪高峰…','Connecting microphone…');
  if(phase==='decoding')return tr('正在识别…','正在辨識…','Transcribing…');
  if(phase==='listening'){
@@ -18,8 +38,13 @@ function paintCall(d,busy){
  control('holdCoach','mic',c?.kind==='hold'?tr('松开发送','放開傳送','Release to send'):tr('按住说话','按住講話','Hold to talk'));
  hold.classList.toggle('pressed',c?.kind==='hold'&&c.phase!=='decoding');
  hold.classList.toggle('cancel',!!c?.cancel);
+ const holding=c?.kind==='hold';
  byId('micPrivacy').hidden=!!c;
- text('micPrivacy',usesPCM('hold')?'按住用普通话说，松开发送，上滑取消。本站转写，不保存录音。':tr('松开发送，上滑取消。设备语音识别可能联网。','放開傳送，上滑取消。裝置語音辨識可能連線。','Release to send, slide up to cancel. Device dictation may use the internet.'));
+ byId('holdStatus').hidden=!holding;
+ if(holding)text('holdStatus',micStatus(c,c.phase));
+ text('micPrivacy',usesPCM()?tr('松开发送，上滑取消。通话停顿后自动发送。\n本站转写普通话，不保存录音。','放開傳送，上滑取消。通話停頓後自動傳送。\n本站轉寫粵語，不保存錄音。','Release to send, slide up to cancel. Calls send after pauses.\nEnglish audio is transcribed here and not saved.'):tr('松开发送，上滑取消。通话停顿后自动发送，设备语音识别可能联网。','放開傳送，上滑取消。通話停頓後自動傳送，裝置語音辨識可能連線。','Release to send, slide up to cancel. Calls send after pauses. Device recognition may use online services.'));
+ byId('voiceAI').hidden=hasProvider||!!d.drill?.sample||!!d.isSampleDemo;
+ text('voiceAI',tr('连接 AI','連接 AI','Link AI'));
  byId('captionToggle').hidden=!call;
  byId('callCaption').hidden=!call||!c.captions;
  if(!call)return;
@@ -30,47 +55,53 @@ function paintCall(d,busy){
  byId('captionToggle').setAttribute('aria-pressed',String(c.captions));
  labelButton('captionToggle',tr('对话字幕','對話字幕','Captions'));
 }
-function micNotice(msg,action=null,dictate=false){
- byId('micHelp').hidden=!msg;text('micMessage',msg||'');
- const btn=byId('connectVoice');
- btn.hidden=!action;btn.onclick=action;
- text('connectVoice',tr('开始通话','開始通話','Start call'));
- byId('voiceAI').hidden=!action||!!activePractice()?.optIn&&hasProvider||!!activePractice()?.drill?.sample||!!activePractice()?.isSampleDemo;
- text('voiceAI',hasProvider?tr('启用 AI','啟用 AI','Enable AI'):tr('连接 AI','連接 AI','Connect AI'));
- byId('keyboardMic').hidden=!dictate;
+function micNotice(msg='',alternatives=false){
+ const el=byId('micHelp');
+ el.hidden=!msg;text('micMessage',msg);
+ byId('keyboardMic').hidden=!alternatives;
  text('keyboardMic',tr('键盘听写','鍵盤聽寫','Keyboard dictation'));
+ byId('voiceLink').hidden=!alternatives||!isWeChat;
+ text('voiceLink',tr('复制通话链接','複製通話連結','Copy call link'));
+ const clip=alternatives&&!!coachContext();
+ byId('pickVoiceClip').hidden=byId('clipInfo').hidden=!clip;
+ text('pickVoiceClip',tr('导入录音','匯入錄音','Import audio'));
+ text('clipInfo',tr('普通话录音限 45 秒。选择后由本站转写到草稿，确认后再发送。','粵語錄音限 45 秒。選取後由本站轉寫為草稿，確認後再傳送。','English recordings up to 45 seconds. We transcribe your selection into a draft for review.'));
 }
 function keyboardMicInput(){
  stopVoice();
  const input=byId('coachInput'),hint=byId('dictationHint');
  hint.hidden=false;
- hint.textContent=tr('点手机键盘上的麦克风，说完后点发送。','點手機鍵盤上的咪高峰，講完點傳送。','Tap the microphone on your keyboard, then tap Send.');
+ hint.textContent=tr('点键盘上的麦克风，说完后点发送。','點鍵盤上的咪高峰，講完點傳送。','Dictate using your keyboard, then tap Send.');
  input.focus();input.scrollIntoView({block:'center'});
 }
+function suspendCall(msg,alternatives=false){
+ const c=phone;
+ if(c?.kind==='call'){
+  c.failed=true;c.paused=true;c.phase='paused';
+  releaseMic();stopSpeaking();dropCapture(c);
+ }else stopCall();
+ micNotice(msg,alternatives);
+}
 function micFailure(reason){
- stopCall();
- const help=tr('当前无法使用麦克风，请检查麦克风权限。','目前無法使用咪高峰，請檢查咪高峰權限。','Microphone unavailable. Check microphone permissions.');
- const browser=isWeChat?tr('也可以点微信右上角「···」用浏览器打开。','也可點微信右上角「···」用瀏覽器開啟。','You can also open this page in your browser from the WeChat menu.'):'';
+ const browser=isWeChat?tr('点微信右上角「···」，选择在浏览器打开。','點微信右上角「···」，選擇在瀏覽器開啟。','Use the WeChat ··· menu to open this page in a browser.'):'';
  const messages={
-  permission:tr('请允许麦克风访问后重试。','請允許咪高峰權限後再試。','Allow microphone access and retry.'),
-  silent:tr('没有听清，请再说一次。','聽唔清，請再講一次。','I missed that. Please try again.'),
-  busy:tr('语音识别繁忙，请稍后重试。','語音辨識繁忙，請稍後再試。','Transcription is busy. Please retry shortly.'),
-  network:tr('未能完成转写，这句话没有发送。','未能完成轉寫，這句話未有傳送。','Transcription failed. This turn was not sent.'),
-  unsupported:tr('这里无法录音。可改用键盘听写。','此處無法錄音，可改用鍵盤聽寫。','Recording unavailable here. Try keyboard dictation.')
+  permission:tr('麦克风访问被拒绝。请在设备或浏览器设置中允许录音，再点重试。','咪高峰存取被拒絕。請允許錄音後重試。','Allow microphone access in your device or site settings and retry.'),
+  device:tr('未找到麦克风，请连接后重试。','找不到咪高峰，請連接後重試。','Connect a microphone and retry.'),
+  occupied:tr('麦克风启动失败，请结束其他录音或通话再试。','未能啟動咪高峰，請結束其他錄音或通話後重試。','Microphone unavailable. Close other recordings or calls and retry.'),
+  silent:tr('没有听清，请靠近麦克风再试。','聽唔清，請靠近咪高峰再試。','I missed that. Try speaking closer to the microphone.'),
+  busy:tr('语音识别繁忙，请稍后重试。','語音辨識繁忙，請稍後重試。','Transcription is busy. Please retry shortly.'),
+  network:tr('转写连接中断，这句话没有发送。','轉寫連線中斷，這句話未有傳送。','Transcription failed. This turn was not sent.'),
+  waiting:tr('麦克风没有响应。请确认录音授权后重试。','咪高峰沒有回應，請確認錄音授權後重試。','Microphone not responding. Check permissions and retry.'),
+  unsupported:tr('当前窗口没有可用的语音输入。','目前視窗沒有可用的語音輸入。','No voice input available in this browser.')
  };
- micNotice((messages[reason]||help)+browser,null,true);
+ const help=['permission','waiting','unsupported','occupied','device'].includes(reason);
+ suspendCall((messages[reason]||messages.unsupported)+(help?browser:''),true);
 }
 function talkAction(){
- if(phone){
-  if(phone.paused){micNotice();pauseCall();return}
-  if(playingLine){stopSpeaking();listenNext(0);return}
-  phone.mic?.stop();return;
- }
- if(!usesPCM('call')&&!Recognition){micFailure('unsupported');return}
- stopVoice();
- const explain=usesPCM('call')?'普通话停顿后自动发送，小湾说完会接着听。本站转写，不保存录音。':
-  tr('停顿后自动发送，回复结束后继续听。浏览器识别可能联网。','停頓後自動傳送，回覆後繼續聽。瀏覽器辨識可能連線。','Pause to send. Listening resumes after replies. Browser dictation may use online services.');
- micNotice(explain+tr('请避开个人信息。草稿和附件不会发送。','請避免個人資料。草稿和附件不會傳送。',' Avoid personal details. Drafts and files stay separate.'),()=>beginVoice('call'),true);
+ if(!phone){beginVoice('call');return}
+ if(phone.paused){phone.failed=false;pauseCall();return}
+ if(playingLine){stopSpeaking();listenNext(0);return}
+ phone.mic?.stop();
 }
 function dropCapture(c){
  if(c.stream)for(const track of c.stream.getTracks()){track.onended=null;track.stop()}
@@ -79,10 +110,15 @@ function dropCapture(c){
  c.ctx=null;
 }
 function closeVoiceSession(c){
+ cancelVoiceClip();
  if(c){
   clearInterval(c.clock);dropCapture(c);
   const modal=byId('coachCall');
-  if(modal.open){
+  if(c.kind==='call'){
+   byId('composerButtons').append(byId('micCoach'));
+   byId('composerVoice').append(byId('micHelp'));
+  }
+  if(modal.open||modal.hasAttribute('open')){
    if(modal.close)modal.close();else modal.removeAttribute('open');
    modal.after(byId('studio'));
   }
@@ -93,17 +129,20 @@ function closeVoiceSession(c){
 function beginVoice(kind,pointer=null){
  if(!inPractice()||activePractice().coachBusy||activePractice().reviewBusy)return;
  stopVoice();notePractice();
- const pcm=usesPCM(kind);
- if(!pcm&&!Recognition){micFailure('unsupported');return}
  byId('voicePrefs').open=false;
- const c=phone={id:activeDossierId,kind,pcm,pointer,mic:null,empty:0,paused:false,phase:'connecting',captions:true};
+ const c=phone={id:activeDossierId,kind,pointer,mic:null,empty:0,paused:false,phase:'connecting',captions:true};
  if(kind==='call'){
   const modal=byId('coachCall');
+  byId('endPractice').before(byId('micCoach'));
+  byId('callHelp').append(byId('micHelp'));
   modal.append(byId('studio'));
-  if(modal.showModal)modal.showModal();else modal.setAttribute('open','');
-  const start=Date.now();
+  try{modal.showModal()}catch{modal.setAttribute('open','')}
+  c.duration=0;c.tick=performance.now();
   const update=()=>{
-   const sec=Math.floor((Date.now()-start)/1000);
+   const now=performance.now();
+   if(c.connected&&!c.paused)c.duration+=now-c.tick;
+   c.tick=now;
+   const sec=Math.floor(c.duration/1000);
    text('callClock',String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0'));
   };
   update();c.clock=setInterval(update,1000);
@@ -118,7 +157,7 @@ function deliverSpeech(c,word){
   if(c.kind==='hold'){micFailure('silent');return}
   releaseMic();
   if(++c.empty>=3){
-   c.empty=0;pauseCall();micNotice(tr('没有听清，点「继续说」再试。','沒有聽清，點「繼續講」再試。','No speech heard. Tap Resume to retry.'));
+   c.empty=0;micFailure('silent');
   }else listenNext(250);
   return;
  }
@@ -126,8 +165,10 @@ function deliverSpeech(c,word){
 }
 function startMic(c){
  if(!inPractice()||c!==phone||c.id!==activeDossierId||c.paused||c.mic||playingLine||activePractice().coachBusy||activePractice().reviewBusy)return;
- c.phase='connecting';c.heard=false;repaintVoice();
- if(c.pcm)startPCM(c);else startNativeMic(c);
+ c.pcm=usesPCM();c.phase='connecting';c.heard=false;repaintVoice();
+ if(c.pcm)startPCM(c);
+ else if(Recognition)startNativeMic(c);
+ else micFailure('unsupported');
 }
 function startNativeMic(c){
  const hold=c.kind==='hold';
@@ -149,7 +190,7 @@ function startNativeMic(c){
  speech.interimResults=true;speech.continuous=hold;
  speech.onstart=()=>{
   if(!owns()||released)return;
-  clearTimeout(timer);c.phase='listening';repaintVoice();
+  clearTimeout(timer);c.phase='listening';c.connected=true;repaintVoice();
   timer=setTimeout(()=>{if(owns()){if(hold)cancelHold();else rec.stop()}},45000);
  };
  speech.onresult=e=>{
@@ -162,7 +203,7 @@ function startNativeMic(c){
  speech.onerror=e=>{
   if(!owns())return;
   if(e.error==='no-speech'&&!hold){deliverSpeech(c,'');return}
-  micFailure(e.error==='not-allowed'?'permission':'unsupported');
+  micFailure(({'not-allowed':'permission','audio-capture':'device','network':'network','service-not-allowed':'unsupported'})[e.error]||'unsupported');
  };
  speech.onend=()=>{
   if(!owns())return;
@@ -211,20 +252,14 @@ async function startPCM(c){
   for(const chunk of chunks){raw.set(chunk,offset);offset+=chunk.length}
   deadline(15000,'network');
   try{
-   const r=await fetch('/api/v3/worker/coach/transcribe',{
-    method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',signal:controller.signal,
-    headers:{'Content-Type':'application/octet-stream','X-Baylabor-Voice':'pcm16'},body:raw
-   });
-   if(!owns())return;
-   if(!r.ok){micFailure(r.status===429?'busy':'network');return}
-   const result=await r.json();
-   if(owns())deliverSpeech(c,typeof result.text==='string'?result.text.trim():'');
-  }catch{if(owns())micFailure('network')}
+   const words=await transcribeCoachPCM(raw,controller.signal);
+   if(owns())deliverSpeech(c,words);
+  }catch(err){if(owns())micFailure(err.message==='busy'?'busy':'network')}
  }
  function capture(event){
   if(!owns()||done)return;
   if(c.phase!=='listening'){
-   c.phase='listening';repaintVoice();
+   c.phase='listening';c.connected=true;repaintVoice();
    deadline(hold?47000:90000,'silent');
   }
   const samples=event.inputBuffer.getChannelData(0),rate=event.inputBuffer.sampleRate;
@@ -240,7 +275,7 @@ async function startPCM(c){
   if(!speech)floor=.94*floor+.06*Math.min(rms,.012);
   const chunk=pcmBlock(samples,rate);
   if(frames+chunk.length>720000){
-   if(hold){cancelHold('单次按住最长 45 秒，请分段说。这次没有发送。');return}
+   if(hold){cancelHold(tr('按住说话限 45 秒，这次没有发送。','按住講話限 45 秒，未有傳送。','Hold for up to 45 seconds. Nothing was sent.'));return}
    finish();return;
   }
   chunks.push(chunk);frames+=chunk.length;
@@ -257,17 +292,19 @@ async function startPCM(c){
    finish();
   }
  }
- deadline(12000,'permission');
+ deadline(18000,'waiting');
  try{
-  const ctx=c.ctx||(c.ctx=new CoachAudio());
+  const Context=coachContext(),ctx=c.ctx||(c.ctx=new Context());
   // Both calls start synchronously in a tap/press, as required by mobile WebKit.
-  const ready=ctx.resume().catch(()=>{if(owns())micFailure('unsupported')});
+  const ready=Promise.resolve(ctx.resume()).catch(()=>{if(owns())micFailure('waiting')});
   if(!c.stream){
-   const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,channelCount:1},video:false});
+   const stream=await requestCoachAudio();
    if(!owns()){stream.getTracks().forEach(t=>t.stop());return}
    c.stream=stream;
    for(const track of stream.getAudioTracks())track.onended=()=>{if(c===phone&&c.stream===stream)micFailure('permission')};
   }
+  // Acquiring an iOS audio session can interrupt the context we just resumed.
+  if(ctx.state==='interrupted'||ctx.state==='suspended')await ctx.resume();
   await ready;
   if(!owns())return;
   for(const track of c.stream.getAudioTracks())track.enabled=true;
@@ -275,22 +312,90 @@ async function startPCM(c){
   node=ctx.createScriptProcessor(2048,1,1);gain=ctx.createGain();gain.gain.value=0;
   node.onaudioprocess=capture;
   input.connect(node);node.connect(gain);gain.connect(ctx.destination);
-  deadline(5500,'unsupported');
- }catch(err){if(owns())micFailure(err.name==='NotAllowedError'?'permission':'unsupported')}
+  deadline(6500,'waiting');
+ }catch(err){if(owns())micFailure(micReason(err))}
 }
 function cancelHold(msg){
  stopCall();
  micNotice(msg||tr('已取消，没有发送。','已取消，沒有傳送。','Cancelled. Nothing sent.'));
 }
+// Reuse the same bounded, same-origin PCM endpoint for a recording the user
+// selects when a webview has no live microphone. Only text reaches the draft.
+async function transcribeCoachPCM(raw,signal){
+ const r=await fetch('/api/v3/worker/coach/transcribe',{
+  method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',signal,
+  headers:{'Content-Type':'application/octet-stream','X-Baylabor-Voice':'pcm16','X-Baylabor-Language':currentLang},body:raw
+ });
+ if(!r.ok)throw new Error(r.status===429?'busy':'network');
+ const result=await r.json();
+ return typeof result.text==='string'?result.text.trim():'';
+}
+let pendingVoiceClip=null;
+function cancelVoiceClip(){
+ const job=pendingVoiceClip;pendingVoiceClip=null;
+ if(job)job.abort();
+}
+async function importVoiceClip(file){
+ if(!file||!inPractice())return;
+ const Context=coachContext(),input=byId('coachInput');
+ const invalid=tr('请选择设备能播放的普通话录音，限 45 秒、5 MB。','請選擇裝置能播放的粵語錄音，限 45 秒、5 MB。','Choose a playable English recording up to 45 seconds and 5 MB.');
+ if(!Context||!file.size||file.size>5*1024*1024||!(/\.(aac|m4a|mp3|wav|ogg|opus|webm)$/i.test(file.name)||file.type.startsWith('audio/'))){
+  micNotice(invalid,true);return;
+ }
+ stopVoice();
+ const job=pendingVoiceClip=new AbortController(),epoch=voiceEpoch,id=activeDossierId;
+ const owns=()=>pendingVoiceClip===job&&epoch===voiceEpoch&&id===activeDossierId&&inPractice();
+ const timeout=setTimeout(()=>job.abort(),25000);
+ let ctx,reading=true;
+ try{
+  micNotice(tr('正在读取录音…','正在讀取錄音…','Reading audio…'));
+  ctx=new Context();
+  const audio=await ctx.decodeAudioData(await file.arrayBuffer());
+  if(!owns())return;
+  if(!Number.isFinite(audio.duration)||audio.duration<.2||audio.duration>45){micNotice(invalid,true);return}
+  const raw=pcmBlock(audio.getChannelData(0),audio.sampleRate);
+  if(job.signal.aborted)throw new Error('timeout');
+  reading=false;micNotice(tr('正在转写录音，完成后请核对文字。','正在轉寫錄音，完成後請核對文字。','Transcribing your recording for review…'));
+  const words=await transcribeCoachPCM(raw,job.signal);
+  if(!owns())return;
+  if(!words){micNotice(tr('没有听清，请换一段录音。','未能辨識，請換一段錄音。','Could not hear speech. Try another clip.'),true);return}
+  const draft=[input.value,words].filter(Boolean).join('\n');
+  if(draft.length>input.maxLength){micNotice(tr('请先缩短草稿。','請先縮短草稿。','Shorten your draft first.'),true);return}
+  input.value=draft;input.dispatchEvent(new Event('input',{bubbles:true}));
+  micNotice(tr('已转为文字。请核对后点发送。','已轉為文字。請核對後點傳送。','Review the transcript before sending.'));
+  input.scrollIntoView({block:'center'});
+ }catch(err){
+  if(owns())micNotice(reading?invalid:tr('转写未完成，请稍后重试。','轉寫未完成，請稍後重試。','Transcription failed. Try again shortly.'),true);
+ }finally{
+  clearTimeout(timeout);if(ctx)ctx.close().catch(()=>{});
+  if(job===pendingVoiceClip)pendingVoiceClip=null;
+ }
+}
+async function copyCoachLink(){
+ const link=new URL('/#coach',location.origin).href;
+ const modal=phone;
+ try{
+  await navigator.clipboard.writeText(link);
+  if(phone===modal)text('voiceLink',tr('链接已复制','已複製連結','Link copied'));
+ }catch{
+  if(phone===modal)text('micMessage',tr('长按复制到浏览器打开 ','長按複製到瀏覽器開啟 ','Copy and open in your browser ')+link);
+ }
+}
 function initMicControls(){
+ byId('voiceLink').onclick=copyCoachLink;
+ byId('pickVoiceClip').onclick=()=>byId('voiceClip').click();
+ byId('voiceClip').onchange=e=>{
+  const file=e.target.files[0];e.target.value='';importVoiceClip(file);
+ };
  const hold=byId('holdCoach'),modal=byId('coachCall');
  modal.oncancel=e=>{e.preventDefault();stopCall()};
  byId('captionToggle').onclick=()=>{if(phone){phone.captions=!phone.captions;repaintVoice()}};
  hold.oncontextmenu=e=>e.preventDefault();
  hold.onpointerdown=e=>{
-  if(!e.isPrimary||e.button!==0||phone||hold.disabled)return;
+  if(e.isPrimary===false||e.button!==0||phone||hold.disabled)return;
   e.preventDefault();
-  hold.setPointerCapture(e.pointerId);
+  // Some embedded browsers expose pointer events without explicit capture.
+  try{hold.setPointerCapture?.(e.pointerId)}catch{}
   beginVoice('hold',{id:e.pointerId,y:e.clientY});
  };
  const matches=e=>phone?.kind==='hold'&&phone.pointer?.id===e.pointerId;
@@ -309,8 +414,21 @@ function initMicControls(){
   }
   c.mic?.stop();
  };
- hold.onpointerup=e=>{if(matches(e)){hold.onpointermove(e);release()}};
- hold.onpointercancel=hold.onlostpointercapture=e=>{if(matches(e))cancelHold()};
+ const finishHold=e=>{if(matches(e)){hold.onpointermove(e);release()}};
+ const abortHold=e=>{if(matches(e))cancelHold()};
+ document.addEventListener('pointerup',finishHold,true);
+ document.addEventListener('pointercancel',abortHold,true);
+ hold.onlostpointercapture=abortHold;
+ if(!window.PointerEvent){
+  hold.addEventListener('touchstart',e=>{
+   if(e.touches.length!==1||phone||hold.disabled)return;
+   e.preventDefault();beginVoice('hold',{id:'touch',y:e.touches[0].clientY});
+  },{passive:false});
+  const touch=e=>({pointerId:'touch',clientY:e.changedTouches[0]?.clientY});
+  hold.addEventListener('touchmove',e=>hold.onpointermove(touch(e)));
+  hold.addEventListener('touchend',e=>finishHold(touch(e)));
+  hold.addEventListener('touchcancel',()=>abortHold({pointerId:'touch'}));
+ }
  hold.onkeydown=e=>{
   if(e.key===' '||e.key==='Enter'){e.preventDefault();if(!e.repeat&&!phone)beginVoice('hold',{id:'key'})}
  };
