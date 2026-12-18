@@ -1,5 +1,5 @@
 let inboxFilter='';
-function drawInbox({posts,stats,policy,ai_ready,metrics,mutes,custom_db,stable_space,backup_ready}){
+function drawInbox({posts,stats,policy,ai_ready,ai_state,metrics,mutes,custom_db,stable_space,backup_ready}){
  const node=(tag,text='')=>{const n=document.createElement(tag);n.textContent=text;return n};
  const op=(label,path,warning='')=>{
   const b=node('button',label);
@@ -12,7 +12,11 @@ function drawInbox({posts,stats,policy,ai_ready,metrics,mutes,custom_db,stable_s
  cards('forumCounts',[['自动公开',stats.visible||0],['转人工',stats.pending||0],['拦截',stats.hidden||0],['待办举报与申诉',stats.reports]]);
  el('autoPass').checked=policy.instant;
  el('semantic').disabled=!ai_ready;el('semantic').checked=ai_ready&&policy.ai;
- el('semanticHint').textContent=ai_ready?'平台密钥已配置。关闭自动公开时停用 AI。':'平台未配置 DeepSeek 密钥，当前使用本地规则和人工审核。';
+ const states={manual:'自动公开已关闭，全部转人工。',unconfigured:'平台未配置 DeepSeek 密钥。',
+  off:'平台已配置密钥，尚未启用 AI 复核。',paused:'全站模型调用已暂停。',
+  site_limit:'全站今日模型额度已用完。',limit:'今日 AI 审核可用次数为零。',
+  on:'AI 复核已启用。仅在用户同意、规则不能判定且有剩余额度时调用。'};
+ el('semanticHint').textContent=(states[ai_state]||'')+(policy.instant&&ai_state!=='on'?'当前使用本地规则和人工审核。':'');
  el('reviewCap').value=policy.budget;
  el('forumSettings').onsubmit=action(async()=>{
   await api('/api/ops/forum-policy','POST',{instant:el('autoPass').checked,ai:el('semantic').checked,budget:el('reviewCap').valueAsNumber});
@@ -44,6 +48,7 @@ function drawInbox({posts,stats,policy,ai_ready,metrics,mutes,custom_db,stable_s
  }
  const labels={privacy:'泄露隐私',abuse:'攻击或骚扰',spam:'广告或诈骗',misleading:'误导信息',appeal:'作者申诉',
   manual:'需人工核对',material:'附带资料',context:'需结合语境',offline:'模型未完成',risk:'疑似攻击或引流',safe:'通过初筛',staff:'人工隐藏',
+  unclear:'本地规则无法判断',opinion:'常见职场观点或追问',
   rules:'本地规则',fast:'Flash',flagship:'Pro',visible:'公开',pending:'待审',hidden:'隐藏'};
  const groups=[['flags','举报与申诉',posts.filter(p=>Object.keys(p.flags).length)],
   ...['pending','visible','hidden'].map(k=>[k,labels[k],posts.filter(p=>p.state===k)])];

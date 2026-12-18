@@ -39,6 +39,31 @@ def reply(c, text, **kw):
     return c.post(STORIES, json={**data, **kw})
 
 
+def test_job_preferences_and_followups_are_visible_without_a_model(space):
+    a, b, admin, _ = space
+    for text in ("无脑选国企！", "闭眼国央企", "無腦選央企，圖個穩定", "我更看重双休",
+                 "大厂工资高但加班多", "外企吧，年假多", "I prefer job security.", "最后怎么样了？"):
+        assert reply(a, text).json()["state"] == "visible", text
+    assert len(b.get(PUBLIC).json()["posts"]) == 8
+    assert not b.get(STORIES).json()["posts"]
+    panel = admin.get(ADMIN).json()
+    assert panel["metrics"]["calls"] == 0
+    assert panel["ai_state"] == "unconfigured"
+    assert all(r["reason"] == "opinion" for r in panel["posts"])
+
+
+def test_short_opinion_cannot_whitelist_unsafe_or_unseen_text(space):
+    a, b, admin, _ = space
+    for text in ("你无脑", "无脑的人才选国企", "选央企的都是无脑", "我选外企，私信我",
+                 "闭眼选大厂，加群", "无脑选国企！附加未知文字"):
+        assert reply(a, text).json()["state"] == "pending", text
+    assert reply(a, "选外企 https://example.org").status_code == 422
+    assert reply(a, "我还是选国企", instant=False).json()["state"] == "pending"
+    assert not b.get(PUBLIC).json()["posts"] and not b.get(STORIES).json()["posts"]
+    assert {r["reason"] for r in a.get(STORIES).json()["posts"]} == {"manual", "unclear", "context"}
+    assert not admin.get(ADMIN).json()["metrics"]["calls"]
+
+
 def test_local_filter_and_duplicates(space):
     a,b,admin,viewer=space
     for text in ("我也被拖欠工资。","建議保留考勤記錄。","Thanks for sharing!"):
@@ -146,6 +171,7 @@ def test_semantic_is_opt_in_platform_only_and_bounded(space,monkeypatch):
                 "usage":{"prompt_tokens":150,"completion_tokens":8}},"ok"
     monkeypatch.setattr(llm_router,"_personal_post",transport)
     assert admin.post(POLICY,json=dict(ai=True,budget=2)).status_code==200
+    assert a.get(PUBLIC).json()["semantic"]
     assert reply(a,"我觉得这个岗位要核实轮岗安排").json()["state"]=="pending"
     assert reply(a,"听说有诈骗",semantic=True).json()["state"]=="pending"
     assert reply(a,"建议留好合同",semantic=True).json()["state"]=="visible"
@@ -153,6 +179,8 @@ def test_semantic_is_opt_in_platform_only_and_bounded(space,monkeypatch):
     assert not models
     assert reply(a,"谈薪时我会问奖金比例",semantic=True).json()["state"]=="visible"
     assert models==["deepseek-flash","deepseek-v4-pro"]
+    assert not a.get(PUBLIC).json()["semantic"]
+    assert admin.get(ADMIN).json()["ai_state"] == "limit"
     assert reply(a,"我会先问清楚是否需要出差",semantic=True).json()["state"]=="pending"
     assert len(models)==2
     metrics=admin.get(ADMIN).json()["metrics"]

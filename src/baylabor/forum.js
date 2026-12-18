@@ -41,6 +41,7 @@ function moderationNote(p){
  if(p.thread_hidden&&p.state==='visible')return '<small>'+tr('原帖已隐藏，回复暂不可见。','原帖已隱藏，回覆暫不可見。','Hidden with the original post.')+'</small>';
  if(p.state==='pending')return '<small>'+(({
   offline:tr('自动审核暂未完成，已转人工，无需重发。','自動審核未完成，已轉人工。','Automatic review unavailable. Queued for a moderator.'),
+  unclear:tr('自动审核没能判断这条评论，已转人工。待审不代表违规。','自動審核未能判斷這則回覆，已轉人工。待審不代表違規。','Automatic review was inconclusive. A moderator will check your reply.'),
   material:tr('附带资料需要人工核对。','附帶資料需人工核對。','A moderator will check the attachment.'),
   context:tr('需要结合上下文判断，已转人工。','需結合上文判斷，已轉人工。','A moderator will check the context.')
  })[p.reason]||tr('等待管理员审核。','等待管理員審核。','Awaiting review.'))+'</small>';
@@ -239,6 +240,10 @@ function render(){
  el('feed').innerHTML=visible.map(postView).join('')||empty;
 }
 function replies(id){return posts.filter(x=>x.parent===id)}
+function myPending(id,thread){
+ if(unavailable)return [];
+ return mine.filter(r=>r.parent===id&&r.state==='pending'&&!r.thread_hidden&&!thread.some(x=>x.id===r.id));
+}
 function last(p){return Math.max(p.stamp,...replies(p.id).map(r=>r.stamp))}
 function where(k){return app+({contract:'#verify',career:'#offer',pay:'#paycheck',coach:'#coach'}[k]||'')}
 function attachment(p){
@@ -248,6 +253,7 @@ function attachment(p){
 }
 function postView(p){
  const id=p.id,t=p.topic,thread=replies(id),expanded=opened.has(id);
+ const pending=myPending(id,thread);
  const name=p.editor?(p.link?tr('案例研读','案例研讀','Case notes'):tr('小湾提问','小灣提問','Open question')):tr('湾友 ','灣友 ','Peer ')+safe(p.author);
  const desc=p.editor?(p.link?tr('最高人民法院','最高人民法院','SPC')+' · '+p.date:tr('编辑话题','編輯話題','Editorial')):tr('个人自述','個人自述','Personal account')+' · '+new Date(p.stamp*1000).toLocaleDateString();
  const info=(title,body)=>body?'<b>'+title+'</b><p>'+safe(body)+'</p>':'';
@@ -260,13 +266,26 @@ function postView(p){
  ${info(tr('怎么处理','怎樣處理','What happened next'),p.steps)}${info(tr('最后怎样了','結果如何','Outcome'),p.outcome)}${info(tr('值得借鉴','值得參考','Takeaway'),p.tip)}
  ${p.link?'<a target="_blank" rel="noopener noreferrer" href="'+p.link+'">'+tr('核对原文','核對原文','Original')+' ↗</a>':''}</details>`:''}
  ${attachment(p)}
- <div class="act"><button onclick="${thread.length?`toggleThread('${id}')`:`writePost('${id}','${t}')`}">${icon('reply')}${thread.length||tr('写评论','寫回覆','Reply')}</button>
+ <div class="act"><button onclick="${thread.length||pending.length?`toggleThread('${id}')`:`writePost('${id}','${t}')`}">${icon('reply')}${thread.length||(pending.length?'':tr('写评论','寫回覆','Reply'))}${pending.length?(thread.length?' · ':'')+tr('我的待审','我的待審','My pending')+' '+pending.length:''}</button>
  <button class="${saved.has(id)?'on':''}" onclick="savePost('${id}')">${icon('saved')}${saved.has(id)?tr('已收藏','已收藏','Saved'):tr('收藏','收藏','Save')}</button>
  <a href="${where(t)}" rel="noreferrer">${toolLabel(t)} ↗</a></div>
  <div id="thread${id}" class="thread">${expanded?threadHTML(p,thread):''}</div></div></article>`
 }
 function threadHTML(p,thread){
- return discussionReplies(p,thread);
+ const privateRows=myPending(p.id,thread).map(r=>`<div class="reply pendingReply" id="reply${r.id}">
+  <small><b>${tr('待审核','待審核','In review')}</b> · ${tr('仅自己可见','僅自己可見','Only you can see this')}</small>
+  <p>${safe(r.situation)}</p>${moderationNote(r)}
+  <button class="link" onclick="checkReply('${p.id}','${r.id}')">${tr('刷新状态','重新整理狀態','Refresh status')}</button></div>`).join('');
+ return privateRows+discussionReplies(p,thread);
+}
+async function checkReply(parent,id){
+ await refresh();
+ if(unavailable)return;
+ threadModes.set(parent,'all');
+ await locateThread(parent);
+ const row=el('reply'+id);
+ if(row)row.scrollIntoView({block:'center'});
+ else{mySection='replies';openPage('mine')}
 }
 function toggleThread(id){if(opened.has(id))opened.delete(id);else opened.add(id);render();if(opened.has(id))el('thread'+id).scrollIntoView({block:'nearest'})}
 function savePost(id){
@@ -285,15 +304,19 @@ function findPost(){
  field.focus();field.scrollIntoView({block:'nearest'});
 }
 async function refresh(){
- if(hold)return;
- hold=true;
+ if(hold)await hold;
+ if(hold)return hold;
+ hold=loadForum();
+ try{await hold}finally{hold=false}
+}
+async function loadForum(){
  try{
   const [a,b,c]=await Promise.all([api('/api/public/community'),api('stories'),api('community-wallet')]);
   loaded=true;unavailable=false;
   posts=a.posts;beforePost=a.before||'';mine=b.posts;enabled=a.enabled;instantAvailable=!!a.instant;semanticAvailable=!!a.semantic;wallet=c;
   el('ask').innerHTML=icon('more')+' '+(enabled?tr('发个问题','發個問題','Ask a question'):tr('写个草稿','撰寫草稿','Draft a question'));
  }catch{unavailable=true;notice(tr('网络暂不可用，显示精选话题','暫時未能連線，顯示精選話題','Offline · editorial topics'))}
- finally{hold=false;render()}
+ finally{render()}
 }
 function writePost(parent='',t=selected,editing=null){
  const replyingTo=parent&&[...starters(),...posts].find(x=>x.id===parent)?.subject;
@@ -352,11 +375,13 @@ function writePost(parent='',t=selected,editing=null){
    if(!form.isConnected||!modal.open)return;
    const clean=!editing||updateDraft(editing.id,null);
    modal.close();await refresh();
-   if(result.state==='visible'&&parent&&!unavailable){
-    showThread(parent);
+   if(['visible','pending'].includes(result.state)&&parent&&!unavailable){
+    threadModes.set(parent,'all');
+    await locateThread(parent);
     const row=el('reply'+result.id);
     if(row){row.classList.add('justSent');row.scrollIntoView({block:'center'})}
-    notice(tr('评论已公开','回覆已公開','Reply published'));
+    else{mySection='replies';openPage('mine')}
+    notice(result.state==='visible'?tr('评论已公开','回覆已公開','Reply published'):tr('已收到，待审核期间仅自己可见。','已收到，待審期間僅自己可見。','Received. Only you can see it until approved.'));
    }else{
     mySection=parent?'replies':'posts';openPage('mine');
     notice(result.state==='hidden'?tr('评论未公开，可以申请复核。','回覆未公開，可申請覆核。','Not published. You may appeal.'):tr('已提交，等待管理员审核。','已提交，等待管理員審核。','Submitted for moderator review.'));

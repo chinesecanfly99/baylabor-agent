@@ -110,7 +110,7 @@ def listing(response: Response, thread:str=Query("",pattern="^(?:[a-f0-9]{24})?$
             data.extend(p for p in context if p["id"] not in present)
         settings=mod.policy(db)
         return {"posts":data,"enabled":enabled(),"before":more,"instant":settings.instant,
-                "semantic":bool(settings.instant and settings.ai and settings.budget and mod.ready())}
+                "semantic":mod.ai_state(db, settings) == "on"}
 
 
 @router.get("/api/v3/worker/stories")
