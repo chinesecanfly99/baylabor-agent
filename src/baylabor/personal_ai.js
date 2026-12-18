@@ -2,11 +2,8 @@
 const personalAI=(()=>{
  const $=byId,field=$('pkSecret'),provider=$('pkProvider'),model=$('pkModel'),eye=$('pkEye');
  const root='/api/v3/worker/personal/';
- const models={
-  qianwen:['qwen3.8-flash','qwen3.8-max','qwen4-max'],
-  qwen:['qwen-flash','qwen-plus'],
-  deepseek:['deepseek-flash','deepseek-v4-pro']
- };
+ const {models,versions}=__PERSONAL_MODELS__;
+ const think=$('pkThink'),custom=$('pkCustom'),manual=()=>model.value==='__custom__';
  const help={qianwen:'https://platform.qianwenai.com/docs/api-reference/preparation/api-key',
   qwen:'https://help.aliyun.com/zh/model-studio/get-api-key',deepseek:'https://platform.deepseek.com/api_keys'};
  const opts={cache:'no-store',credentials:'same-origin',redirect:'error',referrerPolicy:'no-referrer'};
@@ -24,10 +21,42 @@ const personalAI=(()=>{
   if(on)hideTimer=setTimeout(()=>reveal(false),8000);
  }
  function erase(){reveal(false);field.value='';$('pkConsent').checked=false}
+ function modelName(id){
+  if(versions[id])return versions[id];
+  return id.replace(/^qwen/,'Qwen ').replace(/^deepseek-v/,'DeepSeek V')
+   .replace(/^kimi-k/,'Kimi K').replace(/^glm-/,'GLM ')
+   .replace(/-(max|plus|flash|pro)/,(_,word)=>' '+word[0].toUpperCase()+word.slice(1))
+   .replace('-35b-a3b',' 35B-A3B').replace(/-(\d{4})$/,' · $1').replace(/ +/g,' ');
+ }
+ function modelDetails(){
+  const direct=provider.value==='deepseek'&&!manual(),id=model.value;
+  $('pkCustomBox').hidden=!manual();
+  text('pkCustomLabel',tr('模型 ID','模型 ID','Model ID'));
+  custom.placeholder=tr('粘贴平台提供的完整模型 ID','貼上平台提供的完整模型 ID','Paste the exact model ID');
+  model.options[model.options.length-1].textContent=tr('自定义模型…','自訂模型…','Custom model…');
+  $('pkMode').hidden=$('pkVersion').hidden=!direct;
+  text('pkId',manual()?'':id);
+  text('pkRoute',manual()?tr('仅填模型 ID。需支持对话和 JSON 回复。','只填模型 ID。須支援對話和 JSON 回覆。','Enter only the model ID. Requires chat and JSON replies.'):
+   direct?tr('跟随官方更新','跟隨官方更新','Tracks official releases'):
+   provider.value==='qwen'?tr('使用百炼北京地域密钥','使用百煉北京地域密鑰','Bailian · Beijing key'):
+   tr('使用千问 AI 平台密钥','使用千問 AI 平台密鑰','Qianwen platform key'));
+  text('pkVersion',tr('版本说明 ↗','版本說明 ↗','Versions ↗'));
+ }
  function choose(){
-  erase();say('');
-  model.replaceChildren(...models[provider.value].map(x=>new Option(x,x)));
+  erase();say('');think.checked=false;custom.value='';
+  const groups=new Map();
+  for(const id of models[provider.value]){
+   const family=id.startsWith('qwen')?'Qwen':id.startsWith('deepseek')?'DeepSeek':id.startsWith('kimi')?'Kimi':'GLM';
+   if(!groups.has(family)){
+    const group=document.createElement('optgroup');group.label=family;groups.set(family,group);
+   }
+   groups.get(family).append(new Option(modelName(id),id));
+  }
+  const entries=Array.from(groups.values());
+  model.replaceChildren(...(entries.length===1?entries[0].children:entries),new Option('','__custom__'));
+  model.value=models[provider.value][0];
   $('pkHelp').href=help[provider.value];
+  modelDetails();
  }
  function describe(){
   const active=!!handle,working=!!controller;
@@ -39,8 +68,11 @@ const personalAI=(()=>{
    tr('用自己的额度咨询、查合同、选工作或练谈判。优先选 Flash，回复更快。','使用自己的額度諮詢、查合約、選工作或練習談判。優先選 Flash，回覆較快。','Use your own plan for advice, contracts, career decisions and practice. Start with Flash for speed.'));
   text('pkProviderLabel',tr('密钥来源','密鑰來源','Provider'));
   text('pkModelLabel',tr('使用模型','使用模型','Model'));
-  provider.options[0].textContent=tr('千问 AI','千問 AI','Qianwen');
-  provider.options[1].textContent=tr('阿里云百炼','阿里雲百煉','Bailian');
+  provider.querySelector('[value=qianwen]').textContent=tr('千问 AI','千問 AI','Qianwen');
+  provider.querySelector('[value=qwen]').textContent=tr('阿里云百炼','阿里雲百煉','Bailian');
+  modelDetails();
+  text('pkThinkLabel',tr('复杂分析时开启思考','複雜分析時開啟思考','Reason through complex decisions'));
+  text('pkThinkHint',tr('仅用于查合同、比较 Offer 和谈判复盘。可能更慢、费用更高。','只用於查合約、比較 Offer 和談判覆盤。可能較慢、費用較高。','Only for contracts, offer comparisons and debriefs. May take longer and cost more.'));
   text('pkHelp',tr('去官方获取 ↗','前往官方取得 ↗','Get a key ↗'));
   field.placeholder=tr('粘贴个人 API Key','貼上個人 API Key','Paste your API key');
   text('pkHint',tr('请用所选平台的按量付费密钥。密钥加密传至小湾服务器，加密暂存于内存，最长 30 分钟。不会写入对话或本机存储。','請使用所選平台按量付費的密鑰。密鑰加密傳至小灣伺服器，在記憶體加密暫存最多 30 分鐘。不寫入對話或裝置儲存。','Use a pay-as-you-go key. Encrypted in transit and held encrypted in Bay’s server memory for up to 30 minutes. Never saved in chats or browser storage.'));
@@ -49,9 +81,9 @@ const personalAI=(()=>{
   text('pkDisconnect',tr('断开并清除','中斷並清除','Disconnect'));
   text('pkEnableLabel',tr('在这段对话中使用个人模型','在此對話使用個人模型','Use my model in this chat'));
   text('pkHome',tr('开始咨询','開始諮詢','Start a chat'));
-  for(const node of [provider,model,field,eye,$('pkConsent')])node.disabled=working;
+  for(const node of [provider,model,think,custom,field,eye,$('pkConsent')])node.disabled=working||active;
   if(active){
-   text('pkChoice',selectedName);
+   text('pkChoice',provider.selectedOptions[0].textContent+' · '+(manual()?selectedName:modelName(selectedName))+(think.checked?tr(' · 已开启思考',' · 已開啟思考',' · Reasoning on'):''));
    text('pkTime',tr('自动断开时间 ','自動中斷時間 ','Disconnects at ')+new Date(until).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}));
    $('pkUse').checked=!!activePractice()?.optIn;
   }
@@ -71,6 +103,7 @@ const personalAI=(()=>{
  }
  const expired=()=>tr('个人模型已断开，请在隐私中重新连接。','個人模型已中斷，請在私隱內重新連接。','Personal model disconnected. Reconnect in Privacy.');
  function failure(code){
+  if(manual()&&['model','invalid_json','forbidden'].includes(code))return tr('该模型未通过验证。请核对模型 ID、调用权限和 JSON 回复支持。','此模型未通過驗證。請核對模型 ID、使用權限和 JSON 回覆支援。','Model check failed. Check the ID, access and JSON support.');
   if(['user_limit','site_limit','network_limit','limited','busy'].includes(code))return tr('已达到调用上限或请求过快，请稍后再试。','已達上限或請求過快，請稍後再試。','Call limit reached. Please try later.');
   if(['invalid','auth','forbidden','model','scope'].includes(code))return tr('未通过验证，请核对密钥来源、模型权限及浏览器 Cookie 设置。','驗證失敗，請核對密鑰來源、模型權限與 Cookie 設定。','Check the key, provider, model access and cookies.');
   if(code==='balance')return tr('模型账户额度不足。','模型帳戶額度不足。','Insufficient provider credit.');
@@ -80,9 +113,14 @@ const personalAI=(()=>{
  async function connect(){
   if(controller){reset(tr('已取消，已发出的测试可能计费。','已取消，已發出的測試可能收費。','Cancelled. An already sent test may still be billed.'));return}
   if(!isSecureContext||!crypto.subtle)return say(tr('请在支持安全加密的 HTTPS 浏览器中打开。','請使用支援加密的 HTTPS 瀏覽器。','Open in a secure HTTPS browser.'));
+  const choice=manual()?custom.value.trim():model.value;
+  if(manual()&&(!/^[A-Za-z0-9][A-Za-z0-9._:-]*(?:\/[A-Za-z0-9][A-Za-z0-9._:-]*)?$/.test(choice)||choice.length>96||choice.includes('..')||/(^|\/)sk-/i.test(choice))){
+   reveal(false);custom.focus();
+   return say(tr('请填写有效的模型 ID，不要粘贴网址或密钥。','請填寫有效的模型 ID，請勿貼上網址或密鑰。','Enter a valid model ID, not a URL or key.'));
+  }
   if(!/^sk-[A-Za-z0-9._~-]{15,220}$/.test(field.value.trim())){reveal(false);field.focus();return say(failure('invalid'))}
   if(!$('pkConsent').checked){reveal(false);$('pkConsent').focus();return say(tr('请先确认测试与费用说明。','請先確認測試與收費說明。','Confirm testing and billing first.'))}
-  const d=activePractice(),v=++version,name=provider.value,choice=model.value;
+  const d=activePractice(),v=++version,name=provider.value,analysis=name==='deepseek'&&!manual()&&think.checked;
   const ctrl=controller=new AbortController(),timer=setTimeout(()=>{if(controller===ctrl)reset(failure("timeout"))},14000);
   reveal(false);describe();say(tr('正在验证所选模型…','驗證所選模型中…','Checking model access…'));
   let code='unavailable';
@@ -95,16 +133,16 @@ const personalAI=(()=>{
    const pub=await crypto.subtle.importKey('spki',Uint8Array.from(atob(info.public),c=>c.charCodeAt(0)),
       {name:'RSA-OAEP',hash:'SHA-256'},false,['encrypt']);
    if(v!==version||!field.value)return;
-   const plain=new TextEncoder().encode(JSON.stringify([info.challenge,name,choice,field.value.trim()]));
+   const plain=new TextEncoder().encode(JSON.stringify([info.challenge,name,choice,field.value.trim(),analysis,manual()]));
    erase();
    let encrypted;
    try{encrypted=await crypto.subtle.encrypt({name:'RSA-OAEP'},pub,plain)}finally{plain.fill(0)}
    const ans=await fetch(root+'connect',{...opts,method:'POST',headers:{...scope,'Content-Type':'text/plain'},
       body:btoa(String.fromCharCode(...new Uint8Array(encrypted))),signal:ctrl.signal});
    const data=await ans.json();
-   if(!ans.ok||data.model!==choice||!/^[\w-]{43}$/.test(data.handle||'')){code=data.detail;throw Error()}
+   if(!ans.ok||data.model!==choice||data.think!==analysis||!/^[\w-]{43}$/.test(data.handle||'')){code=data.detail;throw Error()}
    if(v!==version||!caseIsActive(d)){revoke(data.handle);return}
-   handle=data.handle;selectedName=provider.options[provider.selectedIndex].textContent+' · '+choice;
+   handle=data.handle;selectedName=choice;
    until=Date.now()+data.seconds*1000;expiry=setTimeout(()=>reset(expired(),true),data.seconds*1000);
    Object.values(localDossiers).forEach(x=>x.optIn=false);
    d.optIn=!d.isSampleDemo;hasProvider=true;refreshExperience(d);
@@ -149,7 +187,22 @@ const personalAI=(()=>{
  document.addEventListener('visibilitychange',()=>{if(document.hidden)reveal(false);else if(handle&&Date.now()>=until)reset(expired(),true)});
  window.addEventListener('pagehide',()=>reset());
  window.addEventListener('pageshow',()=>erase());
- provider.onchange=choose;model.onchange=()=>{$('pkConsent').checked=false;reveal(false);say('')};
+ provider.onchange=choose;
+ function changed(){$('pkConsent').checked=false;reveal(false);say('')}
+ model.onchange=()=>{changed();think.checked=false;custom.value='';modelDetails();if(manual())custom.focus()};
+ think.onchange=changed;
+ custom.oninput=()=>{
+  changed();
+  if(/(^|[\s/])sk-/i.test(custom.value)){
+   custom.value='';
+   say(tr('密钥请填在下方的 API Key 栏。','密鑰請填在下方的 API Key 欄。','Paste your key in the API Key field below.'));
+  }
+ };
+ if('IntersectionObserver' in window){
+  new IntersectionObserver(entries=>{
+   $('view-privacy').classList.toggle('modelInView',entries[entries.length-1].isIntersecting);
+  }).observe($('personalAI'));
+ }
  $('pkConnect').onclick=connect;
  $('pkDisconnect').onclick=()=>reset(tr('已在本页断开。','已在本頁中斷。','Disconnected from this page.'));
  $('pkUse').onchange=e=>{const d=activePractice();d.optIn=e.target.checked&&!d.isSampleDemo;refreshExperience(d)};

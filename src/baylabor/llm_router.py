@@ -35,14 +35,29 @@ _transport = httpx.HTTPTransport(retries=0, trust_env=False, limits=httpx.Limits
 
 
 def _personal_post(cfg, payload, timeout):
-    origin, models = personal_ai.CATALOG[cfg["provider"]]
-    if cfg["model"] not in models or cfg["base_url"] != origin:
+    custom = cfg.get("custom", False)
+    if not personal_ai.valid_selection(cfg["provider"], cfg["model"], custom):
+        return None, "invalid"
+    origin = personal_ai.CATALOG[cfg["provider"]][0]
+    if cfg["base_url"] != origin:
         return None, "invalid"
     payload["model"] = cfg["model"]
-    if cfg["provider"] == "deepseek":
-        payload["thinking"] = {"type": "disabled"}
+    payload["response_format"] = {"type": "json_object"}
+    if "json" not in payload["messages"][0]["content"].lower():
+        payload["messages"][0]["content"] += " Return a JSON object."
+    if custom:
+        # Different model families reject different optional flags. Require valid
+        # JSON in the response, without assuming support for provider extensions.
+        payload.pop("response_format", None)
+        payload.pop("temperature", None)
+    elif cfg["provider"] == "deepseek":
+        # Keep verification, voice and ordinary consultations fast even with analysis enabled.
+        payload["thinking"] = {"type": "enabled" if payload.get("reasoning_effort") else "disabled"}
     else:
         payload["enable_thinking"] = False
+        # Kimi K3 accepts only the provider default. Use defaults on hosted models.
+        if not cfg["model"].startswith("qwen"):
+            payload.pop("temperature", None)
     request = httpx.Request("POST", origin+"/chat/completions", json=payload,
         headers={"Authorization": "Bearer "+cfg["api_key"], "Accept-Encoding": "identity"},
         extensions={"timeout":dict(connect=min(2.5,timeout),read=timeout,write=3.0,pool=0.5)})
@@ -95,7 +110,7 @@ def verify_personal(cfg):
     try:
         raw,status = _personal_post(cfg,{"messages":[{"role":"user","content":
             'Return exactly the JSON object {"ready":true} and no other text.'}],
-            "max_tokens":48,"response_format":{"type":"json_object"}},6)
+            "max_tokens":512 if cfg.get("custom") else 48},6)
         if raw is not None:
             status = "invalid_json"
             if isinstance(raw.get("usage"),dict):
@@ -140,21 +155,24 @@ def call_chat_json(system_prompt: str, user_payload: str, tier: str = "flagship"
             payload["max_tokens"] = 1800 if tier=="flagship" else 1100
             if "json" not in system_prompt.lower():
                 payload["messages"][0]["content"] += " Return a JSON object."
-        if cfg["provider"] == "deepseek":
-            payload["thinking"] = {"type": "disabled"}
-        if "dashscope" in cfg["base_url"]:
-            if not any(x in cfg["model"].lower() for x in ("thinking", "qwq")):
-                payload["enable_thinking"] = False
-        else:
-            payload["response_format"] = {"type": "json_object"}
         if cfg.get("personal"):
             if ops.feature.get()=="coach":
                 payload["max_tokens"]=300
+            elif cfg.get("think") and tier == "flagship" and ops.feature.get() in {"signing","career","coach_review"}:
+                payload.pop("temperature", None)
+                payload.update(reasoning_effort="low", max_tokens=2048)
             raw, result = _personal_post(cfg,payload,timeout)
             if raw is None:
                 return None, "deterministic_fallback"
             result = "invalid_json"
         else:
+            if cfg["provider"] == "deepseek":
+                payload["thinking"] = {"type": "disabled"}
+            if "dashscope" in cfg["base_url"]:
+                if not any(x in cfg["model"].lower() for x in ("thinking", "qwq")):
+                    payload["enable_thinking"] = False
+            else:
+                payload["response_format"] = {"type": "json_object"}
             req = urllib.request.Request(
                 f"{cfg['base_url']}/chat/completions", data=json.dumps(payload).encode(),
                 headers={"Content-Type": "application/json", "Authorization": f"Bearer {cfg['api_key']}"},

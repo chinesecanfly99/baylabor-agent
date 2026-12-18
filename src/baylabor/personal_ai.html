@@ -3,9 +3,21 @@
  <p id="pkIntro"></p>
  <div id="pkSetup">
   <div class="pkFields">
-   <label><span id="pkProviderLabel"></span><select id="pkProvider" autocomplete="off"><option value="qianwen">千问 AI</option><option value="qwen">阿里云百炼</option><option value="deepseek">DeepSeek</option></select></label>
-   <label><span id="pkModelLabel"></span><select id="pkModel" autocomplete="off"></select></label>
+   <label><span id="pkProviderLabel"></span><select id="pkProvider" autocomplete="off"><option value="deepseek">DeepSeek</option><option value="qianwen">千问 AI</option><option value="qwen">阿里云百炼</option></select></label>
+   <label><span id="pkModelLabel"></span><select id="pkModel" autocomplete="off" aria-describedby="pkDescription"></select></label>
   </div>
+  <label id="pkCustomBox" hidden>
+   <span id="pkCustomLabel"></span>
+   <input id="pkCustom" type="text" maxlength="96" dir="ltr" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="pkRoute">
+  </label>
+  <div class="pkDetail" id="pkDescription" aria-live="polite">
+   <code id="pkId"></code><span id="pkRoute"></span>
+   <a id="pkVersion" href="https://api-docs.deepseek.com/zh-cn/quick_start/pricing/" target="_blank" rel="noreferrer noopener"></a>
+  </div>
+  <label class="pkAnalysis" id="pkMode">
+   <input type="checkbox" autocomplete="off" id="pkThink">
+   <span><b id="pkThinkLabel"></b><small id="pkThinkHint"></small></span>
+  </label>
   <div class="pkKeyHead"><label for="pkSecret">API Key</label><a id="pkHelp" target="_blank" rel="noreferrer noopener"></a></div>
   <div class="pkInput">
    <input id="pkSecret" type="password" autocomplete="new-password" autocorrect="off" autocapitalize="none" spellcheck="false" maxlength="223" dir="ltr" data-1p-ignore data-lpignore="true" aria-describedby="pkHint">

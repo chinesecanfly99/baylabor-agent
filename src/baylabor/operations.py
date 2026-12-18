@@ -116,9 +116,11 @@ def reserve(cfg, tier):
             return None, reason
         if not cfg.get("personal"):
             cfg["model"] = getattr(policy, tier) or cfg["model"]
+        # User-defined deployment names can contain private project identifiers.
+        model_log = "custom" if cfg.get("personal") and cfg.get("custom") else cfg["model"]
         row = db.execute("INSERT INTO calls VALUES(NULL,?,?,?,?,?,?,?,'pending',NULL,NULL,NULL,NULL)",
                          (int(time.time()), owner.get(), network.get(), feature.get(), tier,
-                          ("personal:" if cfg.get("personal") else "") + cfg["provider"], cfg["model"]))
+                          ("personal:" if cfg.get("personal") else "") + cfg["provider"], model_log))
         return row.lastrowid, ""
 
 

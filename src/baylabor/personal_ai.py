@@ -19,15 +19,9 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
 from . import operations as ops
+from .model_catalog import CATALOG
 
 router = APIRouter(prefix="/api/v3/worker/personal", include_in_schema=False)
-# Fixed destinations independent of admin configuration, environment variables or client URLs.
-CATALOG = {
-    "qianwen": ("https://maas.qianwenaiapi.com/compatible-mode/v1",
-                ("qwen3.8-flash", "qwen3.8-max", "qwen4-max")),
-    "qwen": ("https://dashscope.aliyuncs.com/compatible-mode/v1", ("qwen-flash", "qwen-plus")),
-    "deepseek": ("https://api.deepseek.com", ("deepseek-flash", "deepseek-v4-pro")),
-}
 ALLOWED = frozenset("/api/v3/worker/" + route for route in (
     "consult", "consult-with-file", "paycheck-check", "paycheck-check/upload", "follow-up",
     "coach", "coach/turn", "coach/review", "career", "signing/check", "signing/cases",
@@ -35,7 +29,10 @@ ALLOWED = frozenset("/api/v3/worker/" + route for route in (
 ))
 LIFE = 1800
 _box = Fernet(Fernet.generate_key())
-_private = rsa.generate_private_key(public_exponent=65537, key_size=3072)
+# 4096-bit OAEP-SHA256 accommodates both a 96-byte model ID and a 223-byte key.
+_private = rsa.generate_private_key(public_exponent=65537, key_size=4096)
+_CIPHER_BYTES = _private.key_size // 8
+_PACKET_LIMIT = 4 * ((_CIPHER_BYTES + 2) // 3)
 _public = base64.b64encode(_private.public_key().public_bytes(
     serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)).decode()
 _pad = padding.OAEP(mgf=padding.MGF1(hashes.SHA256()), algorithm=hashes.SHA256(), label=None)
@@ -48,6 +45,8 @@ class Connection:
     provider: str
     model: str
     sealed: bytes
+    think: bool = False
+    custom: bool = False
 
 
 @dataclass(repr=False)
@@ -97,7 +96,8 @@ def config():
             route.status = "expired"
         return None
     return {"provider": link.provider, "base_url": CATALOG[link.provider][0], "model": link.model,
-            "api_key": _box.decrypt(link.sealed).decode(), "personal": True}
+            "api_key": _box.decrypt(link.sealed).decode(), "personal": True, "think": link.think,
+            "custom": link.custom}
 
 
 def failure(detail, code=400):
@@ -115,20 +115,39 @@ async def start(req: Request):
     return {"challenge": challenge, "public": _public}
 
 
+def valid_selection(provider, model, custom=False):
+    """User-selected model names are JSON values only, never part of a URL."""
+    if provider not in CATALOG or not isinstance(custom, bool):
+        return False
+    if not custom:
+        return model in CATALOG[provider][1]
+    return (isinstance(model, str) and 1 <= len(model) <= 96 and ".." not in model
+            and not any(s.lower().startswith("sk-") for s in model.split("/"))
+            and bool(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]*(?:/[A-Za-z0-9][A-Za-z0-9._:-]*)?", model)))
+
+
 def _decode(raw):
     try:
         encrypted = base64.b64decode(raw, validate=True)
-        if len(encrypted) != 384:
+        if len(encrypted) != _CIPHER_BYTES:
             return None
-        challenge, provider, model, secret = json.loads(_private.decrypt(encrypted, _pad))
+        fields = json.loads(_private.decrypt(encrypted, _pad))
+        if not isinstance(fields, list) or len(fields) not in (4, 5, 6):
+            return None
+        challenge, provider, model, secret = fields[:4]
+        think = fields[4] if len(fields) >= 5 else False
+        custom = fields[5] if len(fields) == 6 else False
+        if not isinstance(think, bool) or (think and (provider != "deepseek" or custom)):
+            return None
         if not all(isinstance(v, str) for v in (challenge, provider, model, secret)):
             return None
-        if provider not in CATALOG or model not in CATALOG[provider][1]:
+        if not valid_selection(provider, model, custom) or secret in model:
             return None
         if not re.fullmatch(r"sk-[A-Za-z0-9._~-]{15,220}", secret):
             return None
         return challenge, dict(provider=provider, model=model, api_key=secret,
-                               base_url=CATALOG[provider][0], personal=True)
+                               base_url=CATALOG[provider][0], personal=True, think=think,
+                               custom=custom and model not in CATALOG[provider][1])
     except (TypeError, ValueError, RecursionError):
         return None
 
@@ -139,7 +158,7 @@ async def connect(req: Request):
         return failure("scope",403)
     data = bytearray()
     async for chunk in req.stream():
-        if len(chunk)+len(data)>512:
+        if len(chunk)+len(data)>_PACKET_LIMIT:
             return failure("invalid")
         data.extend(chunk)
     decoded = await asyncio.to_thread(_decode, bytes(data))
@@ -160,9 +179,9 @@ async def connect(req: Request):
         return failure(status, 422)
     handle = secrets.token_urlsafe(32)
     link = Connection(ops.owner.get(), time.monotonic()+LIFE, cfg["provider"], cfg["model"],
-                      _box.encrypt(cfg["api_key"].encode()))
+                      _box.encrypt(cfg["api_key"].encode()), cfg["think"], cfg["custom"])
     _remember(_links, hashlib.sha256(handle.encode()).hexdigest(), link, LIFE)
-    return {"handle":handle, "seconds":LIFE, "model":link.model}
+    return {"handle":handle, "seconds":LIFE, "model":link.model, "think":link.think}
 
 
 @router.post("/disconnect")

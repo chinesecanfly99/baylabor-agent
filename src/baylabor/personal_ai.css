@@ -10,7 +10,16 @@
 #pkState{margin-left:auto;background:#eef3f2;color:#50645e;border-radius:16px;font-size:12px;padding:3px 10px}
 #personalAI[data-linked=true] #pkState{background:#d8f6e9;color:#0c6958}
 #personalAI p{margin:10px 0 16px;color:#526c66;font-size:14px}
-#personalAI .pkFields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+#personalAI .pkFields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:12px}
+#personalAI .pkDetail{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 10px;margin:8px 0 0;font-size:12px;color:#516e67;overflow-wrap:anywhere}
+#personalAI .pkDetail code{font:inherit;font-variant-numeric:tabular-nums;color:#1d5148}
+#personalAI .pkDetail a{color:#086c5d;margin-left:auto;text-decoration:none}
+#pkCustomBox{display:block;margin-top:10px}
+#personalAI #pkCustom{margin-top:5px;font:inherit;font-size:16px;padding:0 12px;height:46px;width:100%;min-width:0;border:1px solid #cbdfda;border-radius:13px;background:white;color:#183a35}
+#personalAI #pkCustom:focus-visible{outline:2px solid #118472;outline-offset:1px}
+#pkId:empty{display:none}
+#personalAI .pkAnalysis{display:flex;align-items:flex-start;gap:10px;background:#eef8f4;padding:11px 13px;margin-top:12px;border-radius:14px;cursor:pointer}
+#personalAI .pkAnalysis small{margin-top:2px;font-weight:400}
 #personalAI label{font-size:14px;font-weight:570;min-width:0}
 #personalAI .pkKeyHead{margin:15px 0 5px;justify-content:space-between}
 #pkHelp{color:#086c5d;text-decoration:none;font-size:13px}
@@ -31,5 +40,9 @@
 #personalAI #pkDisconnect{color:#a3342b;background:white;min-height:42px;padding:0 15px;border-radius:13px}
 #personalAI #pkStatus{margin:13px 0 0;color:#a44228}
 #personalAI[data-linked=true] #pkStatus{color:#086958}
-@media(max-width:650px){#personalAI .pkPrimary{width:100%}#personalAI .pkFields{gap:9px;grid-template-columns:minmax(0,.88fr) minmax(0,1.12fr)}#personalAI select{font-size:14px;padding:0 7px}}
-@media(max-width:365px){#personalAI .pkFields{grid-template-columns:1fr}#personalAI h2{font-size:17px}}
+@media(max-width:650px){#personalAI .pkPrimary{width:100%}#personalAI .pkFields{gap:9px}#personalAI select{padding:0 7px}}
+@media(max-width:460px){#personalAI .pkFields{grid-template-columns:1fr}#personalAI h2{font-size:17px}}
+@media(max-width:650px){
+ #view-privacy.show.modelInView~#buddy.rest[aria-expanded="false"],
+ #view-privacy.show.modelInView~#showBuddy{display:none}
+}

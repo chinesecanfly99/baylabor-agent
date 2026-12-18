@@ -16,10 +16,15 @@ P = W+"personal/"
 SPACE = {"X-BayLabor-Space": "guest"}
 
 
-def seal(client, secret, provider="qianwen", model="qwen3.8-flash"):
+def seal(client, secret, provider="qianwen", model="qwen3.8-flash", think=None, custom=None):
     meta = client.get(P+"start", headers=SPACE).json()
     public = load_der_public_key(base64.b64decode(meta["public"]))
-    raw = json.dumps([meta["challenge"],provider,model,secret]).encode()
+    fields = [meta["challenge"], provider, model, secret]
+    if think is not None:
+        fields.append(think)
+    if custom is not None:
+        fields.append(custom)
+    raw = json.dumps(fields).encode()
     return base64.b64encode(public.encrypt(raw, personal_ai._pad))
 
 
@@ -185,3 +190,100 @@ def test_personal_model_is_not_overridden_or_logged(rig):
     res=c.post(W+"coach/turn",headers=headers,data=req)
     assert res.headers["X-BayLabor-AI"]=="user_limit"
     assert len(calls)==1 and res.json()["mode"]=="fallback"
+
+
+@pytest.mark.parametrize("provider,model", [
+    (p, model) for p, (_, models) in personal_ai.CATALOG.items() for model in models
+])
+def test_catalog_verification_and_inference(rig, provider, model):
+    c, calls, _ = rig
+    key = "sk-" + secrets.token_hex(24)
+    reply = connect(c, seal(c, key, provider, model, False))
+    assert reply.status_code == 200 and reply.json()["model"] == model
+    headers = {"X-BayLabor-Model": reply.json()["handle"]}
+    req = {"payload":json.dumps(dict(dossier_id="choice",message="工资核对",ui_lang="zh-CN",use_live_llm=True))}
+    assert c.post(W+"coach/turn",headers=headers,data=req).json()["mode"] == "live"
+    assert len(calls) == 2
+    origins = {"deepseek":"https://api.deepseek.com",
+               "qianwen":"https://maas.qianwenaiapi.com/compatible-mode/v1",
+               "qwen":"https://dashscope.aliyuncs.com/compatible-mode/v1"}
+    for _, url, body in calls:
+        assert url == origins[provider]+"/chat/completions"
+        assert body["model"] == model and body["response_format"] == {"type":"json_object"}
+        assert "json" in body["messages"][0]["content"].lower()
+        if provider == "deepseek":
+            assert body["thinking"] == {"type":"disabled"} and "enable_thinking" not in body
+        else:
+            assert body["enable_thinking"] is False and "thinking" not in body
+        if model.startswith("kimi-"):
+            assert "temperature" not in body
+
+
+@pytest.mark.parametrize("model", ["deepseek-flash", "deepseek-v4-pro"])
+def test_optional_reasoning_keeps_voice_fast(rig, model):
+    c, calls, _ = rig
+    key = "sk-" + secrets.token_hex(24)
+    reply = connect(c, seal(c, key, "deepseek", model, True)).json()
+    assert reply["think"] is True
+    c.headers.update({"X-BayLabor-Model":reply["handle"]})
+    args = dict(dossier_id="analysis", ui_lang="zh-CN", use_live_llm=True)
+    turn = c.post(W+"coach/turn", data={"payload": json.dumps(dict(args, message="怎么核对工资？"))}).json()
+    assert turn["mode"] == "live"
+    review = c.post(W+"coach/review", json=dict(args,history=[dict(user="怎么核对工资",coach=turn["speech"])]))
+    assert review.json()["mode"] == "live"
+    assert c.post(W+"signing/check",data=dict(text="每周加班需要审批。工作地点为深圳。",use_live_llm=True)).json()["engine"]=="live"
+    offer = c.post(W+"career",data=dict(mode="offer",lang="zh-CN",use_live_llm=True,
+                   text="A：央企轮岗，月薪14000元，每周40小时。\nB：外企直签，月薪16000元，每周50小时。"))
+    assert offer.json()["engine"]=="live"
+    assert [x["thinking"]["type"] for _,_,x in calls] == ["disabled","disabled","enabled","enabled","enabled"]
+    assert all(x["model"] == model for _,_,x in calls)
+    assert all(x["reasoning_effort"] == "low" and x["max_tokens"] == 2048 for _,_,x in calls[2:])
+
+
+def test_alias_and_snapshot_are_not_interchangeable(rig):
+    c, calls, _ = rig
+    key = "sk-" + secrets.token_hex(24)
+    assert personal_ai.CATALOG["deepseek"][1][0] == "deepseek-flash"
+    for provider, model, think in [("deepseek","deepseek-v4.1-flash-1214",False),
+                                   ("qianwen","deepseek-flash",False), ("qwen","qwen-plus",True),
+                                   ("deepseek","deepseek-flash","true")]:
+        assert connect(c,seal(c,key,provider,model,think)).status_code == 400
+    assert not calls
+
+
+@pytest.mark.parametrize("provider", ["deepseek", "qianwen", "qwen"])
+def test_custom_model_is_verified_then_bound_to_provider(rig, provider):
+    c, calls, _ = rig
+    # Exercise the maximum field lengths together, including the namespace slash.
+    key = "sk-" + secrets.token_hex(110)
+    model = "vendor/Next-1.2:" + "a"*80
+    assert len(model) == 96
+    res = connect(c,seal(c,key,provider,model,False,True))
+    assert res.status_code == 200 and res.json()["model"] == model
+    headers = {"X-BayLabor-Model": res.json()["handle"]}
+    req = {"payload":json.dumps(dict(dossier_id="custom",message="工资核对",ui_lang="zh-CN",use_live_llm=True))}
+    assert c.post(W+"coach/turn",headers=headers,data=req).json()["mode"] == "live"
+    assert len(calls) == 2
+    for _, url, body in calls:
+        assert url == personal_ai.CATALOG[provider][0] + "/chat/completions"
+        assert body["model"] == model and "json" in body["messages"][0]["content"].lower()
+        assert not set(body).intersection({"thinking","enable_thinking","temperature","response_format"})
+    assert all(item["model"] == "custom" for item in operations.overview(provider)["calls"])
+    assert c.post(P+"disconnect",headers=headers).is_success
+
+
+def test_custom_id_validation_and_unsupported_model(rig,monkeypatch):
+    c, calls, _ = rig
+    key = "sk-" + secrets.token_hex(24)
+    for model in ("", "x"*97, key, "org/"+key, "https://example.invalid", "../new", "a\nb", "a?x=1", "a/b/c"):
+        assert connect(c,seal(c,key,"qianwen",model,False,True)).status_code == 400
+    for provider,think,custom in [("other",False,True), ("deepseek",True,True), ("qwen",False,"true")]:
+        assert connect(c,seal(c,key,provider,"custom-id",think,custom)).status_code == 400
+    assert not calls
+    def unknown(req):
+        calls.append(str(req.url))
+        return httpx.Response(404)
+    monkeypatch.setattr(llm_router,"_transport",httpx.MockTransport(unknown))
+    r = connect(c,seal(c,key,"deepseek","new-model",False,True))
+    assert r.status_code == 422 and r.json()["detail"] == "model"
+    assert calls == ["https://api.deepseek.com/chat/completions"] and not personal_ai._links

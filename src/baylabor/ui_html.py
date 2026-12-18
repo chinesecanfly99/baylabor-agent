@@ -18,7 +18,9 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import json
 from pathlib import Path
+from .model_catalog import CATALOG, DEEPSEEK_VERSIONS
 from .ui_i18n import UI_I18N_JS
 
 _CONSOLE_HTML_TEMPLATE = r"""<!doctype html>
@@ -2450,6 +2452,11 @@ for slot, filename in (("__PERSONAL_HTML__", "personal_ai.html"), ("__PERSONAL_C
                        ("__PUBLIC_CODES_JS__", "public_codes.js"), ("__SIDEBAR_JS__", "sidebar.js"),
                        ("__MOBILE_JS__", "mobile.js"), ("__STAGE_JS__", "coach_stage.js"), ("__WORKER_CSS__", "experience.css"), ("__WORKER_JS__", "experience.js")):
     CONSOLE_HTML = CONSOLE_HTML.replace(slot, Path(__file__).with_name(filename).read_text(encoding="utf-8"))
+
+CONSOLE_HTML = CONSOLE_HTML.replace("__PERSONAL_MODELS__", json.dumps({
+    "models": {provider: models for provider, (_, models) in CATALOG.items()},
+    "versions": DEEPSEEK_VERSIONS,
+}, separators=(",", ":")))
 
 # Pin the generated script while retaining the existing inline button handlers.
 _main_script = CONSOLE_HTML.split("<script>", 1)[1].split("</script>", 1)[0]
