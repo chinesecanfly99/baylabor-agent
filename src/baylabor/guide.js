@@ -64,11 +64,11 @@ function storyOutline(d){
  if(d.lastPaycheckObj)steps.push(tr('我整理了工资记录。','我整理了糧單紀錄。','I checked pay records.'));
  return [note?.[0]||'',note?tr('我想弄清楚，','我想了解，','I wanted to clarify this. ')+note[2]:'',steps.join(' '),''];
 }
-function openStory(parent=''){
+function openStory(parent='',draft=null,category=''){
  const d=activePractice();
  if(!byId('view-knowledge').classList.contains('show'))switchTab('knowledge');
  const box=byId('storyDraft');box.dataset.case=d.dossier_id;box.hidden=false;
- const labels=storyLabels(),data=parent?['','','','']:storyOutline(d);
+ const labels=storyLabels(),data=parent?['','','','']:draft||storyOutline(d);
  const buttons=()=>box.scrollIntoView({block:'start'});
  box.innerHTML=`<div class="minorActions"><h3>${parent?tr('写回复','寫回覆','Reply'):tr('私密草稿','私人草稿','Private draft')}</h3><button id="cancelStory">×</button></div>
  <p>${tr('本机整理话题与已做的步骤，不带聊天原文。请按真实情况改写，删去身份信息，没结果可留空。','本機整理話題和步驟，不帶對話原文。請核對事實並刪去身份資料，未有結果可留空。','Local outline only. Check facts, remove identifiers and leave unknown outcomes blank.')}</p>
@@ -85,7 +85,7 @@ function openStory(parent=''){
   const [subject,situation,steps,outcome]=parts();
   preview.hidden=false;preview.innerHTML='<p>'+esc(parts().filter(Boolean).join('\n\n'))+'</p>';
   text('storyState',tr('草稿只在本页。复制后到论坛发帖，内容由你决定。','草稿只在本頁。複製後前往論壇發帖。','Copy this private draft to post it yourself. Nothing is sent automatically.'));
-  preview.insertAdjacentHTML('beforeend',forumLink(d.signing?'contract':'other',tr('前往论坛','前往論壇','Open forum')));
+  preview.insertAdjacentHTML('beforeend',forumLink(category||(d.signing?'contract':'other'),tr('前往论坛','前往論壇','Open forum')));
  };
  buttons();
 }

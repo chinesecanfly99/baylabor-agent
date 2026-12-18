@@ -9,14 +9,14 @@ import secrets
 import time
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import operations as ops, accounts
 from .privacy_vault import EphemeralPrivacyVault
 
 router = APIRouter()
-EDITORIAL_IDS = {f"{i:024x}" for i in range(1,6)}
+EDITORIAL_IDS = {f"{i:024x}" for i in range(1,10)}
 
 
 class Story(BaseModel):
@@ -53,12 +53,17 @@ def table(db):
         PRIMARY KEY(post,buyer))""")
     db.execute("""CREATE TABLE IF NOT EXISTS simulation (
         id TEXT PRIMARY KEY, owner TEXT, amount INTEGER, state TEXT, stamp INTEGER)""")
+    db.execute("CREATE TABLE IF NOT EXISTS chosen_replies(thread TEXT PRIMARY KEY, reply TEXT UNIQUE, stamp INTEGER)")
+    db.execute("CREATE INDEX IF NOT EXISTS community_parent ON community(parent,state,stamp)")
+    db.execute("CREATE INDEX IF NOT EXISTS community_feed ON community(state,stamp)")
 
 
-def rows(db,where,values=()):
+def rows(db,where,values=(),limit=150):
     output=[dict(r) for r in db.execute("""SELECT id,parent,stamp,state,subject,situation,steps,outcome,topic,price,
-        length(material) AS size,owner AS author
-        FROM community WHERE """+where+" ORDER BY stamp DESC LIMIT 150",values)]
+        length(material) AS size,owner AS author,
+        EXISTS(SELECT 1 FROM community t WHERE t.id=c.parent AND t.owner=c.owner) AS own_update,
+        EXISTS(SELECT 1 FROM chosen_replies s WHERE s.thread=c.parent AND s.reply=c.id) AS chosen
+        FROM community c WHERE """+where+" ORDER BY stamp DESC, rowid DESC LIMIT ?",(*values,limit))]
     for post in output:
         # Display the same alias only within a thread.
         key=(post["parent"] or post["id"])+":"+post["author"]
@@ -67,11 +72,37 @@ def rows(db,where,values=()):
 
 
 @router.get("/api/public/community")
-def listing(response: Response):
+def listing(response: Response, thread:str=Query("",pattern="^(?:[a-f0-9]{24})?$"),
+            before:str=Query("",pattern="^(?:[a-f0-9]{24})?$")):
     response.headers["Cache-Control"]="no-store"
     with ops.ledger() as db:
         table(db)
-        return {"posts":rows(db,"state='visible'"),"enabled":enabled()}
+        where,values = "state='visible'",[]
+        if thread:
+            where+=" AND (parent=? OR (id=? AND parent=''))"
+            values.extend((thread,thread))
+        if before:
+            cursor=db.execute("SELECT stamp,rowid FROM community WHERE id=? AND state='visible'",(before,)).fetchone()
+            if not cursor:
+                raise HTTPException(404,"stale_cursor")
+            where+=" AND (stamp,rowid)<(?,?)"
+            values.extend(tuple(cursor))
+        data=rows(db,where,values,151)
+        more=data[149]["id"] if len(data)>150 else ""
+        data=data[:150]
+        # Replies can be much newer than the original post. Preserve the context of each page.
+        roots={p["parent"] or p["id"] for p in data}
+        if roots:
+            slots=",".join("?" for _ in roots)
+            context=rows(db,f"""state='visible' AND (
+                (parent='' AND id IN ({slots})) OR
+                id IN (SELECT reply FROM chosen_replies WHERE thread IN ({slots})) OR
+                id IN (SELECT (SELECT u.id FROM community u WHERE u.parent=t.id AND u.owner=t.owner
+                       AND u.state='visible' ORDER BY u.stamp DESC,u.rowid DESC LIMIT 1)
+                       FROM community t WHERE t.id IN ({slots})))""",list(roots)*3,450)
+            present={p["id"] for p in data}
+            data.extend(p for p in context if p["id"] not in present)
+        return {"posts":data,"enabled":enabled(),"before":more}
 
 
 @router.get("/api/v3/worker/stories")
@@ -111,6 +142,28 @@ def submit(req: Request, story: Story):
                     story.subject,story.situation,story.steps,story.outcome,story.topic,story.material,story.price))
         ops._event(db,"visitor","story_submit","pending",uid)
     return {"id":uid,"state":"pending"}
+
+
+@router.post("/api/v3/worker/stories/{uid}/choice/{reply}")
+def choose_reply(uid:str, reply:str, req:Request):
+    """Only a thread owner can highlight a published reply. No point rewards."""
+    if not enabled() or not req.headers.get("x-baylabor-space"):
+        raise HTTPException(403,"private")
+    with ops.ledger(True) as db:
+        table(db)
+        who = ops.owner.get()
+        if not db.execute("SELECT 1 FROM community WHERE id=? AND parent='' AND state='visible' AND owner=?",
+                          (uid,who)).fetchone():
+            raise HTTPException(404,"missing")
+        if reply == "clear":
+            db.execute("DELETE FROM chosen_replies WHERE thread=?", (uid,))
+        else:
+            if not db.execute("SELECT 1 FROM community WHERE id=? AND parent=? AND owner<>? AND state='visible'",
+                              (reply,uid,who)).fetchone():
+                raise HTTPException(404,"missing")
+            db.execute("INSERT OR REPLACE INTO chosen_replies VALUES(?,?,?)",(uid,reply,int(time.time())))
+        ops._event(db,"visitor","story_choice","cleared" if reply=="clear" else "selected",uid)
+    return {"ok":True}
 
 
 @router.delete("/api/v3/worker/stories/{uid}")
@@ -176,6 +229,7 @@ def balance(db,owner):
 def remove_post(db,uid):
     # This is a non-cash sandbox. De-listing cancels access and reverses every associated entry.
     for post, in db.execute("SELECT id FROM community WHERE id=? OR parent=?",(uid,uid)).fetchall():
+        db.execute("DELETE FROM chosen_replies WHERE thread=? OR reply=?", (post,post))
         for sale in db.execute("SELECT * FROM unlocks WHERE post=?",(post,)).fetchall():
             award(db,sale["buyer"],"refund-"+post,bonus=sale["bonus"],credit=sale["credit"])
             if sale["credit"]:
@@ -271,7 +325,7 @@ def material(uid:str,req:Request,response:Response):
 def community_page(req:Request):
     def asset(name):
         return Path(__file__).with_name(name).read_text(encoding="utf-8")
-    page=asset("community.html").replace("__LIBRARY__",asset("library.js")).replace("__FORUM__",asset("forum.js"))
+    page=asset("community.html").replace("__LIBRARY__",asset("library.js")).replace("__FORUM__",asset("discussion.js")+"\n"+asset("forum.js"))
     space=(accounts.account(req) or "guest")[:16]
     page=page.replace("<body>",'<body data-space="'+html_escape(space,quote=True)+'">',1)
     return HTMLResponse(page,headers={"Referrer-Policy":"no-referrer","Cache-Control":"no-store",

@@ -1,0 +1,48 @@
+#signing .crossEntry{width:100%;padding:16px 19px;justify-content:space-between;gap:14px;text-align:left;border:1px solid #cce6da;background:linear-gradient(105deg,#edfaf3,#f8fcf4);border-radius:19px;color:#114c40;cursor:pointer}
+.crossEntry b,.crossEntry small{display:block}.crossEntry b{font-size:16px;font-weight:660}.crossEntry small{color:#55716a;margin-top:5px;font-size:13px}
+.crossEntry>span+span{font-size:23px;line-height:1;color:#117463}
+#promisePanel{max-width:680px;margin:12px auto 100px}
+#view-paycheck.show:has(#promisePanel:not([hidden]))~#buddy.rest[aria-expanded=false]{display:none}
+.crossNav,.crossButtons,.crossFocus,.crossEnd{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+#promisePanel .crossNav button{background:transparent;padding:7px 0}.crossNav{color:#40655b;font-size:13px}
+.crossHeader{margin:21px 0 25px}.crossHeader small,.crossCash>small{color:#177565;font-weight:620;font-size:13px}
+.crossHeader h1{font-size:clamp(23px,4.2vw,31px);color:#143c33;letter-spacing:-.6px;line-height:1.33;margin:9px 0}
+.crossHeader p,#crossCount,#practiceBrief small{color:#526c64;font-size:14px;margin:8px 0}
+.crossEditor,.crossItem,.crossCash{box-shadow:0 7px 22px #1d514009;border:1px solid #d4e6de;border-radius:22px;padding:clamp(14px,3vw,24px);background:#fff;margin:14px 0}
+#crossTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:4px;background:#f0f6f3;border-radius:14px}
+#crossTabs button{background:transparent;color:#395c53;font-size:14px;padding:10px 0;gap:3px;min-height:42px}
+#crossTabs .filled:before{content:"";width:6px;height:6px;border-radius:50%;background:#139575;flex:none}
+#crossTabs button[aria-pressed=true]{border-radius:11px;background:#fff;color:#086452;font-weight:680;box-shadow:0 2px 6px #162d2614}
+#crossText{width:100%;resize:vertical;min-height:155px;display:block;margin:12px 0;border:0;background:white;color:#193c33;padding:6px;font:inherit;line-height:1.7;font-size:16px}
+#crossText:focus-visible{outline:2px solid #9bcec2;border-radius:10px}
+#promisePanel select,#hrStyle{border:1px solid #d5e5dd;background:white;color:#125d50;font:inherit;font-size:14px;padding:8px;border-radius:12px;max-width:100%}
+#promisePanel .crossButtons button{font-size:13px;padding:9px 11px}
+#promisePanel #crossRemove{background:none;color:#60746f}
+.crossButtons{gap:5px;justify-content:flex-start}.crossButtons #crossRemove{margin-left:auto}
+.crossFocus{font-size:14px;margin:18px 0}.crossFocus label,.crossItem label{display:flex;gap:6px;align-items:center;cursor:pointer}
+#promisePanel input[type=checkbox]{accent-color:#116d5e;width:17px;height:17px}
+#promisePanel #crossRun{font-size:17px;width:100%;border-radius:15px;min-height:52px}
+#crossCount.crossError,.crossNotice{color:#874814;font-size:14px}
+.crossNotice{background:#fff6e4;padding:12px;border-radius:12px}
+.crossCash{background:linear-gradient(120deg,#f5fcf7,#e2f7ef);border-color:#bde1cf}
+#promisePanel h2{font-size:19px;line-height:1.4;margin:9px 0 12px}
+.crossCash>div{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0}
+.crossCash>div small{display:block;color:#517167}.crossCash>div strong{font-size:20px;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+.crossCash>div:last-of-type{border-top:1px solid #c2dfd4;padding-top:10px;color:#006b56}
+.crossCash>div:last-of-type strong{font-size:26px}.crossCash p{margin:8px 0 0;font-size:13px;color:#476458}
+.crossItem dl{background:#f6f8f7;padding:4px 15px;border-radius:14px;margin:8px 0}
+.crossItem dl div{padding:10px 0}.crossItem dl div+div{border-top:1px solid #deebe6}
+.crossItem dt{color:#477569;font-weight:620;font-size:13px}.crossItem dt small{font-weight:400}
+.crossItem dd{margin:3px 0;line-height:1.55}
+.crossItem .crossNav span{color:#89501a;background:#fff5e2;padding:3px 9px;border-radius:9px}
+.crossItem[data-done=true] .crossNav span{background:#e3f6eb;color:#167756}
+.caseReading{font-size:14px;margin:14px 0 4px;padding:13px 0 0;border-top:1px solid #e0ebe6;line-height:1.65;color:#33584f}
+.caseReading summary,.caseReading a,.crossEnd a{color:#096f60;cursor:pointer;font-weight:580}
+.caseReading summary{padding:4px 0}.crossEnd{margin-top:20px;justify-content:flex-start}
+#practiceBrief,.drillRecap{padding:14px 16px;background:#eff8f3;border-radius:17px;font-size:14px;line-height:1.6;margin:12px 0;overflow-wrap:anywhere}
+#practiceBrief{scroll-margin-top:85px}#practiceBrief details{margin:9px 0}#practiceBrief summary{cursor:pointer}
+#practiceBrief label{display:flex;align-items:center;gap:12px}
+#practiceBrief[hidden]{display:none!important}
+@media(max-width:550px){#crossTabs button{font-size:13px}html[lang=en] #crossTabs{grid-template-columns:1fr 1fr}
+.crossEnd .jade{width:100%}#promisePanel{margin-top:0}.crossHeader{margin:16px 0}}
+@media(max-width:365px){#crossTabs{grid-template-columns:1fr 1fr}}

@@ -49,6 +49,11 @@ summary{color:#115f58;font-weight:560}
 details p{padding:3px 0}details b{color:#195e55;font-weight:600}
 .act{justify-content:space-between;gap:5px;flex-wrap:wrap;margin-top:9px}.act button,.act a{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#526f70;padding:6px 0}
 .act .on{color:#0b786a}
+.shareStory{display:inline-grid;place-items:center;margin:-6px -5px -6px auto;width:34px;height:34px;color:#55716c;border-radius:50%}
+.shareStory svg{width:17px;height:17px}
+.shareStory:hover{color:#08665b;background:#e8f5ed}
+#earlier:not([hidden]){display:block;margin:18px auto;color:#096859;background:#edf9f6;padding:12px 18px;border-radius:20px}
+.post{scroll-margin-top:70px}
 .thread{border-left:2px solid #dbebe7;padding:0 0 0 12px}
 .reply{padding:12px 0;border-top:1px solid var(--line);font-size:14px}
 #search{width:100%;border:0;background:#eaf0ef;padding:11px 15px;border-radius:18px;outline-color:#319f90;margin:0 0 12px}
@@ -137,6 +142,21 @@ dialog details{margin:14px 0}dialog a{display:block;margin:10px 0}
  #shelfAction svg{display:none}
  .draftActions button{padding:9px}
 }
+#lensBar{margin:7px 18px 2px;color:#55716c;font-size:13px}
+#lensBar>div,.replyModes{display:flex;gap:10px;align-items:center;justify-content:space-between}
+#lensBar select{font:inherit;color:#175c51;background:transparent;padding:8px;border:0}
+#lensBar small{display:block;padding:6px 0 7px;font-size:12px;line-height:1.55}
+.privateView .inlineSearch{display:none}
+#search.inlineSearch{display:block;width:calc(100% - 32px);margin:12px 16px 4px}
+.privateView #search.inlineSearch{display:none}
+.post .peerAngles{background:linear-gradient(105deg,#eef9f2,#f6faf8);color:#146657}
+.peerAngles p{display:flex;gap:8px;align-items:flex-start}
+.peerAngles b{background:#dbefe5;color:#116658;font-size:12px;border-radius:50%;text-align:center;line-height:21px;width:21px;flex:none}
+.replyModes{flex-wrap:wrap;gap:6px;justify-content:start}
+.replyModes button,.threadFlag,.pickReply{font-size:13px;color:#106c5e;padding:7px 9px;border-radius:12px}
+.replyModes button[aria-pressed=true],.threadFlag{background:#ddf4e9}
+.highlighted{border-radius:14px;background:#f0faf4;padding:12px;margin:8px auto}
+.threadFlag{margin:0 6px 6px 0}
 </style></head><body>
 <header><div><a href="/community" id="brand"><img src="/app/icon-192.png" alt=""><span id="name"></span></a><a id="return" href="https://baylabor.netlify.app/" rel="noreferrer"></a><button id="person" onclick="walletPage()"></button></div></header>
 <div class="frame">
@@ -162,7 +182,8 @@ dialog details{margin:14px 0}dialog a{display:block;margin:10px 0}
 <path d="M187 18l6 14 15 5-15 6-6 15-6-15-14-6 14-5Z" fill="#ffb858"/><circle cx="33" cy="107" r="6" fill="#ffc66a"/>
 </svg><h1 id="headline"></h1><p id="dek"></p><button id="ask" class="primary" onclick="writePost()"></button>
 </div>
-<nav id="tabs"></nav><div id="topics"></div><div id="feed"></div>
+<nav id="tabs"></nav><div id="topics"></div><div id="lensBar" hidden></div><div id="feed"></div>
+<button id="earlier" hidden onclick="earlierPosts()"></button>
 </main>
 <aside><input id="search" type="search"><section id="tools"></section><section id="headlines"></section><section id="sponsor" hidden></section></aside>
 </div><nav id="bottom"></nav><dialog id="modal"><div class="row"><h2 id="modalTitle"></h2><button onclick="modal.close()" aria-label="Close">✕</button></div><div id="panel"></div><p class="warn" id="message" role="status"></p></dialog><div id="status" role="status"></div>

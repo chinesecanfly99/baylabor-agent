@@ -25,7 +25,7 @@ router = APIRouter(prefix="/api/v3/worker/personal", include_in_schema=False)
 ALLOWED = frozenset("/api/v3/worker/" + route for route in (
     "consult", "consult-with-file", "paycheck-check", "paycheck-check/upload", "follow-up",
     "coach", "coach/turn", "coach/review", "career", "signing/check", "signing/cases",
-    "personal/disconnect",
+    "signing/compare", "personal/disconnect",
 ))
 LIFE = 1800
 _box = Fernet(Fernet.generate_key())

@@ -123,6 +123,7 @@ function startMobile(){
   navigator.serviceWorker.register('/sw.js',{scope:'/',updateViaCache:'none'}).catch(()=>{});
  }
  if(location.hash==='#contract')switchTab('paycheck');
+ if(location.hash==='#verify'){switchTab('paycheck');openCross()}
  if(location.hash==='#paycheck')openPayRecords();
  if(location.hash==='#coach'){switchTab('tools');selectStudio(false)}
  if(location.hash==='#offer')openJobs('offer');

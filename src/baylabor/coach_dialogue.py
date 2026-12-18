@@ -43,11 +43,20 @@ class Exchange(BaseModel):
     material: str = Field(default="", max_length=480)
 
 
+class Drill(BaseModel):
+    topic: Literal["salary","bonus","mobility","employer","overtime","growth","insurance",
+                   "competition","training","probation","exit","policy","blank"]
+    style: Literal["firm","friendly","delay","formal","open"] = "open"
+    excerpts: list[str] = Field(default_factory=list, max_length=4)
+    ask: str = Field(max_length=240)
+
+
 class Practice(BaseModel):
     dossier_id: str = Field(min_length=1, max_length=80)
     ui_lang: LANG = "zh-CN"
     use_live_llm: bool = False
     role: Literal["coach", "hr"] = "coach"
+    drill: Drill | None = None
     history: list[Exchange] = Field(default_factory=list, max_length=12)
 
 
@@ -171,6 +180,35 @@ def rules(req, message, material, hold, review):
                 t("你已经开始演练，下一步把情况变成一个具体请求。", "已開始演練，下一步把情況變成具體請求。", "You started rehearsing. Turn the situation into one clear request."))
     if hold:
         gap = t("资料尚未核清，先不要承诺总额。", "資料未核清，先不要承諾總額。", "Records are unresolved. Avoid committing to a total.")
+    if req.drill and not hold:
+        proof=t("录用通知、合同原文与书面回复","聘書、合約原文及書面回覆","Offer, contract and written reply")
+        goal={
+            "salary":t("分清固定工资和浮动收入","分清固定薪金和浮動收入","Separate base pay from variable pay"),
+            "bonus":t("确认奖金条件和发放时间","確認花紅條件及發放時間","Check bonus eligibility and payment dates"),
+            "employer":t("确认和谁签约、由谁发薪","確認簽約僱主及出糧單位","Identify the employer and payroll entity"),
+            "growth":t("确认轮岗去向和定岗条件","確認輪調去向及定崗條件","Clarify rotations and placement criteria"),
+            "insurance":t("查清福利生效和离职后的保留条件","查清福利何時生效及離職後保留條件","Check eligibility and vesting on exit"),
+            "mobility":t("确认常驻城市和异地安排","確認常駐城市及異地安排","Agree on the home base and travel expectations"),
+            "overtime":t("问清值班频率和补休安排","查詢當值頻率及補假安排","Check duty frequency and time off"),
+            "probation":t("确认转正要求和考核方法","確認轉正要求及考核方法","Clarify probation and performance criteria"),
+            "competition":t("了解离职后受限的工作范围","了解離職後受限的工作範圍","Clarify restrictions after employment"),
+            "training":t("问清培训费用和服务期限","問清培訓費用及服務期限","Check training costs and service commitments"),
+        }.get(req.drill.topic,t("核对入职前后的约定","核對入職前後的約定","Clarify the terms before signing"))
+        written=re.search(r"书面|書面|邮件|電郵|写明|列明|附件|in writing|written|email|annex",words,re.I)
+        if not written:
+            gap=t("还缺一份事后能对照的书面答复。","尚欠可供日後核對的書面回覆。","Ask for written terms you can check later.")
+            draft=t("可以把刚才讨论的具体条件写进确认邮件吗？","可否把剛討論的條件列入確認電郵？","Could you include the terms we discussed in a confirmation email?")
+        else:
+            strength=t("你已经把口头沟通推进到了书面核对。","你已提出以書面核實口頭內容。","You raised written confirmation.")
+            if not deadline:
+                gap=timing
+                draft=t("请问由谁跟进，签字前什么时候能收到书面答复？","請問由誰跟進，簽署前何時可收到書面回覆？","Who will follow up, and when can I expect the written reply before signing?")
+            elif not fallback:
+                gap=t("还没说明暂时改不了合同时怎么处理。","尚未說明暫時不能改合約時怎樣處理。","Propose an alternative if the contract cannot be changed yet.")
+                draft=t("如果合同暂时不能改，可以先把已确认的部分写进邮件吗？","若合約暫時不能改，可否先以電郵確認已同意的部分？","If the contract cannot change yet, could we email the agreed points first?")
+            else:
+                gap=t("最后再核实负责跟进的人和仍待审批的条件。","最後再確認負責人和仍待審批的條件。","Check the follow-up contact and which terms still need approval.")
+                draft=t("我整理一份确认清单，能否请负责人标明哪些已确定、哪些还在审批？","我整理一份清單，可否請負責人標明已確定及待審批的部分？","Could the person responsible mark which items on my list are approved and which are pending?")
     if review:
         return dict(goal=goal, strength=strength, gap=gap,
                     next_step=t("带上", "帶備", "Bring ") + proof + t("，请对方逐项确认。", "，請對方逐項確認。", " and ask for itemised confirmation."),
@@ -188,6 +226,22 @@ def rules(req, message, material, hold, review):
             draft = t("如果暂时无法提供全部明细，能否先确认双方没有分歧的项目，再约时间跟进？", "若暫時未能提供所有明細，可否先確認無分歧的項目，再約時間跟進？", "Could we first confirm the undisputed items and set a time to revisit the rest?")
         elif not deadline:
             draft = t("请问由谁跟进，我们能否约个时间一起复核？", "請問由誰跟進，可否約時間一起覆核？", "Who will follow up, and when could we review this together?")
+    if req.drill and not hold:
+        openings = {
+            "firm":t("合同都是统一版本，你最希望改哪一句？","合約是統一版本，你最想改哪一句？","We use a standard contract. Which clause matters most?"),
+            "friendly":t("你先放心入职，细节之后再聊可以吗？","你先安心入職，細節之後再談可以嗎？","Could we sort out the details after you start?"),
+            "delay":t("这个要等审批，你能先签再等答复吗？","這要等審批，你可否先簽再等回覆？","Approval takes time. Could you sign before we reply?"),
+            "formal":t("请指出录用通知与合同中需要核对的原句。","請指出聘書及合約中需核對的原句。","Which words in the offer and contract need clarifying?"),
+            "open":t("如果先确认一件事，你会选哪一项？","如果先確認一件事，你會選哪一項？","Which point should we confirm first?"),
+        }
+        if not req.history:
+            question=openings[req.drill.style]
+        elif not deadline:
+            question=t("我可以转给负责人，你希望何时收到回复？","我可轉交負責人，你希望何時收到回覆？","When would you like the manager to respond?")
+        elif not fallback:
+            question=t("若合同暂时改不了，你能接受什么替代方案？","若合約暫時改不了，你會接受甚麼替代方案？","What would work if we cannot amend the contract yet?")
+        else:
+            question=t("哪些内容需要我写进确认邮件？","哪些內容需要我寫入確認電郵？","What should I include in the confirmation email?")
     return dict(say=draft, question=question, tip=gap, evidence=proof)
 
 
@@ -249,6 +303,13 @@ async def respond(req, message="", source="", kind="", clipped=False, review=Fal
         )
         data = dict(region=dossier.get("jurisdiction", "UNSET"), style=req.role,
                     history=[x.model_dump() for x in req.history], user=message[:2000], excerpt=excerpt)
+        if req.drill:
+            data["drill"] = dict(topic=req.drill.topic, aim=req.drill.ask,
+                                 excerpts=[s[:220] for s in req.drill.excerpts])
+            system += (" This is a simulated pre-sign negotiation. Use the supplied issue and source excerpts. "
+                       "HR attitude: "+req.drill.style+". Adapt to the last request. Do not claim the employer "
+                       "agreed. In a review name a missed issue from these excerpts, if any. Never credit a "
+                       "simulated HR promise as a real outcome.")
         # Limit both response waiting time and provider socket time. Never retry a paid request.
         payload = vault.wrap_untrusted(vault.sanitize_and_mask(json.dumps(data, ensure_ascii=False)))
         limit = 7 if review else 3

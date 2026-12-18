@@ -64,7 +64,7 @@ async function analyzeJob(files=[],example='',home=false){
  data.append('progressive','true');data.append('focus',d.jobFocus||'balanced');
  if(!example&&!d.jobResume?.example)data.append('cv_tracks',Object.keys(d.jobResume?.signals||{}).join(','));
  for(const f of files)data.append('files',f,'file.'+f.name.split('.').pop());
- d.jobBusy=true;d.jobError='';d[mode==='offer'?'jobOffer':'jobResume']=null;drawJobs(d);
+ d.jobBusy=true;d.jobError='';d.scenario=null;d[mode==='offer'?'jobOffer':'jobResume']=null;drawJobs(d);
  try{
   const r=await workerFetch('/api/v3/worker/career',{method:'POST',body:data});
   if(!r.ok)throw Error();
@@ -123,7 +123,7 @@ function offerInsights(r,d){
  const ai=r.advice;
  const insight=ai?'<section class="aiReview"><h3>'+esc(ai.verdict)+'</h3><p>'+esc(ai.tradeoff)+'</p><div class="askLine">'+esc(ai.question)+'</div><button id="aiPractice">'+tr('拿这句去演练','拿這句練習','Practise this question')+'</button><details><summary>'+tr('原文依据','原文依據','Evidence')+'</summary>'+ai.evidence.map((x,i)=>'<p>'+('AB'[i])+' · '+esc(x)+'</p>').join('')+'</details></section>':'';
  const refs=(r.refs||[]).map(x=>'<a rel="noreferrer" target="_blank" href="'+esc(x.url)+'">'+esc(x.title)+' ↗</a>').join('');
- return insight+choiceReason(r,d)+intro+'<h3 class="consider">'+tr('还有哪些差异？','還有哪些差異？','Beyond the numbers')+'</h3>'+rows.map(([k,title,q])=>{
+ return insight+choiceReason(r,d)+jobScenarios(r,d)+intro+'<h3 class="consider">'+tr('还有哪些差异？','還有哪些差異？','Beyond the numbers')+'</h3>'+rows.map(([k,title,q])=>{
   const notes=r.items.map((item,i)=>{
    let v=item[k];
    if(k==='rate')v=item.rate?[item.currency+' '+item.rate+' / h · '+item.base+' × 12 ÷ ('+item.hours+' × 52)']:[tr('需要明确月薪和每周工时','需要月薪和每週工時','Need monthly salary and weekly hours')];
@@ -144,4 +144,19 @@ byId('jobText').onpaste=e=>{if(e.clipboardData.files.length){e.preventDefault();
 byId('jobs').ondragover=e=>e.preventDefault();
 byId('jobs').ondrop=e=>{e.preventDefault();if(e.dataTransfer.files.length)analyzeJob([...e.dataTransfer.files])};
 
-byId('jobResult').onclick=e=>{if(e.target.closest('#aiPractice'))practiceText(activePractice().jobOffer.advice.question);if(e.target.closest('#askDecision'))practiceText(byId('decisionQuestion').textContent)};
+byId('jobResult').onclick=e=>{
+ const d=activePractice(),r=d.jobOffer;
+ if(e.target.closest('#aiPractice'))practiceText(r.advice.question);
+ if(e.target.closest('#askDecision'))practiceText(byId('decisionQuestion').textContent);
+ const choice=e.target.closest('[data-case]');
+ if(choice){
+  d.scenario=choice.dataset.case;
+  byId('jobScenario').outerHTML=jobScenarios(r,d);
+  byId('jobScenario').querySelector('[aria-pressed=true]').focus({preventScroll:true});
+ }
+ if(e.target.closest('#scenarioDrill')){
+  const topic=byId('jobScenario').dataset.topic;
+  const refs=[...byId('jobScenario').querySelectorAll('.scenarioRef')].map(a=>a.textContent);
+  beginDrill({topic,job:true,excerpts:refs,sample:r.example},null,byId('scenarioAsk').textContent);
+ }
+};

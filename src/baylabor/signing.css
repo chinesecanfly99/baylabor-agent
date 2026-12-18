@@ -96,6 +96,13 @@
 #jobs .sayWhy h2,#jobs .aiReview h3{font-size:clamp(21px,4vw,26px);line-height:1.45;text-wrap:balance;margin:6px 0 10px}
 .sayWhy p,.aiReview p{font-size:16px;line-height:1.82;color:#25473e;margin-bottom:10px}
 .sayWhy{margin-bottom:22px}
+#jobScenario{padding:17px 0;border-top:1px solid #dce9e4;border-bottom:1px solid #dce9e4}
+#jobScenario>small{color:#497168;letter-spacing:.04em}
+#jobScenario h3{font-size:1.12rem;line-height:1.55;margin:8px 0}
+#jobScenario .scenarioTabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+#jobScenario .scenarioTabs button{padding:8px 12px;border-radius:20px;font-size:14px;color:#365b53;background:#f1f6f4;border:none}
+#jobScenario .scenarioTabs button[aria-pressed=true]{background:#0b665b;color:white}
+#jobScenario .scenarioRef{border-left:3px solid #a5d4c5;padding:3px 9px;margin:5px 0;color:#547067;overflow-wrap:anywhere;font-size:14px}
 #jobs .sayWhy summary{color:#087966;padding:6px 0}
 #jobs .considerRow li{margin:7px 0}
 #jobs .considerRow a{display:inline}

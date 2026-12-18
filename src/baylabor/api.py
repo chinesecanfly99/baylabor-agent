@@ -104,6 +104,7 @@ from .worker_archive import (
 from .worker_coach import run_worker_negotiation_coach
 from .coach_dialogue import router as coach_router
 from .signing import router as signing_router
+from .promises import router as promises_router
 from .work_news import router as news_router
 from .community import router as community_router
 from .careers import router as career_router
@@ -140,6 +141,7 @@ app.include_router(personal_ai.router)
 app.include_router(accounts.router)
 app.include_router(coach_router)
 app.include_router(signing_router)
+app.include_router(promises_router)
 app.include_router(news_router)
 app.include_router(community_router)
 app.include_router(career_router)

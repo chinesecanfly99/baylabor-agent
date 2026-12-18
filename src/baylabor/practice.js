@@ -23,7 +23,7 @@ function control(id,symbol,label,visible=true){
 }
 function repaintVoice(){
  const d=activePractice();if(!d)return;
- const count=d.coachTurns.length, busy=d.coachBusy||d.reviewBusy;
+ const count=d.coachTurns.length-(d.drillFrom||0), busy=d.coachBusy||d.reviewBusy;
  const stage=byId('studio');
  const phase=d.reviewBusy?'review':d.coachBusy?'thinking':playingLine?'speaking':phone?.paused?'paused':phone?'listening':'idle';
  const labels={
@@ -230,6 +230,7 @@ function setMaterial(file){
  d.coachFile=file;notePractice();drawMaterial(d);
 }
 function resetPractice(d){
+ d.drill=null;d.drillFrom=0;
  if(caseIsActive(d))stopCall();
  d.practiceRun=(d.practiceRun||0)+1;d.coachTurns=[];d.coachBusy=false;d.reviewBusy=false;
  d.coachFile=null;d.pendingCoach=null;d.review=null;d.failedLine=null;d.endAfter=false;d.readingFile=false;
@@ -244,6 +245,7 @@ function modeName(mode){
 }
 function renderCoachFeed(d){
  if(!caseIsActive(d))return;
+ paintDrill(d);
  const feed=byId('coachFeed'),turns=d.coachTurns;
  feed.hidden=!turns.length&&!d.pendingCoach;
  const entries=turns.map((x,i)=>{
@@ -273,8 +275,9 @@ function renderCoachFeed(d){
  if(d.failedLine&&!byId('coachInput').value){byId('coachInput').value=d.failedLine;d.failedLine=null}
 }
 function practicePayload(d){
- return {dossier_id:d.dossier_id,role:d.practiceRole||'coach',use_live_llm:!!(hasProvider&&d.optIn),ui_lang:currentLang,
- history:d.coachTurns.slice(-12).map(t=>({user:t.user.slice(0,800),coach:t.speech.slice(0,450),material:(t.preview||'').slice(0,480)}))};
+ return {dossier_id:d.dossier_id,role:d.practiceRole||'coach',use_live_llm:!!(hasProvider&&d.optIn&&!d.drill?.sample),ui_lang:currentLang,
+ drill:d.drill?.payload||null,
+ history:d.coachTurns.slice(d.drillFrom||0).slice(-12).map(t=>({user:t.user.slice(0,800),coach:t.speech.slice(0,450),material:(t.preview||'').slice(0,480)}))};
 }
 function sameRun(d,run){return localDossiers[d.dossier_id]===d&&d.practiceRun===run}
 function showPracticeError(code){
@@ -342,7 +345,8 @@ function renderReview(d){
   ${forumLink('coach',tr('到论坛交流谈判经验','到論壇交流談判經驗','Discuss negotiation'))}<div class="recapActions"><button onclick="speakReply(activePractice().review,true)">${glyph('sound')}${tr('听重点','聽重點','Listen')}</button>
   <button onclick="copyReview()">${tr('复制复盘','複製重溫','Copy review')}</button>
   <button onclick="continuePractice()">${tr('再练一句','再練一句','Practice again')}</button>
-  ${hasProvider&&r.mode!=='live'&&r.mode!=='verify'&&!d.isSampleDemo?'<button onclick="aiReview()">'+tr('AI 深入复盘','AI 深入重溫','AI review')+'</button>':''}</div>`;
+  ${hasProvider&&r.mode!=='live'&&r.mode!=='verify'&&!d.isSampleDemo&&!d.drill?.sample?'<button onclick="aiReview()">'+tr('AI 深入复盘','AI 深入重溫','AI review')+'</button>':''}</div>`;
+ if(d.drill&&r.mode!=='verify')out.insertAdjacentHTML('beforeend',drillRecap(d,r));
 }
 function continuePractice(){
  stopSpeaking();
@@ -361,7 +365,7 @@ async function finishPractice(force=false){
  const d=activePractice();if(d.reviewBusy)return;
  stopCall();
  if(d.coachBusy){d.endAfter=true;return}
- if(!d.coachTurns.length)return;
+ if(d.coachTurns.length<=(d.drillFrom||0))return;
  const show=()=>byId('recap').scrollIntoView({block:'start',behavior:lowMotion()?'instant':'smooth'});
  if(d.review&&!force){show();return}
  const epoch=voiceEpoch,run=d.practiceRun,body=practicePayload(d);

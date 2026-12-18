@@ -15,6 +15,7 @@ function signingCopy(){
  };
 }
 function practiceText(value){
+ if(activePractice().drill)exitDrill();
  const el=byId('coachInput');
  if(el.value&&!confirm(tr('替换当前演练草稿？','取代現有演練草稿？','Replace the practice draft?')))return;
  el.value=value;switchTab('tools');selectStudio(false);el.focus({preventScroll:true});el.scrollIntoView({block:'center'});
@@ -25,7 +26,8 @@ function openPayRecords(){
 }
 function paintSigning(d){
  const report=byId('signReport'),x=d.signing,busy=!!d.signBusy;
- byId('signStart').hidden=!!x;report.hidden=!x;
+ byId('signStart').hidden=!!x||!!d.crossOpen;report.hidden=!x||!!d.crossOpen;
+ paintCross(d);
  byId('payRecords').hidden=!(x?.pay||d.lastPaycheckObj||Object.keys(d.paychecks||{}).length||byId('payRecords').open);
  text('payEntry',tr('已有工资单？展开核对和月度记录','已有糧單？展開核對及每月紀錄','Have a payslip? Check pay and monthly records'));
  text('signTitle',tr('签字前，先看看这份合同','簽署前，先看看這份合約','Before you sign'));
@@ -46,7 +48,7 @@ function paintSigning(d){
  const [title,note,hr]=dict[topic];
  return `<article class="termPoint"><small>${priority?tr('优先确认','優先確認','Check first'):tr('核对细节','核對細節','Details')} · ${tr('提取文本第 '+line+' 行','擷取文字第 '+line+' 行','Extracted line '+line)}</small><h3>${title}</h3>
  <blockquote>${esc(quote)}</blockquote><p>${note}</p><div class="askLine">${hr}</div>
- <div class="minorActions"><button onclick="copyPlainText(signingCopy().${topic}[2])">${copy}</button><button onclick="practiceText(signingCopy().${topic}[2])">${ask} →</button></div>
+ <div class="minorActions"><button onclick="copyPlainText(signingCopy().${topic}[2])">${copy}</button><button onclick="beginDrill(activePractice().signing.items[${i}])">${ask} →</button></div>
  <div id="caseFor${i}" class="caseFor"></div></article>`;
  }).join('');
  const title=x.items.length?tr('签前建议问清 '+x.items.length+' 件事','簽前建議問清 '+x.items.length+' 件事',x.items.length+' points to clarify'):tr('这段文字没匹配到重点条款','這段文字未配對到重點條款','No matching terms in this text');
@@ -57,7 +59,7 @@ function paintSigning(d){
  ${x.missing.length?'<p class="scope">'+tr('在这段文字中还没看到这些内容，请对照完整文件核实。','在這段文字中未見以下內容，請對照完整合約。','Not detected here. Check the complete document for these details.')+' '+x.missing.map(f=>fields[f]).join(' · ')+'</p>':''}
  ${forumLink('contract',tr('看看大家怎么处理','看看大家怎樣處理','Discuss contract terms'))}
  <button class="soft" onclick="openStory()">${tr('整理为私密经历草稿','整理為私人經歷草稿','Draft a private story')}</button>`;
- displayCases(d);paintInsight(x);
+ report.prepend(crossEntry(d));displayCases(d);paintInsight(x);
 }
 function paintInsight(x){
  const box=byId('termInsight');if(!box||activePractice().signing!==x)return;
@@ -69,7 +71,7 @@ function paintInsight(x){
  }
  const b=x.brief;
  box.innerHTML='<strong>'+tr('小湾 · AI 提醒','小灣 · AI 提醒','AI review')+'</strong><blockquote>'+esc(b.quote)+'</blockquote><p>'+esc(b.risk)+'</p><p>'+esc(b.ask)+'</p><button class="soft">'+tr('带着这句去演练','帶這句去演練','Practise this question')+' →</button>';
- box.querySelector('button').onclick=()=>practiceText(b.ask);
+ box.querySelector('button').onclick=()=>{const item=x.items.find(a=>a.quote.includes(b.quote));if(item)beginDrill(item,null,b.ask);else practiceText(b.ask)};
 }
 function clearSigning(){
  const d=activePractice();d.signJob=(d.signJob||0)+1;d.signing=null;d.signError='';byId('contractText').value='';byId('payRecords').open=false;paintSigning(d);if(byId('view-paycheck').classList.contains('show'))window.scrollTo(0,0);
@@ -96,6 +98,7 @@ async function checkSigning(file=null,example=''){
    if(d.signJob!==id||localDossiers[d.dossier_id]!==d)return;
    if(x){x.engine=report.engine;x.brief=report.brief;paintInsight(x);return}
    x=report;x.sample=!!example;x.refs={};x.pending=new Set();d.signing=x;
+   if(!example)x.original=file||value;
    if(!example&&!file&&caseIsActive(d))input.value='';
    if(!example&&!d.messages.length&&!d.title){d.title=tr('签约前查合同','簽約前查合約','Contract check');renderDossierList()}
    d.signBusy=false;
@@ -132,14 +135,15 @@ function displayCases(d){
  box.textContent=(x.region_inferred?tr('按文中线索 · ','按文中線索 · ','From text · '):'')+(region==='HK'?tr('香港公开案例选编，未联网搜索','香港公開個案選編，未連線搜尋','Hong Kong selected references only'):tr('内地 · 最高人民法院公开资料','內地 · 最高人民法院公開資料','Mainland China · Supreme People’s Court'));
  x.items.forEach(({topic},i)=>{
   const host=byId('caseFor'+i),item=x.refs[topic];if(!host||topic==='blank')return;
-  if(x.pending.has(topic)){host.textContent=tr('正在找相关案例…','正在搜尋相關案例…','Looking for cases…');return}
+  if(x.pending.has(topic)){host.innerHTML=caseNote(region,topic, x.items[i].quote)+tr('正在找相关案例…','正在搜尋相關案例…','Looking for cases…');return}
   const go='<button onclick="lookupCases(\''+region+'\',activePractice(),\''+topic+'\')">'+tr('查相关案例','查相關案例','Look up cases')+'</button>';
-  if(!item){host.innerHTML=go;return}
+  if(!item){host.innerHTML=caseNote(region,topic,x.items[i].quote)+go;return}
   const how=item.model?tr('AI 选词','AI 選詞','AI term'):tr('关键词','關鍵詞','Keyword');
   const state={unavailable:tr('本次联网查询未完成','今次未能連線搜尋','Search unavailable'),reference:'',live:tr('已检索','已搜尋','Searched'),cached:tr('近期检索缓存','近期搜尋快取','Cached search')}[item.state];
   host.innerHTML='<small>'+[item.keyword?how+' · '+esc(item.keyword):'',state,item.checked?new Date(item.checked).toLocaleTimeString():'' ].filter(Boolean).join(' · ')+'</small>'+
    item.cases.map(c=>`<a target="_blank" rel="noopener noreferrer" href="${esc(c.url)}"><small>${c.source==='reference'?tr('选编案例','選編個案','Selected reference'):tr('检索结果','搜尋結果','Search result')} · ${esc(c.date)}</small>${esc(c.title)} ↗</a>`).join('')+
    (item.cases.length?'':'<div>'+tr('暂无可核验的相关案例。','暫無可核實的相關個案。','No verified match available.')+'</div>')+(item.state==='unavailable'?go:'');
+  host.insertAdjacentHTML('afterbegin',caseNote(region,topic,x.items[i].quote));
  });
 }
 byId('signFile').onchange=e=>{const file=e.target.files[0];e.target.value='';if(file)checkSigning(file)};

@@ -62,20 +62,36 @@ def numbers(source):
     hrs=r"(?:(?:每[周週]|一[周週]|[周週]工[时時]|weekly hours)\s*(?:实际|實際|工作|平均|约|約|[：:])*\s*(\d{1,3}(?:\.\d+)?)\s*(?:小[时時]|時|时|hours?|h)|(\d{1,3}(?:\.\d+)?)\s*(?:hours?|h)\s*(?:per |a |/)\s*week)"
     amounts=set()
     for m in re.finditer(pay,source,re.I):
-        if re.match(r"\s*[-~至到—]+",source[m.end():]) or re.search(r"试用期|試用期|probation",source[max(0,m.start()-8):m.start()],re.I):
+        if (len(m[1])>16 or re.match(r"\s*元?\s*(?:[-~至到—–～]|以上|左右|起|以下|to\s*\d|and up)",source[m.end():],re.I)
+            or re.search(r"试用期|試用期|probation|最高|上限|税后|稅後|综合|綜合|up to|after tax|net\s*$",source[max(0,m.start()-14):m.start()],re.I)):
             continue
         scale={"k":1000,"万":10000,"萬":10000}.get(m[2].lower(),1)
         amounts.add(Decimal(m[1].replace(",",""))*scale)
-    hours={Decimal(m[1] or m[2]) for m in re.finditer(hrs,source,re.I)}
+    hours={Decimal(m[1] or m[2]) for m in re.finditer(hrs,source,re.I)
+           if len(m[1] or m[2])<9 and not re.search(r"[\d.]\s*[-~至到—–～]\s*$",source[:m.start()])}
     base=amounts.pop() if len(amounts)==1 else None
     week=hours.pop() if len(hours)==1 else None
-    if base is not None and not 0<base<=10_000_000:
+    if base is not None and not 100<=base<=10_000_000:
         base=None
     if week is not None and not 0<week<=168:
         week=None
-    currency="HKD" if re.search("港元|港币|港幣|HKD",source,re.I) else "CNY" if re.search("人民币|人民幣|CNY|RMB|元|￥",source,re.I) else ""
+    hk = bool(re.search(r"港元|港币|港幣|HKD|HK\$",source,re.I))
+    cn = bool(re.search(r"人民币|人民幣|CNY|RMB|[¥￥]",source,re.I))
+    currency="HKD" if hk else "CNY" if cn or "元" in source else ""
+    if (hk and cn) or re.search(r"USD|SGD|EUR|CAD|AUD|美[元金]|[欧歐]元|日元|[€£]|(?<!HK)\$",source,re.I):
+        currency, base="",None
     rate=(base*12/(week*52)).quantize(Decimal(".01"),rounding=ROUND_HALF_UP) if base and week else None
     return dict(base=base,hours=week,currency=currency,rate=rate)
+
+
+SCENARIOS = {
+    "employer":r"外包|第三方|派遣|转编|轉編|转直签|轉直簽|outsourc|agency hire|contractor",
+    "bonus":r"绩效|績效|[浮变變][动動]|年[终終]|花[红紅]|1[3-9]\s*薪|bonus|variable pay",
+    "growth":r"管培|[轮輪][岗崗]|定[岗崗]|[转轉][岗崗]|rotation|trainee|placement",
+    "overtime":r"值班|跨[时時][区區]|待命|大小周|夜班|on.call|time zones?|night shift",
+    "mobility":r"出差|外派|常[驻駐]|[驻駐][场場]|异地|異地|business travel|relocat",
+    "insurance":r"年金|企[业業]退休金|授予|[归歸][属屬]|[股期][权權]|pension|vesting|RSUs?",
+}
 
 
 def extract_offer(source):
@@ -85,7 +101,15 @@ def extract_offer(source):
         found[k]=list(dict.fromkeys(s.strip()[:115] for s in fragments if re.search(pat,s,re.I)))[:5]
     brand="state" if re.search("央企|国企|國企|国有|國有",source) else "foreign" if re.search("外企|外资|外資|multinational",source,re.I) else "tech" if re.search("大厂|大廠|互联网|互聯網|big tech",source,re.I) else ""
     found["benefits"]=list(dict.fromkeys(s.strip()[:135] for s in fragments if re.search(DIM["benefits"],s,re.I)))[:16]
-    return dict(**found,**numbers(source),brand=brand,skills=match_signals(source))
+    scenarios={}
+    for topic,pattern in SCENARIOS.items():
+        for part in fragments:
+            m=re.search(pattern,part,re.I)
+            if not m or re.search(r"(?:[非無无不未免]|不需要|不用|无需|無須|\bno\b|\bnot\b)\s*(?:[经經]常|安排|需要|是)?\s*$",part[:m.start()],re.I):
+                continue
+            scenarios[topic]=part[max(0,m.start()-45):m.end()+50].strip()
+            break
+    return dict(**found,**numbers(source),brand=brand,skills=match_signals(source),scenarios=scenarios)
 
 
 async def recommend(signals, lang, excerpt):
@@ -229,7 +253,11 @@ async def career(mode: Literal["resume","offer"]=Form("resume"),text:str=Form(""
         sources.append(content)
         clipped|=part
     if not sources and mode=="offer":
-        split=re.split(r"(?:^|[\n,，;；。或和\s])(?:offer\s*)?[AB甲乙][：:、.）)\s]+|\s+(?:vs\.?|对比|對比)\s+|\n\s*\n",text,flags=re.I)
+        # Headed offers may each contain several paragraphs, including notes from HR.
+        heading=r"(?:^|[\n,，;；。或和\s])(?:offer\s*)?[AB甲乙][：:、.）)]+"
+        split=re.split(heading,text,flags=re.I)
+        if len(split)<3:
+            split=re.split(r"(?:^|[\n,，;；。或和\s])(?:offer\s*)?[AB甲乙][：:、.）)\s]+|\s+(?:vs\.?|对比|對比)\s+|\n\s*\n",text,flags=re.I)
         sources=[v.strip() for v in split if v.strip()]
         if len(sources)>2:
             raise HTTPException(422,"count")

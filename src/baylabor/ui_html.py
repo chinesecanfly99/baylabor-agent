@@ -216,6 +216,7 @@ __WORKER_CSS__
 __SIDEBAR_CSS__
 __PRACTICE_CSS__
 __SIGNING_CSS__
+__CROSS_CSS__
 __PERSONAL_CSS__
 </style>
 </head>
@@ -2336,6 +2337,7 @@ async function toggleSaveConsent(){
 }
 
 async function clearAllPersonalData(){
+  clearCrossPreference();
   personalAI.reset();
   const items=Object.values(localDossiers);
   const localOk=items.map(forgetText).every(Boolean);
@@ -2426,6 +2428,8 @@ __PUBLIC_CODES_JS__
 __SIDEBAR_JS__
 __PRACTICE_JS__
 __SIGNING_JS__
+__CROSS_JS__
+__CASES_JS__
 __LIBRARY_JS__
 __GUIDE_JS__
 __DECISIONS_JS__
@@ -2445,6 +2449,8 @@ if(location.pathname.replace(/\/$/,"")==="/guides")switchTab("knowledge");
 CONSOLE_HTML = _CONSOLE_HTML_TEMPLATE.replace("__UI_I18N_JS__", UI_I18N_JS)
 
 for slot, filename in (("__PERSONAL_HTML__", "personal_ai.html"), ("__PERSONAL_CSS__", "personal_ai.css"),
+                       ("__CROSS_JS__", "promises.js"), ("__CASES_JS__", "case_notes.js"),
+                       ("__CROSS_CSS__", "promises.css"),
                        ("__PERSONAL_JS__", "personal_ai.js"), ("__SIGNING_HTML__", "signing.html"), ("__SIGNING_CSS__", "signing.css"),
                        ("__SIGNING_JS__", "signing.js"), ("__LIBRARY_JS__", "library.js"), ("__GUIDE_JS__", "guide.js"), ("__DECISIONS_JS__", "decisions.js"), ("__CAREERS_JS__", "careers.js"),
                        ("__PRACTICE_HTML__", "practice.html"), ("__PRACTICE_CSS__", "practice.css"),
