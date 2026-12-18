@@ -1,0 +1,32 @@
+/* Shared consumer surfaces. Keep the shield, mascot and positive states in jade. */
+:root {
+  --bg: #f6f8fc;
+  --card: #fff;
+  --navy: #112342;
+  --ink: #1c293c;
+  --copy: #374355;
+  --muted: #4e5c70;
+  --soft: #59687c;
+  --border: #dce3ed;
+  --divider: #e5e9f0;
+  --control: #f3f5f9;
+  --action: #245bdc;
+  --action-hover: #1846b6;
+  --link: #224fbd;
+  --selected: #e6eeff;
+  --tint: #f0f5ff;
+  --focus: #577ce1;
+  --voice: #6547c4;
+  --voice-soft: #f0edff;
+  --success: #08705c;
+  --success-soft: #e2f6ef;
+  --cta-shadow: 0 4px 12px #234fbe24;
+  --hero-bg:
+    radial-gradient(ellipse at 14% 62%, #e2f0ff 0%, transparent 57%),
+    radial-gradient(ellipse at 89% 45%, #f0ecff 0%, transparent 54%),
+    linear-gradient(170deg, #fff 8%, #f6f9ff 70%, #fbfcff);
+  accent-color: var(--action);
+}
+::selection { background: #d4e3ff; color: var(--navy); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+input::placeholder, textarea::placeholder { color: var(--soft); opacity: 1; }

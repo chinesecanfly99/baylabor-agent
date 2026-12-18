@@ -29,7 +29,7 @@ _CONSOLE_HTML_TEMPLATE = r"""<!doctype html>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="base-uri 'none'; object-src 'none'; connect-src 'self'; form-action 'self'; frame-src 'none'; worker-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; script-src 'unsafe-inline' 'self'; script-src-elem 'self' 'sha256-__APP_HASH__'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#106e60">
+<meta name="theme-color" content="#f6f8fc">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="湾劳智核">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -49,9 +49,9 @@ _CONSOLE_HTML_TEMPLATE = r"""<!doctype html>
 <link rel="apple-touch-icon" sizes="180x180" href="/app/icon-180.png">
 <title>BayLabor Guard 湾劳智核 v3.7 — 个人 AI 劳动权益顾问</title>
 <style>
+__PALETTE_CSS__
   :root{
-    --bg:#f4f7fb; --card:#ffffff; --ink:#0f172a; --muted:#475569; --soft:#64748b; --border:#e2e8f0;
-    --navy:#0f172a; --teal:#0f766e; --teal-mid:#0d9488; --teal-soft:#ecfdf5; --teal-bd:#99f6e4;
+    --teal:var(--success); --teal-mid:#0d9488; --teal-soft:var(--success-soft); --teal-bd:#99f6e4;
     --blue:#2563eb; --blue-dark:#1d4ed8; --blue-soft:#eff6ff; --blue-bd:#bfdbfe;
     --amber:#b45309; --amber-soft:#fffbeb; --amber-bd:#fcd34d;
     --rose:#be123c; --rose-soft:#fff1f2; --rose-bd:#fda4af;
@@ -130,7 +130,7 @@ _CONSOLE_HTML_TEMPLATE = r"""<!doctype html>
   .file-bar{display:none;align-items:center;justify-content:space-between;background:var(--teal-soft);border:1px solid var(--teal-bd);color:var(--teal);padding:5px 9px;border-radius:8px;font-size:12px;margin-bottom:6px;gap:6px;overflow-wrap:anywhere}
   .comp-row{display:flex;gap:6px;align-items:flex-end}
   .comp-row textarea{flex:1;resize:none;border:1px solid #cbd5e1;border-radius:10px;padding:8px 10px;font:inherit;font-size:13px;min-height:42px;max-height:110px;min-width:0}
-  .comp-row textarea:focus{outline:none;border-color:var(--teal);box-shadow:0 0 0 3px rgba(13,148,136,.12)}
+  .comp-row textarea:focus{outline:none;border-color:var(--focus);box-shadow:0 0 0 3px #245bdc1a}
 
   .cards-col{max-height:620px;overflow-y:auto;padding:11px 13px;display:flex;flex-direction:column;gap:11px}
   .rcard{background:#fff;border:1px solid var(--border);border-radius:12px;padding:12px 13px;overflow-wrap:anywhere;word-break:break-word;min-width:0}
@@ -146,7 +146,7 @@ _CONSOLE_HTML_TEMPLATE = r"""<!doctype html>
   .quick-choice-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
 
   .btn{padding:7px 12px;border:0;border-radius:8px;font-weight:700;cursor:pointer;font-size:12.5px;display:inline-flex;align-items:center;gap:5px;transition:.15s;max-width:100%;white-space:normal;text-align:left}
-  .btn-teal{background:var(--teal);color:#fff} .btn-teal:hover{background:#115e59}
+  .btn-teal{background:var(--action);color:#fff} .btn-teal:hover{background:var(--action-hover)}
   .btn-blue{background:var(--blue);color:#fff} .btn-blue:hover{background:var(--blue-dark)}
   .btn-rose{background:var(--rose);color:#fff} .btn-rose:hover{background:#9f1239}
   .btn-ghost{background:#f1f5f9;color:#1e293b;border:1px solid #cbd5e1} .btn-ghost:hover{background:#e2e8f0}
@@ -159,7 +159,7 @@ _CONSOLE_HTML_TEMPLATE = r"""<!doctype html>
   .fld{margin-bottom:8px;min-width:0}
   .fld label{display:block;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:3px}
   .inp{width:100%;padding:7px 9px;border:1px solid #cbd5e1;border-radius:8px;font:inherit;font-size:12.8px;background:#fff}
-  .inp:focus{outline:none;border-color:var(--teal)}
+  .inp:focus{outline:none;border-color:var(--focus)}
   .tbl-wrap{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:7px}
   table{width:100%;border-collapse:collapse;font-size:12px}
   th,td{padding:6px 8px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}
@@ -2448,7 +2448,8 @@ if(location.pathname.replace(/\/$/,"")==="/guides")switchTab("knowledge");
 
 CONSOLE_HTML = _CONSOLE_HTML_TEMPLATE.replace("__UI_I18N_JS__", UI_I18N_JS)
 
-for slot, filename in (("__PERSONAL_HTML__", "personal_ai.html"), ("__PERSONAL_CSS__", "personal_ai.css"),
+for slot, filename in (("__PALETTE_CSS__", "palette.css"),
+                       ("__PERSONAL_HTML__", "personal_ai.html"), ("__PERSONAL_CSS__", "personal_ai.css"),
                        ("__CROSS_JS__", "promises.js"), ("__CASES_JS__", "case_notes.js"),
                        ("__CROSS_CSS__", "promises.css"),
                        ("__PERSONAL_JS__", "personal_ai.js"), ("__SIGNING_HTML__", "signing.html"), ("__SIGNING_CSS__", "signing.css"),

@@ -1,41 +1,41 @@
-#personalAI{width:100%;margin:2px 0 20px;padding:clamp(17px,3vw,26px);background:linear-gradient(115deg,#f4fcf8,#fff 55%);border:1px solid #d5e8e2;border-radius:23px;color:#163932;box-shadow:0 5px 24px #0e614306;text-align:left;font-size:15px;line-height:1.58}
+#personalAI{width:100%;margin:2px 0 20px;padding:clamp(17px,3vw,26px);background:linear-gradient(115deg,#f5f8ff,#fff 55%);border:1px solid var(--border);border-radius:23px;color:var(--ink);box-shadow:0 5px 24px #0e614306;text-align:left;font-size:15px;line-height:1.58}
 #personalAI [hidden],#pkStatus:empty{display:none!important}
-#personalAI button{font:inherit;cursor:pointer;border:0;background:none;color:#116759;padding:0}
+#personalAI button{font:inherit;cursor:pointer;border:0;background:none;color:var(--link);padding:0}
 #personalAI button:disabled{cursor:wait;opacity:.65}
 #personalAI .pkTop,.pkActive,.pkInput,.pkKeyHead,.pkAgree{display:flex;align-items:center;gap:10px}
 #personalAI .pkTop{flex-wrap:wrap}
-#personalAI .pkTop i,#personalAI #pkEye{display:grid;place-items:center;width:36px;height:36px;border-radius:13px;background:#dff4eb;color:#0b7264}
+#personalAI .pkTop i,#personalAI #pkEye{display:grid;place-items:center;width:36px;height:36px;border-radius:13px;background:var(--selected);color:var(--link)}
 #personalAI svg{width:21px;height:21px}
 #personalAI h2{font-size:19px;margin:0;font-weight:670;letter-spacing:-.35px}
-#pkState{margin-left:auto;background:#eef3f2;color:#50645e;border-radius:16px;font-size:12px;padding:3px 10px}
+#pkState{margin-left:auto;background:var(--control);color:var(--muted);border-radius:16px;font-size:12px;padding:3px 10px}
 #personalAI[data-linked=true] #pkState{background:#d8f6e9;color:#0c6958}
-#personalAI p{margin:10px 0 16px;color:#526c66;font-size:14px}
+#personalAI p{margin:10px 0 16px;color:var(--muted);font-size:14px}
 #personalAI .pkFields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:12px}
-#personalAI .pkDetail{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 10px;margin:8px 0 0;font-size:12px;color:#516e67;overflow-wrap:anywhere}
-#personalAI .pkDetail code{font:inherit;font-variant-numeric:tabular-nums;color:#1d5148}
-#personalAI .pkDetail a{color:#086c5d;margin-left:auto;text-decoration:none}
+#personalAI .pkDetail{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 10px;margin:8px 0 0;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+#personalAI .pkDetail code{font:inherit;font-variant-numeric:tabular-nums;color:var(--copy)}
+#personalAI .pkDetail a{color:var(--link);margin-left:auto;text-decoration:none}
 #pkCustomBox{display:block;margin-top:10px}
-#personalAI #pkCustom{margin-top:5px;font:inherit;font-size:16px;padding:0 12px;height:46px;width:100%;min-width:0;border:1px solid #cbdfda;border-radius:13px;background:white;color:#183a35}
-#personalAI #pkCustom:focus-visible{outline:2px solid #118472;outline-offset:1px}
+#personalAI #pkCustom{margin-top:5px;font:inherit;font-size:16px;padding:0 12px;height:46px;width:100%;min-width:0;border:1px solid var(--border);border-radius:13px;background:white;color:var(--ink)}
+#personalAI #pkCustom:focus-visible{outline:2px solid var(--action);outline-offset:1px}
 #pkId:empty{display:none}
-#personalAI .pkAnalysis{display:flex;align-items:flex-start;gap:10px;background:#eef8f4;padding:11px 13px;margin-top:12px;border-radius:14px;cursor:pointer}
+#personalAI .pkAnalysis{display:flex;align-items:flex-start;gap:10px;background:var(--tint);padding:11px 13px;margin-top:12px;border-radius:14px;cursor:pointer}
 #personalAI .pkAnalysis small{margin-top:2px;font-weight:400}
 #personalAI label{font-size:14px;font-weight:570;min-width:0}
 #personalAI .pkKeyHead{margin:15px 0 5px;justify-content:space-between}
-#pkHelp{color:#086c5d;text-decoration:none;font-size:13px}
-#personalAI select,#personalAI .pkInput{height:48px;border-radius:13px;border:1px solid #cbdfda;background:#fff;padding:0 12px;width:100%;font:inherit;font-size:16px;color:#183a35}
+#pkHelp{color:var(--link);text-decoration:none;font-size:13px}
+#personalAI select,#personalAI .pkInput{height:48px;border-radius:13px;border:1px solid var(--border);background:#fff;padding:0 12px;width:100%;font:inherit;font-size:16px;color:var(--ink)}
 #personalAI select{display:block;margin-top:5px;font-size:15px}
 #personalAI .pkInput{padding-right:2px}
-#personalAI .pkInput:focus-within{outline:2px solid #118472;outline-offset:1px}
-#personalAI #pkSecret{flex:1;background:none;min-width:0;width:100%;color:#183a35;font:inherit;border:0;padding:0;outline:0;box-shadow:none}
+#personalAI .pkInput:focus-within{outline:2px solid var(--action);outline-offset:1px}
+#personalAI #pkSecret{flex:1;background:none;min-width:0;width:100%;color:var(--ink);font:inherit;border:0;padding:0;outline:0;box-shadow:none}
 #pkSecret::-ms-reveal,#pkSecret::-ms-clear{display:none}
-#personalAI #pkEye{width:44px;height:44px;flex:none;background:none;color:#42665e}
-#personalAI #pkEye[aria-pressed=true]{color:#086958;background:#e9f6ef}
-#personalAI small{display:block;font-size:13px;line-height:1.6;color:#516e67;margin-top:7px}
-#personalAI .pkAgree{align-items:flex-start;line-height:1.6;font-weight:400;font-size:14px;margin:15px 0;color:#315952;cursor:pointer}
-#personalAI input[type=checkbox]{flex:none;accent-color:#096e62;width:18px;height:18px;margin:2px 0}
-#personalAI .pkPrimary{background:#086f60;color:white;min-height:46px;border-radius:14px;padding:9px 24px;font-weight:620}
-#personalAI .pkPrimary:hover{background:#05594d}
+#personalAI #pkEye{width:44px;height:44px;flex:none;background:none;color:var(--muted)}
+#personalAI #pkEye[aria-pressed=true]{color:#086958;background:var(--tint)}
+#personalAI small{display:block;font-size:13px;line-height:1.6;color:var(--muted);margin-top:7px}
+#personalAI .pkAgree{align-items:flex-start;line-height:1.6;font-weight:400;font-size:14px;margin:15px 0;color:var(--copy);cursor:pointer}
+#personalAI input[type=checkbox]{flex:none;accent-color:var(--link);width:18px;height:18px;margin:2px 0}
+#personalAI .pkPrimary{background:var(--action);color:white;min-height:46px;border-radius:14px;padding:9px 24px;font-weight:620}
+#personalAI .pkPrimary:hover{background:var(--action-hover)}
 #personalAI .pkActive{justify-content:space-between;border-radius:15px;background:#ecf8f2;padding:14px;flex-wrap:wrap;overflow-wrap:anywhere}
 #personalAI #pkDisconnect{color:#a3342b;background:white;min-height:42px;padding:0 15px;border-radius:13px}
 #personalAI #pkStatus{margin:13px 0 0;color:#a44228}

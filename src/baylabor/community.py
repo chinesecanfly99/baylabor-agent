@@ -459,7 +459,10 @@ def material(uid:str,req:Request,response:Response):
 def community_page(req:Request):
     def asset(name):
         return Path(__file__).with_name(name).read_text(encoding="utf-8")
-    page=asset("community.html").replace("__LIBRARY__",asset("library.js")).replace("__FORUM__",asset("discussion.js")+"\n"+asset("forum.js"))
+    page=(asset("community.html")
+          .replace("__PALETTE_CSS__",asset("palette.css"))
+          .replace("__LIBRARY__",asset("library.js"))
+          .replace("__FORUM__",asset("discussion.js")+"\n"+asset("forum.js")))
     space=(accounts.account(req) or "guest")[:16]
     page=page.replace("<body>",'<body data-space="'+html_escape(space,quote=True)+'">',1)
     return HTMLResponse(page,headers={"Referrer-Policy":"no-referrer","Cache-Control":"no-store",

@@ -1,81 +1,84 @@
-#signing,#guideStream,#communityBody,#storyDraft,#jobs{color:#163830;font-size:15px;line-height:1.65;overflow-wrap:anywhere}
+#signing,#guideStream,#communityBody,#storyDraft,#jobs{color:var(--ink);font-size:15px;line-height:1.65;overflow-wrap:anywhere}
 #signing,#view-knowledge .wrap,#view-tools .wrap,#jobs{max-width:760px;margin:auto}
 #signing [hidden],#jobs [hidden],#view-knowledge [hidden],#payRecords[hidden]{display:none!important}
 #signStart{text-align:center;margin:clamp(30px,9vh,110px) auto 38px;max-width:610px}
-.sheetStamp{margin:auto;display:grid;place-items:center;color:#087263;width:78px;height:78px;border-radius:28px;background:linear-gradient(145deg,#f4fff7,#b0e9de);transform:rotate(-7deg);box-shadow:0 10px 24px #347e6e13}
+.sheetStamp{margin:auto;display:grid;place-items:center;color:var(--action);width:78px;height:78px;border-radius:28px;background:linear-gradient(145deg,#f1f6ff,#bfd6ff);transform:rotate(-7deg);box-shadow:0 10px 24px #255bc818}
 .sheetStamp svg{width:48px}
 #signTitle{font-size:clamp(23px,4vw,31px);margin:22px 0 4px;letter-spacing:-.5px;line-height:1.36}
-#signHint,#signPrivacy,.scope,#signFormats,.caseFor,.newsLinks small,.storyRow small,.termPoint small,.shortRead small,#storyState,#jobSub{font-size:13px;color:#546e68;line-height:1.65;margin:7px 0 13px;display:block}
+#signHint,#signPrivacy,.scope,#signFormats,.caseFor,.newsLinks small,.storyRow small,.termPoint small,.shortRead small,#storyState,#jobSub{font-size:13px;color:var(--soft);line-height:1.65;margin:7px 0 13px;display:block}
 #signPrivacy{margin:16px auto;max-width:460px}
-.signBox,.termPoint,.storyRow,.shortRead,#storyDraft,.jobPoint{border-radius:22px;border:1px solid #dbe9e2;background:#fff;padding:clamp(15px,2vw,24px);box-shadow:0 4px 19px #1b3e3706;margin:16px 0}
-:is(#signing,#view-knowledge,#jobs) button{font:inherit;line-height:1.4;color:#146b61;display:inline-flex;align-items:center;justify-content:center;gap:6px;background:#edf6f2;border-radius:23px;padding:9px 14px;font-weight:500;font-size:14px;border:0}
-:is(#signing,#view-knowledge,#jobs) button.jade{background:#106e60;color:white;padding:12px 19px}
+.signBox,.termPoint,.storyRow,.shortRead,#storyDraft,.jobPoint{border-radius:22px;border:1px solid var(--border);background:#fff;padding:clamp(15px,2vw,24px);box-shadow:0 4px 19px #1b3e3706;margin:16px 0}
+:is(#signing,#view-knowledge,#jobs) button{font:inherit;line-height:1.4;color:var(--link);display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--tint);border-radius:23px;padding:9px 14px;font-weight:500;font-size:14px;border:0}
+:is(#signing,#view-knowledge,#jobs) button.jade{background:var(--action);box-shadow:var(--cta-shadow);color:white;padding:12px 19px}
+:is(#signing,#view-knowledge,#jobs) button.jade:not(:disabled):hover{background:var(--action-hover)}
+.pasteLine:focus-within{box-shadow:0 0 0 2px var(--focus)}
+.pasteLine textarea:focus-visible{outline:none}
 :is(#signing,#view-knowledge,#jobs) button:disabled{opacity:.55;cursor:default}
 #signing #signUpload{width:100%;font-size:17px;min-height:53px;border-radius:17px}
 #signFormats{font-size:12px}
-.pasteLine{display:flex;align-items:end;gap:8px;border-radius:16px;background:#f5f8f7;padding:10px}
-:is(.pasteLine,#storyDraft,#jobs) textarea{font:inherit;width:100%;min-width:0;resize:vertical;padding:8px 5px;font-size:16px;line-height:1.5;color:#183b32;border:0;border-radius:12px;background:#f5f8f7}
+.pasteLine{display:flex;align-items:end;gap:8px;border-radius:16px;background:var(--control);padding:10px}
+:is(.pasteLine,#storyDraft,#jobs) textarea{font:inherit;width:100%;min-width:0;resize:vertical;padding:8px 5px;font-size:16px;line-height:1.5;color:var(--ink);border:0;border-radius:12px;background:var(--control)}
 .pasteLine button{flex:none}
 .minorActions,#feedTabs{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-top:12px}
 #signing .minorActions button:not(.jade),#view-knowledge .minorActions button:not(.jade){padding:6px 0;font-size:13px;background:none}
 #signMessage,#scopeNote,.alertLine{padding:12px 14px;background:#fff6e8;border-radius:16px;color:#825316;font-size:13px}
-#scopeNote{background:#ecf6f1;color:#376357}
+#scopeNote{background:var(--control);color:var(--copy)}
 #signReport h2{font-size:23px;line-height:1.4;margin:14px 0 0}
 #signReport h3,#communityBody h3,#storyDraft h3,#jobs h3{font-size:18px;margin:4px 0;line-height:1.5}
 .termPoint blockquote,.askLine,.storyStep p,.shortRead p,.jobPoint p{margin:8px 0;white-space:pre-wrap}
 .termPoint blockquote{padding:4px 12px;border-left:3px solid #eaba72;color:#75552d;background:#fffbf2}
-.askLine{background:#eff8f4;padding:11px 15px;border-radius:13px;color:#155549}
-.caseFor{border-top:1px solid #e4eee9;margin:12px 0 0;padding-top:9px}
-.caseFor a,.newsLinks a,.storyRow a{color:#116458;display:block;text-decoration:none;padding:5px 0;font-size:14px}
+.askLine{background:var(--tint);padding:11px 15px;border-radius:13px;color:var(--copy)}
+.caseFor{border-top:1px solid var(--divider);margin:12px 0 0;padding-top:9px}
+.caseFor a,.newsLinks a,.storyRow a{color:var(--link);display:block;text-decoration:none;padding:5px 0;font-size:14px}
 .caseFor small,.termPoint small,.newsLinks small,.storyRow small,.shortRead small{font-size:12px;font-weight:450;margin:0 0 4px}
 #payRecords,#storyDraft,#guideArchive{margin:22px auto;scroll-margin-top:90px}
-#payRecords>summary,#guideArchive>summary{cursor:pointer;color:#48675f;font-size:14px;padding:14px 0}
+#payRecords>summary,#guideArchive>summary{cursor:pointer;color:var(--muted);font-size:14px;padding:14px 0}
 #view-knowledge .wrap>.card{border:0;background:none;box-shadow:none;padding:0}
-#feedTabs{border-bottom:1px solid #d8e4e0;gap:16px;justify-content:flex-start}
-#view-knowledge #feedTabs button{position:relative;border-radius:0;padding:9px 0;font-size:14px;background:none;color:#5c706b}
-#view-knowledge #feedTabs button[aria-pressed=true]{color:#066556;font-weight:650;box-shadow:0 2px #087668}
+#feedTabs{border-bottom:1px solid var(--border);gap:16px;justify-content:flex-start}
+#view-knowledge #feedTabs button{position:relative;border-radius:0;padding:9px 0;font-size:14px;background:none;color:var(--soft)}
+#view-knowledge #feedTabs button[aria-pressed=true]{color:var(--link);font-weight:650;box-shadow:0 2px var(--link)}
 .storyRow{padding:0;overflow:hidden}
 .storyRow>summary{list-style:none;cursor:pointer;font-weight:600;font-size:17px;padding:17px 40px 17px 16px;position:relative;line-height:1.52}
-.storyRow>summary:after{content:'›';position:absolute;right:18px;top:calc(50% - 14px);font-size:20px;color:#58887b}
+.storyRow>summary:after{content:'›';position:absolute;right:18px;top:calc(50% - 14px);font-size:20px;color:var(--soft)}
 .storyRow[open]>summary:after{transform:rotate(90deg)}
 .storyRow>summary::-webkit-details-marker{display:none}
 .storyStep,.storyRow>a,.storyRow>button{margin:0 17px 16px}
-.storyStep strong{font-size:13px;color:#087768}
-.storyStep p{font-size:15px;margin:2px 0;color:#28413c}
-.shortRead{background:linear-gradient(128deg,#e3f6ed,#fffdf5)}
+.storyStep strong{font-size:13px;color:var(--link)}
+.storyStep p{font-size:15px;margin:2px 0;color:var(--ink)}
+.shortRead{background:linear-gradient(128deg,#eaf1ff,#fffdf5)}
 .newsLinks{margin:20px 0}
-.newsLinks a{border-bottom:1px solid #dfece6;margin:6px 0}
+.newsLinks a{border-bottom:1px solid var(--border);margin:6px 0}
 #storyDraft label{display:block;margin:12px 0}
-#storyDraft p{font-size:14px;color:#49665f;white-space:pre-wrap}
+#storyDraft p{font-size:14px;color:var(--muted);white-space:pre-wrap}
 #storyDraft input{width:auto}
 #mainSurface #heroBtnPay:before{mask:none;background:none;content:none}
-#mainSurface #heroBtnPay svg{width:18px;height:18px;color:#15836f}
+#mainSurface #heroBtnPay svg{width:18px;height:18px;color:var(--focus)}
 @media(max-width:440px){#feedTabs{gap:12px}#view-knowledge #feedTabs button{font-size:13px}#signStart{margin-top:32px}#signTitle{font-size:23px}#signing #checkTerms{padding:9px 13px}}
 
 
 #jobs .pasteLine{margin-top:16px}#jobResult{scroll-margin-top:98px}
 #jobs h2{font-size:22px;line-height:1.4;margin-top:0}
-#jobs small,#jobs summary{font-size:14px;color:#46685e}
+#jobs small,#jobs summary{font-size:14px;color:var(--muted)}
 #offerDetails{margin-top:25px}
 #offerDetails summary{cursor:pointer;margin-bottom:18px}
-#jobs a,.toForum{color:#0a7361;display:block;margin:14px 0;font-weight:550;text-decoration:none;font-size:14px}
+#jobs a,.toForum{color:var(--link);display:block;margin:14px 0;font-weight:550;text-decoration:none;font-size:14px}
 #chatDiscuss{display:flex;flex-wrap:wrap;gap:8px}
-#jobResult .jobPoint{box-shadow:none;background:#fbfdfb}
-#jobResult .jobPoint b{color:#138475}
+#jobResult .jobPoint{box-shadow:none;background:#fcfdff}
+#jobResult .jobPoint b{color:var(--action)}
 
 #jobs.insight{border:0;box-shadow:none;background:transparent;padding:0}
 #jobResult{max-width:640px;margin:auto}
-#jobFocus{margin:14px 0 0;background:#edf5f2;padding:8px 15px;color:#106e60;border:none;border-radius:14px}
+#jobFocus{margin:14px 0 0;background:var(--tint);padding:8px 15px;color:var(--action);border:none;border-radius:14px}
 .reportNav,.considerRow summary{display:flex;align-items:center;justify-content:space-between}
-.reportNav{margin-bottom:13px;font-size:13px;color:#4d7067}
+.reportNav{margin-bottom:13px;font-size:13px;color:var(--muted)}
 #jobs .reportNav button{padding:6px 0;background:none}
-.decision{background:radial-gradient(circle at 110% 0%,#40817800 0 16%,#76d0b72e 16.2% 16.5%,transparent 16.7% 22%,#99eed927 22.2% 22.5%,transparent 22.8% 28%,#bafff225 28.1% 28.5%,transparent 28.6%),linear-gradient(128deg,#0b3938,#0c685e);border-radius:24px;color:#f5fffd;padding:22px 21px 17px}
-#jobs .decision small{color:#93d5c2;font-size:12px;letter-spacing:1px}
+.decision{background:radial-gradient(circle at 110% 0%,#40817800 0 16%,#aecaff2e 16.2% 16.5%,transparent 16.7% 22%,#bcd6ff27 22.2% 22.5%,transparent 22.8% 28%,#c6e4ff25 28.1% 28.5%,transparent 28.6%),linear-gradient(128deg,#172e5a,#2a4c9f);border-radius:24px;color:#f9fbff;padding:22px 21px 17px}
+#jobs .decision small{color:#bfd6ff;font-size:12px;letter-spacing:1px}
 #jobs .decision h2{font:inherit;font-weight:680;font-size:clamp(22px,5.6vw,30px);line-height:1.4;margin:8px 0;text-wrap:balance;color:white}
-.decision p{margin:0;font-size:14px;color:#dbf3ec}
+.decision p{margin:0;font-size:14px;color:#c9ddff}
 .metrics{margin-top:18px;border-top:1px solid #ffffff24;padding-top:5px}
 .metric{display:grid;grid-template-columns:28% 1fr;align-items:center;margin:12px 0;gap:6px;font-size:13px;font-variant-numeric:tabular-nums}
-.metric>span{color:#e1f6ee}
+.metric>span{color:#e4edff}
 .metric>div>div{display:grid;grid-template-columns:14px 1fr minmax(50px,auto);align-items:center;gap:7px}
 .metric i{height:6px;background:#ffffff1c;border-radius:8px}
 .metric em{display:block;height:100%;background:#ffcc83;border-radius:8px}
@@ -84,29 +87,29 @@
 .metric div+div em{background:#80eed7}
 .metric strong{text-align:right;font-weight:560}
 #jobs .consider{font-size:17px;margin:25px 0 6px}
-.considerRow{padding:14px 2px;border-bottom:1px solid #dce9e4}
-#jobs .considerRow summary{color:#1c3731;line-height:1.5;font-size:16px;font-weight:600;list-style:none}
+.considerRow{padding:14px 2px;border-bottom:1px solid var(--border)}
+#jobs .considerRow summary{color:var(--ink);line-height:1.5;font-size:16px;font-weight:600;list-style:none}
 #jobs .considerRow small{font-weight:450;font-size:12px}
 .considerRow p{margin:8px 0;font-size:14px}
 .considerRow .askLine{font-size:14px}
 .aiReview{margin:20px 0}
 #jobs .aiReview summary{margin-top:8px}
-#jobs .jobPoint{border-radius:0;padding:14px 0;border:none;border-bottom:1px solid #dceae5;background:transparent}
+#jobs .jobPoint{border-radius:0;padding:14px 0;border:none;border-bottom:1px solid var(--border);background:transparent}
 
 #jobs .sayWhy h2,#jobs .aiReview h3{font-size:clamp(21px,4vw,26px);line-height:1.45;text-wrap:balance;margin:6px 0 10px}
-.sayWhy p,.aiReview p{font-size:16px;line-height:1.82;color:#25473e;margin-bottom:10px}
+.sayWhy p,.aiReview p{font-size:16px;line-height:1.82;color:var(--ink);margin-bottom:10px}
 .sayWhy{margin-bottom:22px}
-#jobScenario{padding:17px 0;border-top:1px solid #dce9e4;border-bottom:1px solid #dce9e4}
-#jobScenario>small{color:#497168;letter-spacing:.04em}
+#jobScenario{padding:17px 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
+#jobScenario>small{color:var(--muted);letter-spacing:.04em}
 #jobScenario h3{font-size:1.12rem;line-height:1.55;margin:8px 0}
 #jobScenario .scenarioTabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
-#jobScenario .scenarioTabs button{padding:8px 12px;border-radius:20px;font-size:14px;color:#365b53;background:#f1f6f4;border:none}
-#jobScenario .scenarioTabs button[aria-pressed=true]{background:#0b665b;color:white}
-#jobScenario .scenarioRef{border-left:3px solid #a5d4c5;padding:3px 9px;margin:5px 0;color:#547067;overflow-wrap:anywhere;font-size:14px}
-#jobs .sayWhy summary{color:#087966;padding:6px 0}
+#jobScenario .scenarioTabs button{padding:8px 12px;border-radius:20px;font-size:14px;color:var(--copy);background:var(--control);border:none}
+#jobScenario .scenarioTabs button[aria-pressed=true]{background:var(--action);color:white}
+#jobScenario .scenarioRef{border-left:3px solid #b3c8f9;padding:3px 9px;margin:5px 0;color:var(--soft);overflow-wrap:anywhere;font-size:14px}
+#jobs .sayWhy summary{color:var(--link);padding:6px 0}
 #jobs .considerRow li{margin:7px 0}
 #jobs .considerRow a{display:inline}
 #jobs .considerRow ul{padding-left:20px}
 
-#termInsight:not([hidden]){background:#e9f6f1;color:#164f45;border-radius:17px;padding:17px;margin:12px 0;font-size:15px;line-height:1.65}
+#termInsight:not([hidden]){background:var(--tint);color:var(--copy);border-radius:17px;padding:17px;margin:12px 0;font-size:15px;line-height:1.65}
 #termInsight blockquote{border-left:3px solid #219986;margin:10px 0;padding:2px 12px;overflow-wrap:anywhere}

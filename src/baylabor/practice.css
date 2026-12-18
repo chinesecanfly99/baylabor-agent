@@ -1,30 +1,30 @@
-#practice{max-width:730px;margin-inline:auto;color:#183632}
+#practice{max-width:730px;margin-inline:auto;color:var(--ink)}
 #practice [hidden]{display:none!important}
-#practice button,#voicePrefs summary{display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;font-size:14px;line-height:1.35;color:#20564d;border:0;background:#eff6f3;border-radius:23px;padding:10px 14px}
+#practice button,#voicePrefs summary{display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;font-size:14px;line-height:1.35;color:var(--copy);border:0;background:var(--control);border-radius:23px;padding:10px 14px}
 #practice button:hover{filter:brightness(.96)}
 #practice button svg{width:19px;height:19px;flex:none}
 .practiceHead,#coachRoles,.studioTop,.callButtons,.speechStatus,.sendFloor,.turnActions,.recapActions,#coachAttachment{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .practiceHead{justify-content:space-between}
 #coachTitle{font-size:20px;margin:0;letter-spacing:0}
-#coachRoles{background:#eef4f2;border-radius:26px;gap:0;padding:3px}
+#coachRoles{background:var(--control);border-radius:26px;gap:0;padding:3px}
 #coachRoles button{background:none;padding:7px 13px;font-size:13px}
-#coachRoles button[aria-pressed=true]{background:white;box-shadow:0 1px 4px #16393416;color:#095d50;font-weight:600}
-#studio{background:radial-gradient(ellipse at 50% 20%,#fbfffa 0%,#e2f9f1 50%,#cce9e4);padding:18px 0 13px}
+#coachRoles button[aria-pressed=true]{background:white;box-shadow:0 1px 4px #16393416;color:var(--link);font-weight:600}
+#studio{background:radial-gradient(ellipse at 78% 28%,#eae3ff99,transparent 60%),radial-gradient(ellipse at 36% 25%,#fcfdff 0%,#ebeefe 50%,#d9e2ff);padding:18px 0 13px}
 #flatBay:not(:empty){width:100%;height:180px;text-align:center}
 #flatBay svg{width:150px;height:100%}
 #practice #avatar{height:clamp(160px,26dvh,246px)}
 .studioTop{position:absolute;top:11px;left:12px;right:12px;z-index:1;gap:6px}
-#coachModeBadge{margin-right:auto;font-size:12px;color:#447469}
+#coachModeBadge{margin-right:auto;font-size:12px;color:var(--muted)}
 #practice #readAloud,#voicePrefs summary{border-radius:50%;height:38px;width:38px;padding:0;background:#ffffffcf;box-shadow:0 2px 10px #1643350b;gap:3px;list-style:none}
-#readAloud[aria-pressed=true]{color:#007761}
+#readAloud[aria-pressed=true]{color:var(--voice)}
 #voicePrefs summary::-webkit-details-marker{display:none}
 #voicePrefs i{background:currentColor;border-radius:50%;width:3px;height:3px}
 .voiceMenu{position:absolute;right:0;top:42px;padding:15px;border-radius:18px;background:#fff;box-shadow:0 7px 30px #0f473328;width:min(288px,100%);font-size:12px;line-height:1.5}
 .voiceMenu label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
-.voiceMenu select{border-radius:10px;border:0;padding:7px;color:#185348;background:#edf6f3;max-width:68%}
-.speechStatus,.callButtons{justify-content:center;margin:0 auto 6px;padding-inline:6px;color:#15594e;font-size:13px}
+.voiceMenu select{border-radius:10px;border:0;padding:7px;color:var(--copy);background:var(--voice-soft);max-width:68%}
+.speechStatus,.callButtons{justify-content:center;margin:0 auto 6px;padding-inline:6px;color:var(--copy);font-size:13px}
 .soundBars{display:flex;align-items:center;gap:2px;height:18px}
-.soundBars i{background:#158575;width:3px;height:5px;border-radius:3px}
+.soundBars i{background:var(--voice);width:3px;height:5px;border-radius:3px}
 .soundBars i:nth-child(even){height:11px;animation-delay:-.4s!important}
 .soundBars i:nth-child(3){height:15px;animation-delay:-.25s!important}
 @media(prefers-reduced-motion:no-preference){
@@ -32,35 +32,36 @@
 }
 @keyframes waveSound{from{transform:scaleY(.5)}to{transform:scaleY(1.35)}}
 #liveWords{max-height:70px;overflow:auto;padding:4px 20px;text-align:center;word-break:break-word}
-#practice #micCoach,#practice #btnCoachSend{background:#106e60;color:white;box-shadow:0 3px 10px #0e544320;min-height:42px;padding:10px 18px}
+#practice #micCoach,#practice #btnCoachSend{background:var(--action);color:white;box-shadow:var(--cta-shadow);min-height:42px;padding:10px 18px}
+#practice #micCoach{background:var(--voice);box-shadow:0 4px 12px #6046bf26}
 #practice #endPractice{background:#fff6f2;color:#ab4435}
-#coachSub,#materialHelp,#practiceNote{line-height:1.6;font-size:13px;color:#546e68;margin:10px 0}
+#coachSub,#materialHelp,#practiceNote{line-height:1.6;font-size:13px;color:var(--muted);margin:10px 0}
 #practiceNote{color:#8a4715}
 #view-tools #coachFeed{max-height:clamp(160px,32dvh,370px);padding:0 3px 8px;overflow:auto;overflow-wrap:anywhere}
-.myLine{margin:10px 0 5px auto;width:fit-content;max-width:89%;background:#e6f5ef;padding:10px 14px;border-radius:17px 17px 4px 17px;white-space:pre-wrap}
-.excerpt,.bayLine small,.fileLine{font-size:12px;color:#507268}
+.myLine{margin:10px 0 5px auto;width:fit-content;max-width:89%;background:var(--tint);padding:10px 14px;border-radius:17px 17px 4px 17px;white-space:pre-wrap}
+.excerpt,.bayLine small,.fileLine{font-size:12px;color:var(--muted)}
 .excerpt{text-align:right}
 .excerpt summary{cursor:pointer}
 .bayLine{line-height:1.6}
-#practice .hr-q{font-size:16px;font-weight:500;color:#143b34;margin:5px 0;white-space:pre-wrap}
+#practice .hr-q{font-size:16px;font-weight:500;color:var(--ink);margin:5px 0;white-space:pre-wrap}
 .turnActions{gap:2px}
 #practice .turnActions button{background:none;padding:8px}
-.turnActions details{font-size:13px;color:#356157;cursor:pointer}
-#coachComposer{padding:10px;border:1px solid #cadeD8;border-radius:22px;box-shadow:0 4px 15px #14352809}
-#coachComposer:focus-within{border-color:#408b7c}
+.turnActions details{font-size:13px;color:var(--copy);cursor:pointer}
+#coachComposer{padding:10px;border:1px solid var(--border);border-radius:22px;box-shadow:0 4px 15px #14352809}
+#coachComposer:focus-within{border-color:var(--focus)}
 #coachComposer #coachInput{font:inherit;font-size:16px;width:100%;display:block;line-height:1.55;padding:5px 6px 10px;background:none;box-shadow:none;border:0;outline:none;resize:vertical;min-height:68px}
-#coachAttachment{justify-content:space-between;color:#0e7663;border-radius:13px;font-size:13px;background:#edf7f4;padding-left:10px}
+#coachAttachment{justify-content:space-between;color:var(--action);border-radius:13px;font-size:13px;background:var(--tint);padding-left:10px}
 #coachAttachment span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:1}
 .sendFloor{gap:5px}
 #practice #btnCoachSend{margin-left:auto}
-#recap{scroll-margin-top:90px;background:#f5f9f6;padding:18px;border-radius:19px;color:#163c36}
+#recap{scroll-margin-top:90px;background:var(--control);padding:18px;border-radius:19px;color:var(--ink)}
 #recap h3{margin:0 0 5px}
-#recap dt{font-size:13px;color:#1b7564;font-weight:600}
+#recap dt{font-size:13px;color:var(--link);font-weight:600}
 #recap dd{margin:3px 0 14px;line-height:1.6}
 #recap button{background:#fff}
 @media(max-width:520px){#practice button,#practice #btnCoachSend,#practice #micCoach{font-size:13px;padding:10px 11px}#practice .callButtons{gap:4px}#coachRoles button{font-size:12px}#practice .practiceHead h2{font-size:18px}#practice #avatar{height:clamp(155px,22dvh,190px)}#practice .sendFloor button{padding:10px}}
 
 
-#studio:before{content:"";pointer-events:none;position:absolute;inset:18px 0 auto;height:clamp(160px,26dvh,246px);background:radial-gradient(ellipse 15% 4% at 50% 95%,#096c5730,transparent 95%)}
+#studio:before{content:"";pointer-events:none;position:absolute;inset:18px 0 auto;height:clamp(160px,26dvh,246px);background:radial-gradient(ellipse 15% 4% at 50% 95%,#5269d52e,transparent 95%)}
 #studio #avatar{position:relative}
 @media(max-width:520px){#studio:before{height:clamp(155px,22dvh,190px)}}
