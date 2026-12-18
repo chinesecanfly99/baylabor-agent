@@ -119,7 +119,13 @@ body:not(.blank-case) #view-advisor .advisor-grid{gap:8px}
 .shareInner{padding:21px 24px max(24px,env(safe-area-inset-bottom))}
 .shareHead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:13px}
 .shareHead h2{margin:0;font-size:19px}.shareHead .quiet{color:#107263;font-weight:600}
-.shareCover{display:block;border-radius:14px;width:100%;height:auto;margin-bottom:16px}
+.shareCover{display:flex;align-items:center;justify-content:space-between;gap:6px;isolation:isolate;overflow:hidden;border-radius:16px;width:100%;margin-bottom:16px;padding:16px 5%;background:radial-gradient(circle at 80% 46%,#2b9686,#085a54 42%,#073936);color:white}
+.shareCover>div{position:relative;z-index:1;line-height:1.5}
+.shareCover span{font-size:12px;color:#c5eee1;display:block;margin-bottom:8px}
+.shareCover b{display:block;font-size:clamp(15px,4.6vw,19px)}
+.shareCover b+b{color:#a1fbda}
+:lang(en) .shareCover b{font-size:clamp(14px,3.7vw,16px);line-height:1.35}
+.shareCover svg{width:34%;max-width:120px;flex:none;background:#e6fffb18;border-radius:50%;box-shadow:0 0 0 17px #cafffa0f,0 0 0 40px #e5fffa0e;transform:rotate(6deg)}
 .shareInner strong{display:block;font-size:15px}.shareInner p{line-height:1.65;font-size:13px;color:var(--muted);margin:5px 0 12px}
 #publicURL{border:1px solid #c7ded3;border-radius:10px;padding:10px;color:#165951;background:#eff8f3;width:100%;font:14px/1.45 system-ui;margin-bottom:9px}
 #copyPublic,#nativeShare{flex:1;margin:0;padding:10px 8px;font-size:14px;justify-content:center;min-height:44px}
@@ -141,7 +147,7 @@ html{scroll-padding-block:15px 80px}
  .toast{max-width:90vw;overflow-wrap:anywhere;white-space:normal;bottom:calc(20px + env(safe-area-inset-bottom))}
  #publicDialog{margin:auto auto 0;width:100vw;max-width:100vw;border-radius:25px 25px 0 0}
  .shareInner{padding:19px 20px max(24px,env(safe-area-inset-bottom))}
- .shareCover{max-height:23dvh;object-fit:contain}
+ .shareCover svg{max-width:16dvh}
  #panelDossiers{padding:20px 12px calc(40px + env(safe-area-inset-bottom))}
 }
 @media(max-width:430px){
@@ -150,4 +156,9 @@ html{scroll-padding-block:15px 80px}
  .topbar:has(#citySel:not([style*="none"])) .ctrl-bar{max-width:calc(100% - 36px)}
 }
 @media(max-width:364px){.brand #uiBrand{display:none}.nav-tabs{gap:12px}.topbar{justify-content:space-between}}
+/* Leave the lower right corner free for the host's attribution. */
+body[data-edge] #buddy.rest,body[data-edge] #showBuddy{bottom:calc(68px + env(safe-area-inset-bottom))}
+body[data-edge] #guidePanel{bottom:calc(125px + env(safe-area-inset-bottom));max-height:calc(100dvh - 150px);overflow:auto}
+body[data-edge] .toast{bottom:calc(67px + env(safe-area-inset-bottom));right:83px;max-width:min(440px,calc(100vw - 104px))}
+@media(max-width:740px){body[data-edge] .toast{left:16px;right:68px;max-width:none}}
 @media(max-height:560px){.blank-case #buddyHome{height:53px}.blank-case #buddy:not(.rest){height:53px}.advisor-grid>.hero{margin-top:0}.hero p{display:none!important}}

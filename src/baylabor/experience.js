@@ -217,7 +217,8 @@ function hop(e){
  if(x+54>=innerWidth)x=r.left-60;
  const near=document.elementFromPoint(x+22,Math.max(70,y)+20);
  if(x<4||innerWidth<620||r.width>innerWidth*.65||near?.closest('input,button,a,select,label,textarea')){dock();return}
- b.classList.add('rest');b.style.left=x+'px';b.style.top=Math.min(innerHeight-62,Math.max(70,y))+'px';
+ const bottomGap=onEdgeSite&&x>innerWidth-245?124:62;
+ b.classList.add('rest');b.style.left=x+'px';b.style.top=Math.min(innerHeight-bottomGap,Math.max(70,y))+'px';
  if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
   b.animate([{transform:'translate('+(before.x-x)+'px,'+(before.y-b.offsetTop)+'px)'},{transform:'translateY(-14px) rotate(9deg)',offset:.7},{transform:'none'}],{duration:390,easing:'ease-out'});
  }

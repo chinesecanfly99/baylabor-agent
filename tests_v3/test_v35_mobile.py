@@ -15,6 +15,8 @@ def test_mobile_assets_and_render_home():
         doc = c.get("/").text
         assert 'data-space="guest"' in doc and "<body data-edge" not in doc
         assert "__PUBLIC_ORIGIN__" not in doc and 'rel="apple-touch-icon"' in doc
+        assert 'id="bayMark"' in doc and '<use href="#bayMark"' in doc
+        assert 'src="/app/share.png"' not in doc  # The share sheet renders without another request.
         manifest = c.get("/app/manifest.webmanifest").json()
         assert manifest["display"] == "standalone" and manifest["start_url"] == "/"
         sizes = {i["src"]: int(i["sizes"].split("x")[0]) for i in manifest["icons"]}

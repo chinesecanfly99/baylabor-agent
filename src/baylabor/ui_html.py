@@ -258,7 +258,10 @@ __WORKER_CSS__
 <dialog id="publicDialog" aria-labelledby="shareTitle">
   <div class="shareInner">
     <div class="shareHead"><h2 id="shareTitle"></h2><button type="button" class="quiet" id="closeShare" onclick="closeShare()"></button></div>
-    <img src="/app/share.png" class="shareCover" width="1200" height="630" loading="lazy" alt="BayLabor Guard">
+    <div class="shareCover">
+      <div><span>BayLabor Guard</span><b id="coverLead"></b><b id="coverCall"></b></div>
+      <svg viewBox="0 0 110 106" aria-hidden="true"><use href="#bayMark"/></svg>
+    </div>
     <strong id="publicTitle"></strong>
     <p id="shareSafety"></p>
     <input aria-label="URL" id="publicURL" type="text" readonly onclick="this.select()">
@@ -657,7 +660,7 @@ __WORKER_CSS__
 </main>
 
 <button id="buddy" aria-label="小湾" aria-expanded="false" onclick="toggleGuide()">
-<svg viewBox="0 0 110 106" aria-hidden="true"><defs>
+<svg id="bayMark" viewBox="0 0 110 106" aria-hidden="true"><defs>
 <linearGradient id="shell" x2=".3" y2="1"><stop stop-color="#fff"/><stop offset=".66" stop-color="#e4f6f3"/><stop offset="1" stop-color="#9ecac5"/></linearGradient>
 <linearGradient id="screen" x2="0" y2="1"><stop stop-color="#28615e"/><stop offset="1" stop-color="#0a3136"/></linearGradient></defs>
 <ellipse cx="55" cy="98" rx="31" ry="5" fill="#035c5d" opacity=".11"/>

@@ -9,6 +9,8 @@ function mobileTexts(){
  const menu=byId('quickMenu');
  menu.title=title;menu.setAttribute('aria-label',title);
  text('shareTitle',title);
+ text('coverLead',tr('工资、合同、离职','薪金、合約、離職','Pay, contracts & leaving'));
+ text('coverCall',tr('小湾帮你理清下一步','小灣陪你諗下一步','Plan your next step with Bay'));
  text('installIntro',tr('把小湾放到手机桌面','將小灣加入主畫面','Add Bay to your home screen'));
  text('shareSafety',tr('只分享公开入口，不包含你的对话、文件或核算结果。','只分享公開連結，不會包含你的對話、文件或核對結果。','Only a public link is shared. Your messages, files and results stay private.'));
  text('copyPublic',tr('复制链接','複製連結','Copy link'));
