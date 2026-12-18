@@ -80,7 +80,7 @@ body:not(.blank-case) #mainSurface .advisor-grid>.hero{margin:0}
 #myProfile{border-radius:15px;gap:9px;flex:1;min-width:0;padding:4px 2px}
 #myProfile>span:last-child{min-width:0}#myProfile b,#myProfile small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #myProfile b{font-size:15px;font-weight:630}#myProfile small{font-size:12px;color:var(--soft);margin-top:3px}
-.bayPhoto{background:linear-gradient(135deg,#ffe1c4,#fff1e2);border-radius:50%;display:grid;place-items:center;width:43px;height:43px;flex:none}
+.bayPhoto{background:linear-gradient(135deg,#c0f0df,#ebfaf6);border-radius:50%;display:grid;place-items:center;width:43px;height:43px;flex:none}
 .bayPhoto svg{width:38px;height:38px}
 .drawerFoot .roundAction{position:relative;width:40px;height:44px}.drawerFoot .roundAction svg{width:23px;height:23px}
 #alertCount{position:absolute;right:0;top:1px;font-size:10px;line-height:17px;min-width:17px;border-radius:20px;background:#d44c37;color:white}
@@ -264,7 +264,7 @@ body:not(.blank-case) #mainSurface .advisor-grid>.hero{margin:0}
 .toast{pointer-events:none}
 
 @font-face{font-family:BayWordmark;src:url('/app/bay-wordmark.woff2') format('woff2');font-weight:500 800;font-display:swap}
-.leftKit .brand,.drawerHead .brand{color:#422d27;font-family:BayWordmark,"Segoe UI","PingFang SC","Microsoft YaHei UI",sans-serif;font-weight:650;letter-spacing:.034em}
+.leftKit .brand,.drawerHead .brand{color:#12363d;font-family:BayWordmark,"Segoe UI","PingFang SC","Microsoft YaHei UI",sans-serif;font-weight:680;letter-spacing:.012em}
 html[lang=en] :is(.leftKit,.drawerHead) .brand{letter-spacing:0}
 /* Visible labels determine width, native selects retain keyboard and OS picker behavior. */
 #mainSurface .topbar .ctrl-grp,#mainSurface .topbar #btnLargeFont{

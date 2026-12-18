@@ -9,7 +9,7 @@
 #coachRoles{background:var(--control);border-radius:26px;gap:0;padding:3px}
 #coachRoles button{background:none;padding:7px 13px;font-size:13px}
 #coachRoles button[aria-pressed=true]{background:white;box-shadow:0 1px 4px #16393416;color:var(--link);font-weight:600}
-#studio{background:radial-gradient(ellipse at 50% 35%,#fff2df,transparent 56%),linear-gradient(156deg,#fff9f2,#edf0ff 90%);padding:18px 0 13px}
+#studio{background:radial-gradient(ellipse at 50% 35%,#e1faf1,transparent 56%),linear-gradient(156deg,#f7fffc,#edf0ff 90%);padding:18px 0 13px}
 #flatBay:not(:empty){width:100%;height:180px;text-align:center}
 #flatBay svg{width:150px;height:100%}
 #practice #avatar{height:clamp(160px,26dvh,246px)}
@@ -62,6 +62,6 @@
 @media(max-width:520px){#practice button,#practice #btnCoachSend,#practice #micCoach{font-size:13px;padding:10px 11px}#practice .callButtons{gap:4px}#coachRoles button{font-size:12px}#practice .practiceHead h2{font-size:18px}#practice #avatar{height:clamp(155px,22dvh,190px)}#practice .sendFloor button{padding:10px}}
 
 
-#studio:before{content:"";pointer-events:none;position:absolute;inset:18px 0 auto;height:clamp(160px,26dvh,246px);background:radial-gradient(ellipse 13% 4% at 50% 89%,#87532e29,transparent 95%)}
+#studio:before{content:"";pointer-events:none;position:absolute;inset:18px 0 auto;height:clamp(160px,26dvh,246px);background:radial-gradient(ellipse 13% 4% at 50% 89%,#165e5729,transparent 95%)}
 #studio #avatar{position:relative;width:min(100%,400px);margin:auto}
 @media(max-width:520px){#studio:before{height:clamp(155px,22dvh,190px)}}

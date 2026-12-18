@@ -1,40 +1,48 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" aria-hidden="true">
 <defs>
- <linearGradient id="apricotCoat" x2=".25" y2="1"><stop stop-color="#fffefe"/><stop offset="1" stop-color="#fff1e2"/></linearGradient>
- <linearGradient id="apricotScreen" x2=".8" y2="1"><stop stop-color="#503935"/><stop offset="1" stop-color="#372228"/></linearGradient>
- <linearGradient id="apricotPaw" x2=".5" y2="1"><stop stop-color="#ffdb9b"/><stop offset="1" stop-color="#e8a367"/></linearGradient>
- <linearGradient id="apricotEar" x2=".4" y2="1"><stop stop-color="#e8a367"/><stop offset="1" stop-color="#ffdb9b"/></linearGradient>
+ <linearGradient id="jadePearl" x1=".4" y1="0" x2=".56" y2="1">
+  <stop stop-color="#FFFFFF"/><stop offset=".54" stop-color="#F6FFFC"/><stop offset=".86" stop-color="#E3F4F0"/><stop offset="1" stop-color="#C1E3DC"/>
+ </linearGradient>
+ <linearGradient id="jadeVisor" x1=".26" y1="0" x2=".8" y2="1">
+  <stop stop-color="#205856"/><stop offset=".46" stop-color="#103F40"/><stop offset="1" stop-color="#082E33"/>
+ </linearGradient>
+ <linearGradient id="jadeArm" x1=".22" y1=".08" x2=".82" y2=".96">
+  <stop stop-color="#AEF1DC"/><stop offset=".53" stop-color="#68D1BA"/><stop offset="1" stop-color="#37AA9E"/>
+ </linearGradient>
+ <linearGradient id="jadeLeaf" x1=".27" y1="0" x2=".62" y2="1">
+  <stop stop-color="#3AD39D"/><stop offset=".56" stop-color="#11B48A"/><stop offset="1" stop-color="#00856F"/>
+ </linearGradient>
+ <linearGradient id="jadeEnamel" x1=".13" y1="0" x2=".7" y2="1">
+  <stop stop-color="#2DC79E"/><stop offset="1" stop-color="#057870"/>
+ </linearGradient>
+ <radialGradient id="jadeSun" cx=".32" cy=".24" r=".85">
+  <stop stop-color="#FFE299"/><stop offset=".54" stop-color="#FFBB50"/><stop offset="1" stop-color="#F99536"/>
+ </radialGradient>
 </defs>
-<g stroke-linejoin="round" stroke-linecap="round">
- <g class="float">
- <path d="M142 341Q76 361 52 302" fill="none" stroke="#b97448" stroke-width="51"/>
- <path d="M142 341Q76 361 52 302" fill="none" stroke="#e8a367" stroke-width="46"/>
- <path d="M45 335Q62 318 85 315L93 325Q69 330 56 347ZM77 360Q85 342 105 329L120 333Q104 349 96 367Z" fill="#fff2d7"/>
- <g stroke="#b8845a" stroke-width="3">
- <rect x="127" y="313" width="66" height="66" rx="28" fill="#e8a367"/>
- <rect x="208" y="313" width="66" height="66" rx="28" fill="#e8a367"/>
- <path d="M143 242Q105 279 123 349Q129 373 168 365Q200 356 233 365Q272 373 278 349Q292 279 255 242Z" fill="url(#apricotCoat)"/>
- <path d="M136 244C107 247 86 271 88 303C89 328 121 331 132 312L151 265Z" fill="url(#apricotPaw)"/>
+<g stroke-linecap="round" stroke-linejoin="round" class="float">
+ <path d="M193 95Q193 53 148 50" stroke="#13786E" stroke-width="13" fill="none"/>
+ <circle cx="139" cy="48" r="22" fill="url(#jadeSun)"/>
+ <path d="M187 88C192 31 239 8 295 24C282 77 244 97 187 88Z" fill="url(#jadeLeaf)"/>
+ <path d="M194 83Q223 50 272 34Q232 54 209 85Z" fill="#B3F4CD" opacity=".58"/>
+ <path d="M117 241Q83 245 64 277C40 318 70 344 105 320L145 279" fill="url(#jadeArm)" stroke="#319C91" stroke-width="3"/>
+ <path d="M266 252C305 259 313 212 341 229C376 249 333 311 271 302L258 273Z" fill="url(#jadeArm)" stroke="#319C91" stroke-width="3"/>
+ <path d="M321 239Q337 226 345 245" stroke="#D8FFF2" stroke-width="5" fill="none" opacity=".66"/>
+ <path d="M118 326Q114 378 155 380Q192 382 201 352Q213 382 248 380Q288 376 282 321Z" fill="url(#jadeArm)" stroke="#379E93" stroke-width="3"/>
+ <path d="M131 249Q102 282 118 346Q151 344 184 362C193 367 198 363 201 357C205 365 212 367 221 362Q249 347 282 346Q296 289 268 249Z" fill="url(#jadePearl)" stroke="#96C9BE" stroke-width="3"/>
+ <path d="M137 268Q198 295 262 268L268 250H131Z" fill="#0E645E" opacity=".12"/>
+ <path d="M171 294Q171 283 183 283H217Q229 283 229 294C229 317 212 329 200 331C185 328 171 316 171 294Z" fill="url(#jadeEnamel)"/>
+ <path d="M186 304L197 314L215 296" fill="none" stroke="#F7FFFD" stroke-width="7.8"/>
+ <rect x="25" y="132" width="350" height="99" rx="49.5" fill="url(#jadeEnamel)"/>
+ <path d="M48 152Q22 181 49 212M352 152Q378 181 351 212" stroke="#98F3D7" stroke-width="5" opacity=".62" fill="none"/>
+ <rect x="55" y="76" width="290" height="205" rx="95" fill="url(#jadePearl)" stroke="#97C9C0" stroke-width="3.5"/>
+ <path d="M81 120Q107 82 161 82H233Q289 82 314 116" fill="none" stroke="white" stroke-width="6" opacity=".95"/>
+ <rect x="79" y="109" width="242" height="145" rx="71" fill="#A4D6CA"/>
+ <rect x="82" y="113" width="236" height="140" rx="69" fill="url(#jadeVisor)"/>
+ <path d="M103 146Q122 118 155 118H241Q276 118 296 144C251 125 150 129 103 146Z" fill="white" opacity=".082"/>
+ <g id="eyes" fill="#CDFFEF">
+  <rect x="134" y="150" width="24" height="49" rx="12"/><rect x="242" y="150" width="24" height="49" rx="12"/>
  </g>
- <path fill="#b97448" d="M124 238H277V253Q199 281 124 253Z"/>
- <path fill="#e88749" d="M177 285Q177 275 189 275H211Q223 275 223 285Q223 306 201 313Q178 309 177 285"/>
- <path fill="none" stroke="#fff" stroke-width="6.3" d="M189 291L198 299 212 285"/>
- <g id="apricotLeft">
- <path d="M66 130C43 86 51 26 78 20Q112 12 173 70L129 148Z" fill="url(#apricotEar)" stroke="#b97448" stroke-width="3"/>
- <path d="M84 114Q69 74 86 46Q101 39 135 76Z" fill="#ffdb9b"/>
- <path d="M69 132C39 129 27 146 27 177S42 222 70 221Z" fill="#ffdb9b" stroke="#b97448" stroke-width="3"/>
- <rect x="49" y="130" width="41" height="94" rx="20" fill="#b97448"/>
- </g>
- <use href="#apricotLeft" transform="translate(400 0) scale(-1 1)"/>
- <path d="M63 154C63 91 119 57 200 57S337 91 337 154V174C337 234 282 257 200 257S63 234 63 174Z" fill="url(#apricotCoat)" stroke="#b8845a" stroke-width="3.5"/>
- <path d="M87 173C87 121 125 102 200 102S313 121 313 173S283 239 200 239S87 225 87 173Z" fill="url(#apricotScreen)"/>
- <g id="eyes" stroke="#fff2d7" stroke-width="9" fill="none">
- <path d="M127 171C132 151 159 151 165 171M235 171C241 151 268 151 273 171"/>
- </g>
- <path d="M182 180Q200 176 218 180Q217 207 200 207Q183 207 182 180" fill="#ffc198"/>
- <path d="M111 190H128M272 190H289" stroke="#ffab72" stroke-width="10"/>
- <path d="M266 265C286 237 303 215 324 224C350 235 330 282 286 296Q264 297 266 265Z" fill="url(#apricotPaw)" stroke="#b8845a" stroke-width="3.5"/>
- <path d="M307 232Q326 225 327 246Q316 248 307 232" fill="#fff1e2"/>
- </g>
+ <path d="M181 199C190 215 209 215 219 199" stroke="#C2FFEB" stroke-width="9" fill="none"/>
+ <path d="M111 206H131M269 206H289" stroke="#FFB378" stroke-width="11.5"/>
 </g>
 </svg>

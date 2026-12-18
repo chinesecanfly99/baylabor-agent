@@ -39,14 +39,14 @@ _CONSOLE_HTML_TEMPLATE = r"""<!doctype html>
 <meta property="og:site_name" content="湾劳智核 BayLabor Guard">
 <meta property="og:title" content="湾劳智核 · 你的职场权益助手">
 <meta property="og:description" content="工资对不对，合同怎么看，离职怎么谈？小湾帮你理清下一步。">
-<meta property="og:image" content="__PUBLIC_ORIGIN__/app/share.png?v=apricot">
+<meta property="og:image" content="__PUBLIC_ORIGIN__/app/share.png?v=jade-a2">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="湾劳智核 · 和小湾一起核对工资、合同和离职方案">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="manifest" href="/app/manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="/app/brand.svg">
-<link rel="apple-touch-icon" sizes="180x180" href="/app/icon-180.png?v=apricot">
+<link rel="apple-touch-icon" sizes="180x180" href="/app/icon-180.png?v=jade-a2">
 <title>BayLabor Guard 湾劳智核 v3.7 — 个人 AI 劳动权益顾问</title>
 <style>
 __PALETTE_CSS__

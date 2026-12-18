@@ -26,7 +26,7 @@ body:not(.blank-case) .hero>div:not(#buddyHome),body:not(.blank-case) #buddyHome
 .hero h1{color:var(--navy);font-size:clamp(29px,3vw,42px);font-weight:720;line-height:1.36;letter-spacing:-.8px;margin:0 0 11px}
 .hero p{display:block;color:var(--muted);max-width:620px;font-size:15px;line-height:1.65;margin:auto}
 #buddyHome{width:112px;height:95px}
-#buddy{position:absolute;z-index:70;background:transparent;padding:0;border:none;width:105px;height:100px;filter:drop-shadow(0 6px 6px #9f560b20);touch-action:manipulation}
+#buddy{position:absolute;z-index:70;background:transparent;padding:0;border:none;width:105px;height:100px;filter:drop-shadow(0 6px 6px #12675d19);touch-action:manipulation}
 #buddy.rest{position:fixed;inset:auto 16px 22px auto;width:50px;height:50px}
 #buddy svg{width:100%;height:100%;overflow:visible}.float{animation:float 4.5s ease-in-out infinite}#eyes{animation:blink 5s linear infinite;transform-box:fill-box;transform-origin:center}
 @keyframes float{50%{transform:translateY(-4px)}}@keyframes blink{0%,43%,47%,100%{transform:scaleY(1)}45%{transform:scaleY(.08)}}
@@ -55,10 +55,10 @@ body.blank-case #panelChat #chatInput{min-height:96px}
 .hero-actions button:before{color:var(--accent);width:20px;height:20px}
 /* Share one interaction treatment; tool-specific accent colors remain on the icons. */
 :is(.hero-actions .hbtn,#btnAttach,#voice,#moreOptions):is(:hover,:focus-visible,:active):not(:disabled){
- color:#743308;background:#ffecd6;box-shadow:inset 0 0 0 1px #f5c18a
+ color:#0c544c;background:#e1f5ef;box-shadow:inset 0 0 0 1px #ade1d4
 }
 .hero-actions button.hbtn:is(:hover,:focus-visible,:active){border-color:transparent}
-:is(.hero-actions .hbtn,#btnAttach,#voice,#moreOptions):active:not(:disabled){background:#ffddb3}
+:is(.hero-actions .hbtn,#btnAttach,#voice,#moreOptions):active:not(:disabled){background:#c9ece0}
 body:not(.blank-case) .hero-actions{display:none}
 #demoChips{justify-content:center;margin-top:10px;font-size:12px;align-items:center;gap:4px;color:var(--soft)}
 #demoChips:before{content:attr(data-label);margin-right:5px}.demo-btn{border:0;background:transparent;color:var(--muted);font-size:12px;padding:4px 8px}
@@ -120,13 +120,13 @@ body:not(.blank-case) #view-advisor .advisor-grid{gap:8px}
 .shareInner{padding:21px 24px max(24px,env(safe-area-inset-bottom))}
 .shareHead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:13px}
 .shareHead h2{margin:0;font-size:19px}.shareHead .quiet{color:var(--link);font-weight:600}
-.shareCover{display:flex;align-items:center;justify-content:space-between;gap:6px;isolation:isolate;overflow:hidden;border-radius:16px;width:100%;margin-bottom:16px;padding:16px 5%;background:radial-gradient(circle at 80% 46%,#b4622d,#533529 44%,#201f32);color:white}
+.shareCover{display:flex;align-items:center;justify-content:space-between;gap:6px;isolation:isolate;overflow:hidden;border-radius:16px;width:100%;margin-bottom:16px;padding:16px 5%;background:radial-gradient(circle at 80% 46%,#278f84,#095754 44%,#0c313b);color:white}
 .shareCover>div{position:relative;z-index:1;line-height:1.5}
-.shareCover span{font-size:12px;color:#ffe6cd;display:block;margin-bottom:8px}
+.shareCover span{font-size:12px;color:#c6efe4;display:block;margin-bottom:8px}
 .shareCover b{display:block;font-size:clamp(15px,4.6vw,19px)}
-.shareCover b+b{color:#ffcd7c}
+.shareCover b+b{color:#ffda93}
 :lang(en) .shareCover b{font-size:clamp(14px,3.7vw,16px);line-height:1.35}
-.shareCover svg{width:34%;max-width:120px;flex:none;background:#fff2dd18;border-radius:50%;box-shadow:0 0 0 17px #ffe9ca0f,0 0 0 40px #fff3d40e;transform:rotate(6deg)}
+.shareCover svg{width:34%;max-width:120px;flex:none;background:#d1fff118;border-radius:50%;box-shadow:0 0 0 17px #d3ffff0f,0 0 0 40px #ebfefa0e;transform:rotate(6deg)}
 .shareInner strong{display:block;font-size:15px}.shareInner p{line-height:1.65;font-size:13px;color:var(--muted);margin:5px 0 12px}
 #publicURL{border:1px solid var(--border);border-radius:10px;padding:10px;color:#165951;background:var(--tint);width:100%;font:14px/1.45 system-ui;margin-bottom:9px}
 #copyPublic,#nativeShare{flex:1;margin:0;padding:10px 8px;font-size:14px;justify-content:center;min-height:44px}

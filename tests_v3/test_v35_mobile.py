@@ -16,11 +16,11 @@ def test_mobile_assets_and_render_home():
         assert 'data-space="guest"' in doc and "<body data-edge" not in doc
         assert "__PUBLIC_ORIGIN__" not in doc and 'rel="apple-touch-icon"' in doc
         assert 'id="bayMark"' in doc and '<use href="#bayMark"' in doc
-        assert 'id="apricotCoat"' in doc and 'id="bayApricot"' in doc
+        assert 'id="jadePearl"' in doc and 'id="bayJade"' in doc
         for page in (doc, c.get("/community").text, c.get("/admin").text, c.get("/app/offline.html").text):
             assert '/app/brand.svg' in page
-        assert 'apricotCoat' in c.get("/app/xiaowan.svg").text
-        assert 'bayApricot' in c.get("/app/brand.svg").text
+        assert 'jadePearl' in c.get("/app/xiaowan.svg").text
+        assert 'bayJade' in c.get("/app/brand.svg").text
         assert c.get("/app/bay-wordmark.woff2").content.startswith(b"wOF2")
         assert 'src="/app/share.png"' not in doc  # The share sheet renders without another request.
         manifest = c.get("/app/manifest.webmanifest").json()
