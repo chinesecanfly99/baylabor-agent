@@ -10,7 +10,7 @@ from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from . import llm_router
 from .coach_dialogue import LANG, read_material
 from .privacy_vault import EphemeralPrivacyVault
-from .signing import search_court, HK, PRC
+from .signing import search_court, HK, PRC, FOREIGN_PAY
 
 router=APIRouter(prefix="/api/v3/worker")
 # Each pattern group is one distinct signal. No inference from identity, age or employer prestige.
@@ -78,7 +78,7 @@ def numbers(source):
     hk = bool(re.search(r"港元|港币|港幣|HKD|HK\$",source,re.I))
     cn = bool(re.search(r"人民币|人民幣|CNY|RMB|[¥￥]",source,re.I))
     currency="HKD" if hk else "CNY" if cn or "元" in source else ""
-    if (hk and cn) or re.search(r"USD|SGD|EUR|CAD|AUD|美[元金]|[欧歐]元|日元|[€£]|(?<!HK)\$",source,re.I):
+    if (hk and cn) or FOREIGN_PAY.search(source):
         currency, base="",None
     rate=(base*12/(week*52)).quantize(Decimal(".01"),rounding=ROUND_HALF_UP) if base and week else None
     return dict(base=base,hours=week,currency=currency,rate=rate)

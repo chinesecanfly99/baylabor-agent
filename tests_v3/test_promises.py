@@ -181,3 +181,15 @@ def test_drill_review_uses_worker_words():
     assert "答复时间" in review("请邮件确认")["gap"]
     assert "暂时不能改" in review("请明天邮件确认")["better_phrase"]
     assert "轮岗" in review("如果可以，明天邮件确认")["goal"]
+
+
+def test_cad_technical_skill_and_currency():
+    from baylabor import careers
+    text="央企子公司，月薪 14000 元，每周 40 小时，有企业年金和员工宿舍，轮岗，机械设计和 CAD 制图。"
+    item=careers.extract_offer(text)
+    assert item["currency"]=="CNY" and float(item["rate"])==80.77
+    assert "mechanical" in item["skills"]
+    assert promises.cash(dict(offer=text+"14薪",contract="基本工资12000元"),"PRC")["gap"]==52000
+    for note in ("另有补贴 CAD 500","另有津贴500 CAD","币种：CAD"):
+        assert careers.numbers(text+note)["rate"] is None
+        assert promises.cash(dict(offer=text+"14薪"+note,contract="基本工资12000元"),"PRC") is None

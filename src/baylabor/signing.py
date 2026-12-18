@@ -36,6 +36,11 @@ RISK = re.compile(r"单方|單方|随时|隨時|无条件|無條件|自行|全[�
 PAY = re.compile(r"工资|工資|薪[金酬资資]|底薪|月薪|薪水|wage|salary|pay\b",re.I)
 PRC = re.compile(r"中华人民共和国|内地|內地|人民币|人民幣|深圳|北京|上海|广州|廣州|东莞|佛山|杭州|成都|中華人民共和國|RMB|CNY|mainland china|shenzhen|beijing|shanghai",re.I)
 HK = re.compile(r"香港|港[币幣元]|強積金|强积金|HKD|HK\$|hong kong|\bmpf\b",re.I)
+# CAD is also a common skill on engineering job listings. Only treat it as
+# Canadian dollars in a monetary context, including "CAD 500" and "500 CAD".
+FOREIGN_PAY = re.compile(
+    r"(?<![a-z])(?:USD|EUR|GBP|SGD|AUD|JPY)(?![a-z])|美[元金]|[欧歐]元|日元|加元|加幣|加币|[€£]|(?<!HK)\$"
+    r"|(?<![a-z])CAD\s*(?:\d|\$)|(?:\d|币种|幣種|currency|salary|月薪)\s*[:：]?\s*CAD(?![a-z])",re.I)
 
 
 def scan(source: str, region: str):
