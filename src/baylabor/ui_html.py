@@ -39,14 +39,14 @@ _CONSOLE_HTML_TEMPLATE = r"""<!doctype html>
 <meta property="og:site_name" content="湾劳智核 BayLabor Guard">
 <meta property="og:title" content="湾劳智核 · 你的职场权益助手">
 <meta property="og:description" content="工资对不对，合同怎么看，离职怎么谈？小湾帮你理清下一步。">
-<meta property="og:image" content="__PUBLIC_ORIGIN__/app/share.png">
+<meta property="og:image" content="__PUBLIC_ORIGIN__/app/share.png?v=apricot">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="湾劳智核 · 和小湾一起核对工资、合同和离职方案">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="manifest" href="/app/manifest.webmanifest">
-<link rel="icon" type="image/png" sizes="192x192" href="/app/icon-192.png">
-<link rel="apple-touch-icon" sizes="180x180" href="/app/icon-180.png">
+<link rel="icon" type="image/svg+xml" href="/app/brand.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="/app/icon-180.png?v=apricot">
 <title>BayLabor Guard 湾劳智核 v3.7 — 个人 AI 劳动权益顾问</title>
 <style>
 __PALETTE_CSS__
@@ -89,8 +89,6 @@ __PALETTE_CSS__
   .hero-actions{display:flex;gap:7px;flex-wrap:wrap}
   .hbtn{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.32);border-radius:10px;padding:8px 13px;font-weight:800;font-size:12.5px;cursor:pointer;transition:.15s;display:inline-flex;align-items:center;gap:5px}
   .hbtn:hover{background:#fff;color:#0f172a}
-  .hbtn.primary{background:#14b8a6;border-color:#5eead4;color:#042f2e}
-  .hbtn.primary:hover{background:#2dd4bf}
 
   .status-strip{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:#fff;border:1px solid var(--border);border-radius:10px;padding:7px 12px;margin-bottom:10px;font-size:12px}
   .pill{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:99px;font-size:11.5px;font-weight:700;white-space:nowrap;max-width:100%}
@@ -221,6 +219,7 @@ __PERSONAL_CSS__
 </style>
 </head>
 <body>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>__BAY_SVG__</defs></svg>
 __SIDEBAR_HTML__
 <div id="mainSurface">
 <header class="topbar">
@@ -230,35 +229,35 @@ __SIDEBAR_HTML__
       <button type="button" id="newQuick" data-mark="compose" onclick="startChat()"></button>
     </div>
   <div class="brand">
-    <svg id="homeShield" width="33" height="33" viewBox="0 0 36 36" fill="none" aria-hidden="true"><rect x="1" y="1" width="34" height="34" rx="11" fill="#12675E"/><path d="M8 10c1 13 8 18 10 18s10-6 10-18c-5 0-8-2-10-3-2 1-6 3-10 3z" stroke="#cfffe0" stroke-width="2"/><path d="m13 17 4 4 6-7" stroke="white" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    __BRAND_SVG__
     <span id="uiBrand">BayLabor Guard 湾劳智核</span>
     <span class="ver-pill" id="uiVerPill">v3.7 个人权益顾问</span>
   </div>
   </div>
   <div class="ctrl-bar">
     <div class="ctrl-grp locationChoice">
-      <select id="compactArea" class="top-sel" onchange="pickArea(this.value)"></select>
+      <label class="pick areaPick"><span aria-hidden="true" id="areaText"></span><select id="compactArea" class="top-sel" onchange="pickArea(this.value)"></select></label>
       <span class="ctrl-lbl" id="lblRegion">地区</span>
-      <select class="top-sel" id="regionSel" onchange="onRegionChange()">
+      <label class="pick regionPick"><span aria-hidden="true" id="regionText"></span><select class="top-sel" id="regionSel" onchange="onRegionChange()">
         <option value="UNSET" id="optRegUnset">未选择</option>
         <option value="HK" id="optRegHk">🇭🇰 香港</option>
         <option value="PRC" id="optRegPrc">🇨🇳 内地</option>
-      </select>
-      <select class="top-sel" id="citySel" style="display:none;border-left:1px solid #475569;padding-left:6px" onchange="onCityChange()">
+      </select></label>
+      <label class="pick cityPick" hidden><span aria-hidden="true" id="cityText"></span><select class="top-sel" id="citySel" style="display:none" onchange="onCityChange()">
         <option value="深圳">深圳</option>
         <option value="北京">北京</option>
         <option value="上海">上海</option>
         <option value="广州">广州</option>
         <option value="杭州">杭州</option>
-      </select>
+      </select></label>
     </div>
-    <div class="ctrl-grp langChoice"><span id="langShort" aria-hidden="true"></span>
+    <div class="ctrl-grp langChoice"><label class="pick langPick"><span aria-hidden="true" id="langText"></span><span id="langShort" aria-hidden="true"></span>
       <span class="ctrl-lbl" id="lblLang">语言</span>
       <select class="top-sel" id="langSel" onchange="applyUiLang(this.value)">
         <option value="zh-CN">简体</option>
         <option value="zh-HK">香港繁體</option>
         <option value="en">English</option>
-      </select>
+      </select></label>
     </div>
 
     <button class="font-btn" id="btnLargeFont" type="button" onclick="toggleLargeFont()">A+ 大字</button>
@@ -269,7 +268,7 @@ __SIDEBAR_HTML__
     <div class="shareHead"><h2 id="shareTitle"></h2><button type="button" class="quiet" id="closeShare" onclick="closeShare()"></button></div>
     <div class="shareCover">
       <div><span>BayLabor Guard</span><b id="coverLead"></b><b id="coverCall"></b></div>
-      <svg viewBox="0 0 110 106" aria-hidden="true"><use href="#bayMark"/></svg>
+      <svg viewBox="0 0 400 400" aria-hidden="true"><use href="#bayMark"/></svg>
     </div>
     <strong id="publicTitle"></strong>
     <p id="shareSafety"></p>
@@ -297,7 +296,7 @@ __SIDEBAR_HTML__
         <p id="heroSub">你只问一个问题，我帮你主动查清「你没想到、但可能改变结果」的关键权益项。支持香港与内地五城，姓名与身份证号先本地脱敏，缺证不猜、矛盾先停。</p>
       </div>
       <div class="hero-actions">
-        <button class="hbtn primary" id="heroBtnDep" onclick="quickStartFocus('departure')">⚖️ 查离职权益</button>
+        <button class="hbtn" id="heroBtnDep" onclick="quickStartFocus('departure')">⚖️ 查离职权益</button>
         <button class="hbtn" id="heroBtnCon" onclick="switchTab('paycheck')">签约查合同</button>
         <button class="hbtn" id="heroBtnPay" onclick="switchTab('tools');selectStudio(false)">谈判演练</button>
       </div>
@@ -639,18 +638,7 @@ __PRACTICE_HTML__
 </main>
 
 <button id="buddy" aria-label="小湾" aria-expanded="false" onclick="toggleGuide()">
-<svg id="bayMark" viewBox="0 0 110 106" aria-hidden="true"><defs>
-<linearGradient id="shell" x2=".3" y2="1"><stop stop-color="#fff"/><stop offset=".66" stop-color="#e4f6f3"/><stop offset="1" stop-color="#9ecac5"/></linearGradient>
-<linearGradient id="screen" x2="0" y2="1"><stop stop-color="#28615e"/><stop offset="1" stop-color="#0a3136"/></linearGradient></defs>
-<ellipse cx="55" cy="98" rx="31" ry="5" fill="#035c5d" opacity=".11"/>
-<g class="float"><path d="M54 29Q51 9 38 13" stroke="#13766b" stroke-width="4" fill="none"/><path d="M52 22Q51 1 77 6Q74 19 52 22" fill="#27b78a"/><circle cx="37" cy="12" r="5" fill="#ffb653"/>
-<path d="M32 69Q17 69 13 84Q19 94 32 80M79 66Q98 71 98 54Q108 48 105 66Q98 82 80 81" fill="#78cec1" stroke="#448f88" stroke-width="1.4"/>
-<path d="M32 68Q20 98 42 95L55 92L69 95Q91 96 78 68" fill="url(#shell)" stroke="#a5cbc6"/>
-<path d="M45 76L55 79L65 76Q65 88 55 89Q45 88 45 76" fill="#11877b"/><path d="m51 82 3 3 5-5" fill="none" stroke="white" stroke-width="2"/>
-<rect x="5" y="37" width="100" height="27" rx="13" fill="#35aa98"/><rect x="12" y="19" width="86" height="57" rx="27" fill="url(#shell)" stroke="#b1cfcd"/>
-<rect x="20" y="28" width="70" height="40" rx="20" fill="url(#screen)"/>
-<g id="eyes" fill="#c7fff1"><rect x="36" y="39" width="7" height="14" rx="4"/><rect x="67" y="39" width="7" height="14" rx="4"/></g>
-<path d="M49 53q6 8 12 0" stroke="#a3ffdd" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M30 55h6m38 0h6" stroke="#ffb990" stroke-width="3" stroke-linecap="round"/></g></svg></button>
+<svg viewBox="0 0 400 400" aria-hidden="true"><use href="#bayMark"/></svg></button>
 <aside id="guidePanel" hidden>
 <div class="guideHead"><strong id="buddyName"></strong><button class="quiet" id="muteBuddy" onclick="hideBuddy()"></button><button class="quiet" onclick="toggleGuide()">✕</button></div>
 <div id="guideBody"></div>
@@ -2447,6 +2435,12 @@ if(location.pathname.replace(/\/$/,"")==="/guides")switchTab("knowledge");
 """
 
 CONSOLE_HTML = _CONSOLE_HTML_TEMPLATE.replace("__UI_I18N_JS__", UI_I18N_JS)
+
+# Inline the same vectors used by icons, the forum and the offline surface.
+for slot, asset, svg_id in (("__BRAND_SVG__", "brand.svg", "homeShield"),
+                            ("__BAY_SVG__", "xiaowan.svg", "bayMark")):
+    svg = (Path(__file__).with_name("web") / asset).read_text(encoding="utf-8")
+    CONSOLE_HTML = CONSOLE_HTML.replace(slot, svg.replace("<svg ", f'<svg id="{svg_id}" ', 1))
 
 for slot, filename in (("__PALETTE_CSS__", "palette.css"),
                        ("__PERSONAL_HTML__", "personal_ai.html"), ("__PERSONAL_CSS__", "personal_ai.css"),

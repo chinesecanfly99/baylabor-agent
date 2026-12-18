@@ -157,6 +157,11 @@ function syncArea(){
   area.dataset.lang=currentLang;area.setAttribute('aria-label',prompt);
  }
  area.value=byId('regionSel').value==='PRC'?byId('citySel').value:byId('regionSel').value;
+ // Match each native picker to the visible option, independent of the longest translation.
+ for(const [select,display] of [['compactArea','areaText'],['regionSel','regionText'],['citySel','cityText'],['langSel','langText']]){
+  text(display,byId(select).selectedOptions[0]?.label||'');
+ }
+ byId('cityText').parentElement.hidden=byId('regionSel').value!=='PRC';
 }
 function pickArea(value){
  const mainland=!['UNSET','HK'].includes(value);

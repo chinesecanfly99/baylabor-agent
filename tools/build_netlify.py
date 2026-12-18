@@ -14,7 +14,7 @@ ORIGIN = "https://baylabor-guard-oc-ss-1139.onrender.com"
 FRONT = "https://baylabor.netlify.app"
 PUBLIC = ROOT / "src" / "baylabor" / "web"
 DIST = ROOT / "tools" / "netlify-dist"
-ASSETS = ("icon-180.png", "icon-192.png", "icon-512.png", "icon-maskable.png",
+ASSETS = ("brand.svg", "xiaowan.svg", "bay-wordmark.woff2", "OFL.txt", "icon-180.png", "icon-192.png", "icon-512.png", "icon-maskable.png",
           "share.png", "offline.html", "manifest.webmanifest")
 REDIRECTS = f"""/guides /index.html 200
 /api/v3/worker/* {ORIGIN}/api/v3/worker/:splat 200

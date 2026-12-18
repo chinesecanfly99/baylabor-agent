@@ -2,7 +2,7 @@
   "id": "/",
   "name": "湾劳智核 · BayLabor Guard",
   "short_name": "湾劳智核",
-  "description": "跟小湾一起核对工资、合同和离职方案，练习与 HR 沟通。",
+  "description": "跟小湾选工作、查合同、练谈判，理清劳动争议的下一步。",
   "lang": "zh-CN",
   "start_url": "/",
   "scope": "/",
@@ -15,8 +15,8 @@
     {"src": "/app/icon-maskable.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable"}
   ],
   "shortcuts": [
-    {"name": "查工资", "url": "/#paycheck"},
+    {"name": "查合同", "url": "/#contract"},
     {"name": "谈判演练", "url": "/#coach"},
-    {"name": "职场指南", "url": "/guides"}
+    {"name": "简历与选岗", "url": "/#offer"}
   ]
 }

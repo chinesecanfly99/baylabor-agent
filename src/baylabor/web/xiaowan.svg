@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" aria-hidden="true">
+<defs>
+ <linearGradient id="apricotCoat" x2=".25" y2="1"><stop stop-color="#fffefe"/><stop offset="1" stop-color="#fff1e2"/></linearGradient>
+ <linearGradient id="apricotScreen" x2=".8" y2="1"><stop stop-color="#503935"/><stop offset="1" stop-color="#372228"/></linearGradient>
+ <linearGradient id="apricotPaw" x2=".5" y2="1"><stop stop-color="#ffdb9b"/><stop offset="1" stop-color="#e8a367"/></linearGradient>
+ <linearGradient id="apricotEar" x2=".4" y2="1"><stop stop-color="#e8a367"/><stop offset="1" stop-color="#ffdb9b"/></linearGradient>
+</defs>
+<g stroke-linejoin="round" stroke-linecap="round">
+ <g class="float">
+ <path d="M142 341Q76 361 52 302" fill="none" stroke="#b97448" stroke-width="51"/>
+ <path d="M142 341Q76 361 52 302" fill="none" stroke="#e8a367" stroke-width="46"/>
+ <path d="M45 335Q62 318 85 315L93 325Q69 330 56 347ZM77 360Q85 342 105 329L120 333Q104 349 96 367Z" fill="#fff2d7"/>
+ <g stroke="#b8845a" stroke-width="3">
+ <rect x="127" y="313" width="66" height="66" rx="28" fill="#e8a367"/>
+ <rect x="208" y="313" width="66" height="66" rx="28" fill="#e8a367"/>
+ <path d="M143 242Q105 279 123 349Q129 373 168 365Q200 356 233 365Q272 373 278 349Q292 279 255 242Z" fill="url(#apricotCoat)"/>
+ <path d="M136 244C107 247 86 271 88 303C89 328 121 331 132 312L151 265Z" fill="url(#apricotPaw)"/>
+ </g>
+ <path fill="#b97448" d="M124 238H277V253Q199 281 124 253Z"/>
+ <path fill="#e88749" d="M177 285Q177 275 189 275H211Q223 275 223 285Q223 306 201 313Q178 309 177 285"/>
+ <path fill="none" stroke="#fff" stroke-width="6.3" d="M189 291L198 299 212 285"/>
+ <g id="apricotLeft">
+ <path d="M66 130C43 86 51 26 78 20Q112 12 173 70L129 148Z" fill="url(#apricotEar)" stroke="#b97448" stroke-width="3"/>
+ <path d="M84 114Q69 74 86 46Q101 39 135 76Z" fill="#ffdb9b"/>
+ <path d="M69 132C39 129 27 146 27 177S42 222 70 221Z" fill="#ffdb9b" stroke="#b97448" stroke-width="3"/>
+ <rect x="49" y="130" width="41" height="94" rx="20" fill="#b97448"/>
+ </g>
+ <use href="#apricotLeft" transform="translate(400 0) scale(-1 1)"/>
+ <path d="M63 154C63 91 119 57 200 57S337 91 337 154V174C337 234 282 257 200 257S63 234 63 174Z" fill="url(#apricotCoat)" stroke="#b8845a" stroke-width="3.5"/>
+ <path d="M87 173C87 121 125 102 200 102S313 121 313 173S283 239 200 239S87 225 87 173Z" fill="url(#apricotScreen)"/>
+ <g id="eyes" stroke="#fff2d7" stroke-width="9" fill="none">
+ <path d="M127 171C132 151 159 151 165 171M235 171C241 151 268 151 273 171"/>
+ </g>
+ <path d="M182 180Q200 176 218 180Q217 207 200 207Q183 207 182 180" fill="#ffc198"/>
+ <path d="M111 190H128M272 190H289" stroke="#ffab72" stroke-width="10"/>
+ <path d="M266 265C286 237 303 215 324 224C350 235 330 282 286 296Q264 297 266 265Z" fill="url(#apricotPaw)" stroke="#b8845a" stroke-width="3.5"/>
+ <path d="M307 232Q326 225 327 246Q316 248 307 232" fill="#fff1e2"/>
+ </g>
+</g>
+</svg>

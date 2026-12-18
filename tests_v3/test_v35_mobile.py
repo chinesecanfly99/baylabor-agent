@@ -16,6 +16,12 @@ def test_mobile_assets_and_render_home():
         assert 'data-space="guest"' in doc and "<body data-edge" not in doc
         assert "__PUBLIC_ORIGIN__" not in doc and 'rel="apple-touch-icon"' in doc
         assert 'id="bayMark"' in doc and '<use href="#bayMark"' in doc
+        assert 'id="apricotCoat"' in doc and 'id="bayApricot"' in doc
+        for page in (doc, c.get("/community").text, c.get("/admin").text, c.get("/app/offline.html").text):
+            assert '/app/brand.svg' in page
+        assert 'apricotCoat' in c.get("/app/xiaowan.svg").text
+        assert 'bayApricot' in c.get("/app/brand.svg").text
+        assert c.get("/app/bay-wordmark.woff2").content.startswith(b"wOF2")
         assert 'src="/app/share.png"' not in doc  # The share sheet renders without another request.
         manifest = c.get("/app/manifest.webmanifest").json()
         assert manifest["display"] == "standalone" and manifest["start_url"] == "/"
@@ -63,3 +69,5 @@ def test_only_public_files_and_routes_in_netlify_build(tmp_path):
         assert "no-store" in z.read("_headers").decode()
         for icon in json.loads(z.read("app/manifest.webmanifest"))["icons"]:
             assert icon["src"].lstrip("/") in z.namelist()
+        for asset in ("brand.svg", "xiaowan.svg", "bay-wordmark.woff2", "OFL.txt"):
+            assert z.read("app/" + asset) == (builder["PUBLIC"] / asset).read_bytes()

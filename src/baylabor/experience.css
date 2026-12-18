@@ -26,9 +26,9 @@ body:not(.blank-case) .hero>div:not(#buddyHome),body:not(.blank-case) #buddyHome
 .hero h1{color:var(--navy);font-size:clamp(29px,3vw,42px);font-weight:720;line-height:1.36;letter-spacing:-.8px;margin:0 0 11px}
 .hero p{display:block;color:var(--muted);max-width:620px;font-size:15px;line-height:1.65;margin:auto}
 #buddyHome{width:112px;height:95px}
-#buddy{position:absolute;z-index:70;background:transparent;padding:0;border:none;width:105px;height:100px;filter:drop-shadow(0 6px 6px #0e655a15);touch-action:manipulation}
+#buddy{position:absolute;z-index:70;background:transparent;padding:0;border:none;width:105px;height:100px;filter:drop-shadow(0 6px 6px #9f560b20);touch-action:manipulation}
 #buddy.rest{position:fixed;inset:auto 16px 22px auto;width:50px;height:50px}
-#buddy svg{width:100%;height:100%;overflow:visible}.float{animation:float 4.5s ease-in-out infinite}#eyes{animation:blink 5s linear infinite;transform-origin:50% 44%}
+#buddy svg{width:100%;height:100%;overflow:visible}.float{animation:float 4.5s ease-in-out infinite}#eyes{animation:blink 5s linear infinite;transform-box:fill-box;transform-origin:center}
 @keyframes float{50%{transform:translateY(-4px)}}@keyframes blink{0%,43%,47%,100%{transform:scaleY(1)}45%{transform:scaleY(.08)}}
 #guidePanel,#showBuddy{position:fixed;right:20px;bottom:86px;z-index:100;background:white;padding:20px;border-radius:21px;border:1px solid var(--border);box-shadow:0 12px 50px #16473a24;max-width:min(365px,92vw)}
 #showBuddy{padding:8px 15px;bottom:14px}.guideHead{display:flex;align-items:center}#muteBuddy{margin-left:auto}
@@ -44,9 +44,7 @@ body.blank-case #panelChat #chatInput{min-height:96px}
 #chatInput::placeholder{color:var(--soft)}
 #btnAttach,#voice,#moreOptions{display:inline-flex;align-items:center;justify-content:center;gap:7px;background:var(--control);border:0;border-radius:14px;font-weight:500;color:var(--copy);font-size:13px;padding:9px 13px;min-height:41px}
 #btnAttach:before,#voice:before,#moreOptions:before,.hero-actions button:before{content:"";width:17px;height:17px;background:currentColor;mask:var(--ico) center/contain no-repeat}
-#btnAttach:hover,#voice:hover,#moreOptions:hover{color:var(--link);background:var(--selected)}
 #btnAttach:before,#voice:before,#moreOptions:before{color:var(--accent)}
-#voice:hover{background:var(--voice-soft);color:var(--voice)}
 #btnSend{border-radius:16px;margin-left:auto;font-size:15px;padding:12px 22px;background:var(--action);color:white;box-shadow:0 3px 9px #245bdc26;border:0}
 #btnSend:after{content:" ↑";font-size:17px}#btnSend:hover{background:var(--action-hover)}
 #caseHint{font-size:12px;color:var(--soft);margin:13px 6px 0;text-align:center}
@@ -54,7 +52,13 @@ body.blank-case #panelChat #chatInput{min-height:96px}
 #preferences .inp{width:auto;margin:0 6px 8px 0}#preferences label{display:block}
 .hero-actions{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap}
 .hero-actions button.hbtn{display:flex;align-items:center;justify-content:center;gap:9px;color:var(--ink);font-size:14px;background:#ffffffc9;border:1px solid var(--border);padding:11px 17px;font-weight:500;border-radius:99px}
-.hero-actions button:before{color:var(--accent);width:20px;height:20px}.hero-actions button:hover{box-shadow:0 3px 12px #193e810e;transform:translateY(-2px)}
+.hero-actions button:before{color:var(--accent);width:20px;height:20px}
+/* Share one interaction treatment; tool-specific accent colors remain on the icons. */
+:is(.hero-actions .hbtn,#btnAttach,#voice,#moreOptions):is(:hover,:focus-visible,:active):not(:disabled){
+ color:#743308;background:#ffecd6;box-shadow:inset 0 0 0 1px #f5c18a
+}
+.hero-actions button.hbtn:is(:hover,:focus-visible,:active){border-color:transparent}
+:is(.hero-actions .hbtn,#btnAttach,#voice,#moreOptions):active:not(:disabled){background:#ffddb3}
 body:not(.blank-case) .hero-actions{display:none}
 #demoChips{justify-content:center;margin-top:10px;font-size:12px;align-items:center;gap:4px;color:var(--soft)}
 #demoChips:before{content:attr(data-label);margin-right:5px}.demo-btn{border:0;background:transparent;color:var(--muted);font-size:12px;padding:4px 8px}
@@ -116,13 +120,13 @@ body:not(.blank-case) #view-advisor .advisor-grid{gap:8px}
 .shareInner{padding:21px 24px max(24px,env(safe-area-inset-bottom))}
 .shareHead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:13px}
 .shareHead h2{margin:0;font-size:19px}.shareHead .quiet{color:var(--link);font-weight:600}
-.shareCover{display:flex;align-items:center;justify-content:space-between;gap:6px;isolation:isolate;overflow:hidden;border-radius:16px;width:100%;margin-bottom:16px;padding:16px 5%;background:radial-gradient(circle at 80% 46%,#2b9686,#085a54 42%,#073936);color:white}
+.shareCover{display:flex;align-items:center;justify-content:space-between;gap:6px;isolation:isolate;overflow:hidden;border-radius:16px;width:100%;margin-bottom:16px;padding:16px 5%;background:radial-gradient(circle at 80% 46%,#b4622d,#533529 44%,#201f32);color:white}
 .shareCover>div{position:relative;z-index:1;line-height:1.5}
-.shareCover span{font-size:12px;color:#c5eee1;display:block;margin-bottom:8px}
+.shareCover span{font-size:12px;color:#ffe6cd;display:block;margin-bottom:8px}
 .shareCover b{display:block;font-size:clamp(15px,4.6vw,19px)}
-.shareCover b+b{color:#a1fbda}
+.shareCover b+b{color:#ffcd7c}
 :lang(en) .shareCover b{font-size:clamp(14px,3.7vw,16px);line-height:1.35}
-.shareCover svg{width:34%;max-width:120px;flex:none;background:#e6fffb18;border-radius:50%;box-shadow:0 0 0 17px #cafffa0f,0 0 0 40px #e5fffa0e;transform:rotate(6deg)}
+.shareCover svg{width:34%;max-width:120px;flex:none;background:#fff2dd18;border-radius:50%;box-shadow:0 0 0 17px #ffe9ca0f,0 0 0 40px #fff3d40e;transform:rotate(6deg)}
 .shareInner strong{display:block;font-size:15px}.shareInner p{line-height:1.65;font-size:13px;color:var(--muted);margin:5px 0 12px}
 #publicURL{border:1px solid var(--border);border-radius:10px;padding:10px;color:#165951;background:var(--tint);width:100%;font:14px/1.45 system-ui;margin-bottom:9px}
 #copyPublic,#nativeShare{flex:1;margin:0;padding:10px 8px;font-size:14px;justify-content:center;min-height:44px}

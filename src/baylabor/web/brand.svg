@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" fill="none" aria-hidden="true"><defs><linearGradient id="bayApricot" x2=".65" y2="1"><stop stop-color="#ffb638"/><stop offset="1" stop-color="#eb540c"/></linearGradient></defs>
+<path fill="#dc510e" d="M33 26V18Q33 9 42 9H56Q65 9 65 18V26L57 26V19Q57 17 55 17H43Q41 17 41 19V26Z"/>
+<path fill="url(#bayApricot)" d="M5 43Q5 22 26 22H70Q91 22 91 43V55Q91 76 70 76H47L25 89Q20 92 20 86L21 75Q5 72 5 55Z"/>
+<path d="M5 43Q48 75 91 43V55Q91 76 70 76H47L25 89Q20 92 20 86L21 75Q5 72 5 55Z" fill="#da4710" opacity=".27"/>
+<path d="M18 43Q25 48 33 49M64 49Q71 48 78 43" stroke="white" stroke-width="6.2" stroke-linecap="round" fill="none"/>
+<path d="M37 50L45 58L60 41" fill="none" stroke="white" stroke-linecap="round" stroke-linejoin="round" stroke-width="8"/>
+</svg>
