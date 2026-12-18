@@ -6,7 +6,6 @@ const tabs={hot:tr('讨论','討論','Discuss'),latest:tr('最新回复','最新
 const icons={hot:'M4 5h16v12H9l-5 4V5M8 9h8m-8 4h5',saved:'M6 4h12v17l-6-4-6 4z',mine:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0',wallet:'M3 6h17v14H3zM5 6l13-3v3m2 5h-6v4h6',create:'M4 20h4L20 8l-4-4L4 16zM13 7l4 4',more:'M5 12h14M12 5v14',reply:'M21 11a9 8 0 0 1-9 8q-2 0-4-.7L3 20l1-5A9 8 0 1 1 21 11z',search:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0m-2 5 6 6'};
 const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"><path d="'+icons[k]+'"/></svg>';
 let posts=[],mine=[],wallet={},enabled=false,lastNews={},selected=Object.keys(topics).includes(url.searchParams.get('topic'))?url.searchParams.get('topic'):'all',page='hot',opened=new Set(),saved=new Set(),hold=false;
-try{saved=new Set(JSON.parse(localStorage.getItem('bay-star')||'[]'))}catch{}
 const modal=el('modal'),panel=el('panel'),base='/api/v3/worker/',app='https://baylabor.netlify.app/';
 let toastTimer;
 function notice(t){const m=modal.open?'message':'status';el(m).textContent=t;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el(m).textContent='',4600)}
@@ -23,30 +22,171 @@ function starters(){
  {subject:tr('谈离职方案时，哪句话让事情有了转机？','商討離職安排時，哪句說話帶來轉機？','What helped a difficult HR conversation?'),situation:tr('可以只分享沟通方法。请隐去公司、同事和具体案件编号。','只分享溝通方法便可，請隱去公司、同事及個案編號。','Share the approach, leaving out companies, names and case numbers.')});
  return examples.map((p,i)=>({...p,topic:topics[i],id:String(i+1).padStart(24,'0'),editor:true,stamp:0}));
 }
-function openPage(next){page=next;el('search').value='';render();window.scrollTo(0,0)}
+// Private sections keep their own filters and use only the current browser space.
+const accountSpace=document.body.dataset.space||'guest';
+const bookmarkKey=accountSpace==='guest'?'bay-star':'bay-star:'+accountSpace;
+const draftKey='bay-forum-drafts.v1:'+accountSpace;
+const isId=id=>typeof id==='string'&&/^[a-f0-9]{24}$/.test(id);
+const privatePage=()=>page==='saved'||page==='mine';
+const pageName=()=>['saved','mine',...Object.keys(tabs)].includes(location.hash.slice(1))?location.hash.slice(1):'hot';
+let drafts=[],collection='all',mySection='',loaded=false,unavailable=false;
+function readLocal(key){
+ try{const value=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(value)?value:[]}
+ catch{return []}
+}
+function restoreShelf(){
+ saved=new Set(readLocal(bookmarkKey).filter(isId));
+ drafts=readLocal(draftKey).filter(d=>d&&isId(d.id)&&(!d.parent||isId(d.parent))&&Object.hasOwn(topics,d.topic));
+}
+function writeLocal(key,list){
+ try{
+  if(list.length)localStorage.setItem(key,JSON.stringify(list));else localStorage.removeItem(key);
+  return true;
+ }catch{
+  notice(tr('此浏览器无法保存更改，请检查存储设置。','此瀏覽器無法儲存，請檢查設定。','Unable to save. Check browser storage.'));
+  return false;
+ }
+}
+restoreShelf();
+window.addEventListener('storage',e=>{
+ if(e.key===null||e.key===bookmarkKey||e.key===draftKey){restoreShelf();render()}
+});
+function openPage(next,push=true){
+ if(privatePage()&&next==='cases')selected='all';
+ if(push&&next!==page)history.pushState(null,'','#'+next);
+ page=next;el('search').value='';el('shelfSearch').value='';
+ if(page==='saved')collection='all';
+ if(page==='mine'&&loaded&&!mySection)mySection=defaultSection();
+ render();window.scrollTo(0,0)
+}
+window.addEventListener('popstate',()=>{if(modal.open)modal.close();openPage(pageName(),false)});
+function defaultSection(){
+ return drafts.length?'drafts':mine.some(x=>!x.parent)?'posts':mine.length?'replies':'drafts'
+}
+function pickShelf(k){
+ if(page==='saved')collection=k;else mySection=k;
+ el('shelfSearch').value='';render()
+}
+function showThread(id){
+ opened.add(id);selected='all';openPage('hot');
+ const node=el('p'+id);
+ if(node)node.scrollIntoView({block:'start'});
+}
+function shelfNav(groups,current){
+ el('shelfTabs').innerHTML=groups.map(([key,name,total])=>`<button aria-pressed="${key===current}" onclick="pickShelf('${key}')">${name}<span>${total}</span></button>`).join('');
+}
+function shelfHeader(nav){
+ const library=page==='saved';
+ document.body.classList.toggle('privateView',privatePage());
+ el('shelf').hidden=!privatePage();
+ if(!privatePage())return;
+ el('shelf').className=page;
+ el('shelfSymbol').innerHTML=icon(library?'saved':'create');
+ el('shelfTitle').textContent=nav[page];
+ el('shelfHint').textContent=library?
+ tr('按收藏时间排序，仅在此浏览器保存。','按收藏時間排列，僅儲存在此瀏覽器。','Newest saves first. Stored in this browser.'):
+ tr('管理草稿、跟进审核和讨论进展。','管理草稿、跟進審核和討論進展。','Edit drafts and follow your submissions.');
+ el('shelfSearchBox').hidden=!library;
+ el('shelfSearch').placeholder=tr('搜索收藏的标题、内容或话题','搜尋收藏的標題、內容或話題','Search saved items and topics');
+ el('shelfSearch').setAttribute('aria-label',el('shelfSearch').placeholder);
+ el('shelfAction').innerHTML=icon(library?'hot':'create')+(library?tr('看讨论','看討論','Feed'):tr('写一篇','寫一篇','Write'));
+ el('shelfAction').onclick=()=>library?openPage('hot'):writePost();
+}
+function emptyShelf(title,hint,action,label){
+ return `<div class="emptyShelf"><strong>${title}</strong><p>${hint}</p><button onclick="${action}">${label} →</button></div>`
+}
+function statusLine(){
+ if(unavailable)return '<div class="shelfInfo">'+tr('未能更新论坛内容。','未能更新論壇內容。','Could not refresh the forum.')+' <button onclick="refresh()">'+tr('重试','重試','Retry')+'</button></div>';
+ if(!loaded)return '<div class="shelfInfo">'+tr('正在同步…','正在同步…','Updating…')+'</div>';
+ return '';
+}
+function renderSaved(publicRows){
+ const byKey=new Map(publicRows.map(x=>[x.id,x]));
+ const rows=[...saved].reverse().map(id=>byKey.get(id)||{id,missing:true});
+ const cases=rows.filter(p=>p.link),talks=rows.filter(p=>!p.link&&!p.missing);
+ const groups={all:rows,talks,cases};
+ const q=el('shelfSearch').value.trim().toLowerCase();
+ const items=groups[collection].filter(p=>!q||[p.subject,p.situation,p.steps,p.outcome,p.tip,topics[p.topic]].join(' ').toLowerCase().includes(q));
+ shelfNav([['all',topics.all,rows.length],['talks',tabs.hot,talks.length],['cases',tr('案例','案例','Cases'),cases.length]],collection);
+ const unsave=tr('取消收藏','取消收藏','Unsave');
+ const empty=q?emptyShelf(tr('没有找到匹配的收藏','沒有相符收藏','No matching saves'),tr('试试岗位、合同或工资等关键词。','試試職位、合約或薪金等關鍵詞。','Try a different keyword.'),"pickShelf('all')",tr('查看全部收藏','查看全部收藏','See all saves')):
+ collection==='cases'?emptyShelf(tr('还没收藏案例','尚未收藏案例','No saved cases'),tr('收藏感兴趣的案例，方便回来看处理经过。','收藏個案，方便重溫處理經過。','Save a case to return to its outcome.'),"openPage('cases')",tabs.cases):
+ emptyShelf(collection==='all'?tr('还没有收藏','暫時沒有收藏','Nothing saved yet'):tr('还没收藏讨论','暫時沒有收藏討論','No saved discussions'),tr('在帖子或案例下点一下「收藏」，下次就能在这里找到。','在帖子或案例下點「收藏」，下次就可在這裏找到。','Tap Save on a discussion or case to find it here.'),"openPage('hot')",tr('去看看讨论','去看看討論','Explore discussions'));
+ el('feed').innerHTML=statusLine()+(items.map(p=>{
+  if(p.missing&&(!loaded||unavailable))return '';
+  const title=p.missing?tr('这条内容暂时无法查看','這項內容暫時無法查看','Item currently unavailable'):safe(p.subject);
+  return `<article class="savedItem"><button class="savedRead" ${p.missing?'disabled':`onclick="showThread('${p.id}')"`}>
+   <small>${p.missing?'':(p.link?tr('案例研读','案例研讀','Case study'):tabs.hot)+' · '+topics[p.topic]}</small>
+   <strong>${title}</strong><span>${safe(p.situation)}</span>
+   ${p.missing?'':'<em>'+(p.link?tr('查看经过与结果','查看經過與結果','Read outcome'):tr('查看讨论','查看討論','Read discussion'))+' →</em>'}
+   </button><button class="unstar" onclick="savePost('${p.id}')" aria-label="${unsave} · ${title}" title="${unsave}">${icon('saved')}</button></article>`;
+ }).join('')||(items.length?'':empty));
+}
+function renderMine(publicRows){
+ const posts=mine.filter(x=>!x.parent),repliesByMe=mine.filter(x=>x.parent);
+ const groups={drafts,posts,replies:repliesByMe};
+ const active=mySection||defaultSection();
+ const names={drafts:tr('草稿','草稿','Drafts'),posts:tr('帖子','帖子','Posts'),replies:tr('回复','回覆','Replies')};
+ shelfNav(Object.keys(groups).map(k=>[k,names[k],groups[k].length]),active);
+ const drafting=active==='drafts',replying=active==='replies';
+ const titles={drafts:tr('还没有草稿','暫時沒有草稿','No drafts yet'),posts:tr('还没有提交过帖子','還未提交帖子','No submissions yet'),replies:tr('还没参与讨论','尚未參與討論','No replies yet')};
+ const tips={drafts:tr('点「写一篇」，随时存下你的经历，下次接着写。','點「寫一篇」，儲存經歷，下次繼續寫。','Start a post and save it to finish later.'),posts:tr('提交后可以在这里查看审核状态和大家的回应。','提交後可查看審核進度及大家的回應。','Follow moderation and responses to your posts here.'),replies:tr('在讨论下分享看法，这里会保留你回复过的原帖入口。','參與討論後，可在這裏重溫原帖。','After replying you can revisit the original discussion here.')};
+ const empty=emptyShelf(titles[active],tips[active],replying?"openPage('hot')":'writePost()',replying?tr('浏览讨论','瀏覽討論','Browse discussions'):tr('写一篇','寫一篇','Write'));
+ const info=loaded&&!enabled&&!unavailable?'<div class="shelfInfo">'+tr('暂未开放投稿和回复，草稿可保存在此浏览器。','投稿與回覆暫未開放，可將草稿儲存在此瀏覽器。','Submissions and replies are closed. You can save a draft in this browser.')+'</div>':'';
+ const items=groups[active].map(p=>{
+  const original=publicRows.find(x=>x.id===(p.parent||p.id)),pending=p.state==='pending';
+  const title=p.parent?tr('回复 · ','回覆 · ','Re: ')+(original?.subject||topics[p.topic]):p.subject||tr('未命名草稿','未命名草稿','Untitled draft');
+  const state=drafting?tr('本机草稿','本機草稿','Local draft'):pending?tr('待审核','待審核','In review'):tr('已公开','已公開','Published');
+  const detail=drafting||pending||p.parent?'':replies(p.id).length+tr(' 条回复',' 則回覆',' replies');
+  return `<article class="ownRow">
+   <div class="ownMeta"><span class="${drafting?'draftState':pending?'pendingState':'liveState'}">${state}</span><small>${topics[p.topic]} · ${new Date(p.stamp*1000).toLocaleDateString(lang==='en'?'en':'zh-CN')}</small></div>
+   <h2>${safe(title)}</h2><p>${safe(p.situation)}</p>
+   ${!drafting?attachment(p):''}
+   <div class="ownActions">
+   ${drafting?`<button onclick="editDraft('${p.id}')">${icon('create')}${tr('继续编辑','繼續編輯','Edit draft')}</button>`:
+     original?`<button onclick="showThread('${original.id}')">${p.parent?tr('查看原帖','查看原帖','Original post'):tr('跟进讨论','跟進討論','Follow thread')} ${detail}</button>`:
+     `<button onclick="previewMine('${p.id}')">${tr('查看内容','查看內容','View submission')}</button>`}
+   <button class="removeOwn" onclick="removeMine('${p.id}',${drafting})">${drafting?tr('删除草稿','刪除草稿','Delete draft'):tr('撤回并删除','撤回並刪除','Withdraw')}</button></div></article>`
+ }).join('');
+ el('feed').innerHTML=statusLine()+info+(items||(!drafting&&(!loaded||unavailable)?'':empty));
+}
+function previewMine(id){
+ const p=mine.find(x=>x.id===id);
+ if(p)dialog(p.subject||tr('我的回复','我的回覆','My reply'),[p.situation,p.steps,p.outcome].filter(Boolean).map(s=>'<p>'+safe(s)+'</p>').join(''))
+}
+function updateDraft(id,next){
+ const list=drafts.filter(d=>d.id!==id);
+ if(next)list.unshift(next);
+ if(!writeLocal(draftKey,list))return false;
+ drafts=list;return true;
+}
+function editDraft(id){
+ const d=drafts.find(x=>x.id===id);if(!d)return;
+ writePost(d.parent,d.topic,d);
+}
 function render(){
  const nav={hot:tr('看讨论','看討論','Feed'),saved:tr('我的收藏','我的收藏','Saved'),mine:tr('我的发布','我的發佈','Posts'),wallet:tr('我的积分','我的積分','Points')};
- const links=Object.entries(nav).map(([k,v])=>`<button class="${page===k?'on':''}" onclick="${k==='wallet'?'walletPage()':"openPage('"+k+"')"}">${icon(k)}${v}</button>`).join('');
+ const links=Object.entries(nav).map(([k,v])=>`<button class="${page===k?'on':''}" aria-current="${page===k?'page':'false'}" onclick="${k==='wallet'?'walletPage()':"openPage('"+k+"')"}">${icon(k)}${v}</button>`).join('');
  el('rail').innerHTML=links+'<button class="primary" onclick="writePost()">'+icon('create')+tr('发起讨论','發起討論','New post')+'</button>';
  el('bottom').innerHTML=links;
- el('tabs').innerHTML=Object.entries(tabs).map(([k,v])=>`<button onclick="openPage('${k}')" class="${page===k?'on':''}">${v}</button>`).join('')+'<button onclick="findPost()" aria-label="Search">'+icon('search')+'</button>';
- el('topics').innerHTML=Object.entries(topics).map(([k,v])=>`<button class="${k===selected?'on':''}" onclick="selected='${k}';render()">${v}</button>`).join('');
- el('topics').hidden=['mine','saved','notes'].includes(page);
+ shelfHeader(nav);
  const cards=starters(),rows=posts.filter(x=>!x.parent);
  let list=[...rows,cards[3],cards[0],cards[4],cards[1],cards[2]];
- if(page==='mine')list=mine;
+ if(page==='saved')return renderSaved(list);
+ if(page==='mine')return renderMine(list);
+ el('tabs').innerHTML=Object.entries(tabs).map(([k,v])=>`<button onclick="openPage('${k}')" class="${page===k?'on':''}">${v}</button>`).join('')+'<button onclick="findPost()" aria-label="Search">'+icon('search')+'</button>';
+ el('topics').innerHTML=Object.entries(topics).map(([k,v])=>`<button class="${k===selected?'on':''}" onclick="selected='${k}';render()">${v}</button>`).join('');
+ el('topics').hidden=page==='notes';
  if(page==='cases')list=cards.filter(x=>x.link);
- if(page==='saved')list=list.filter(p=>saved.has(p.id));
  if(page==='latest')list.sort((a,b)=>last(b)-last(a));
  const query=el('search').value.toLowerCase().trim();
- const match=p=>(selected==='all'||p.topic===selected||['saved','mine'].includes(page))&&[p.subject,p.situation,p.steps,p.outcome].join(' ').toLowerCase().includes(query);
- const extra=page==='mine'||page==='saved'?'<div class="notice">'+nav[page]+'</div>':'';
+ const match=p=>(selected==='all'||p.topic===selected)&&[p.subject,p.situation,p.steps,p.outcome].join(' ').toLowerCase().includes(query);
  const empty='<div class="blank">'+tr('这里还没有相关帖子。可以发个问题，邀请大家分享做法。','這裏還未有相關帖子。歡迎提問。','Nothing here yet. Start a discussion.')+'</div>';
  if(page==='notes'){
   const items=reads(),offset=Math.floor(Date.now()/21600000)%items.length;
   el('feed').innerHTML=[...items.slice(offset),...items.slice(0,offset)].map(([q,v])=>'<article class="read"><small>'+tr('小湾手记','小灣手記','Field notes')+'</small><h2>'+q+'</h2><p>'+v+'</p></article>').join('')+'<article class="read"><a href="'+app+'guides">'+tr('更多指南','更多指南','More guides')+' ↗</a></article>';return;
  }
- el('feed').innerHTML=extra+(list.filter(match).map(postView).join('')||empty);
+ el('feed').innerHTML=(list.filter(match).map(postView).join('')||empty);
 }
 function replies(id){return posts.filter(x=>x.parent===id)}
 function last(p){return Math.max(p.stamp,...replies(p.id).map(r=>r.stamp))}
@@ -57,9 +197,9 @@ function attachment(p){
  return `<button class="link" onclick="readFile('${p.id}',${unlocked?0:p.price})">${tr('查看资料','查看資料','Read attachment')} · ${p.size} ${tr('字','字','chars')}${unlocked?'':' · '+p.price+tr(' 体验积分',' 體驗積分',' trial points')}</button>`;
 }
 function postView(p){
- const id=p.id,t=p.topic,own=page==='mine',thread=replies(id),expanded=opened.has(id);
+ const id=p.id,t=p.topic,thread=replies(id),expanded=opened.has(id);
  const name=p.editor?(p.link?tr('案例研读','案例研讀','Case notes'):tr('小湾提问','小灣提問','Open question')):tr('湾友 ','灣友 ','Peer ')+safe(p.author);
- const desc=p.editor?(p.link?tr('最高人民法院','最高人民法院','SPC')+' · '+p.date:tr('编辑话题','編輯話題','Editorial')):own?(p.state==='pending'?tr('待审核','待審核','Pending'):tr('已公开','已公開','Published')):tr('个人自述','個人自述','Personal account')+' · '+new Date(p.stamp*1000).toLocaleDateString();
+ const desc=p.editor?(p.link?tr('最高人民法院','最高人民法院','SPC')+' · '+p.date:tr('编辑话题','編輯話題','Editorial')):tr('个人自述','個人自述','Personal account')+' · '+new Date(p.stamp*1000).toLocaleDateString();
  const info=(title,body)=>body?'<b>'+title+'</b><p>'+safe(body)+'</p>':'';
  return `<article class="post" id="p${id}"><div class="face ${t}">${p.editor?icon(p.link?'saved':'hot'):safe(p.author[0])}</div>
  <div><div class="intro"><b>${name}</b><small>${desc}</small></div>
@@ -69,28 +209,35 @@ function postView(p){
  ${info(tr('怎么处理','怎樣處理','What happened next'),p.steps)}${info(tr('最后怎样了','結果如何','Outcome'),p.outcome)}${info(tr('值得借鉴','值得參考','Takeaway'),p.tip)}
  ${p.link?'<a target="_blank" rel="noopener noreferrer" href="'+p.link+'">'+tr('核对原文','核對原文','Original')+' ↗</a>':''}</details>`:''}
  ${attachment(p)}
- <div class="act">${own?`<button onclick="removeMine('${id}')">${tr('撤回并删除','撤回並刪除','Withdraw')}</button>`:`<button onclick="toggleThread('${id}')">${icon('reply')}${thread.length||tr('聊一聊','聊一聊','Reply')}</button>
+ <div class="act"><button onclick="toggleThread('${id}')">${icon('reply')}${thread.length||tr('聊一聊','聊一聊','Reply')}</button>
  <button class="${saved.has(id)?'on':''}" onclick="savePost('${id}')">${icon('saved')}${saved.has(id)?tr('已收藏','已收藏','Saved'):tr('收藏','收藏','Save')}</button>
- <a href="${where(t)}" rel="noreferrer">${tr('问小湾','問小灣','Ask Bay')} ↗</a>`}</div>
+ <a href="${where(t)}" rel="noreferrer">${tr('问小湾','問小灣','Ask Bay')} ↗</a></div>
  <div id="thread${id}" class="thread">${expanded?threadHTML(p,thread):''}</div></div></article>`
 }
 function threadHTML(p,thread){
  return thread.slice().reverse().map(r=>`<div class="reply"><small>${p.author===r.author?tr('楼主更新','樓主更新','Author update'):tr('湾友 ','灣友 ','Peer ')+safe(r.author)} · ${new Date(r.stamp*1000).toLocaleDateString()}</small><p>${safe(r.situation)}</p>${attachment(r)}</div>`).join('')+`<button onclick="writePost('${p.id}','${p.topic}')">${icon('create')} ${mine.some(x=>x.id===p.id)?tr('补充进展','補充進展','Add an update'):tr('分享我的看法','分享我的看法','Share a reply')}</button>`;
 }
 function toggleThread(id){if(opened.has(id))opened.delete(id);else opened.add(id);render();if(opened.has(id))el('thread'+id).scrollIntoView({block:'nearest'})}
-function savePost(id){if(saved.has(id))saved.delete(id);else saved.add(id);try{localStorage.setItem('bay-star',JSON.stringify([...saved]))}catch{}render()}
-function findPost(){const q=prompt(tr('搜问题和经历','搜尋問題及經歷','Search stories'),el('search').value);if(q!==null){el('search').value=q;page='hot';render()}}
+function savePost(id){
+ const list=new Set(saved),remove=list.has(id);
+ if(remove)list.delete(id);else list.add(id);
+ if(!writeLocal(bookmarkKey,[...list]))return;
+ saved=list;render();
+ notice(remove?tr('已取消收藏','已取消收藏','Removed from saves'):tr('已加入我的收藏','已加入我的收藏','Saved'));
+}
+function findPost(){const q=prompt(tr('搜问题和经历','搜尋問題及經歷','Search stories'),el('search').value);if(q!==null){if(page==='notes')openPage('hot');el('search').value=q;render()}}
 async function refresh(){
  if(hold)return;
  hold=true;
  try{
   const [a,b,c]=await Promise.all([api('/api/public/community'),api('stories'),api('community-wallet')]);
+  loaded=true;unavailable=false;
   posts=a.posts;mine=b.posts;enabled=a.enabled;wallet=c;
   el('ask').innerHTML=icon('more')+' '+(enabled?tr('发个问题','發個問題','Ask a question'):tr('写个草稿','撰寫草稿','Draft a question'));
- }catch{notice(tr('网络暂不可用，显示精选话题','暫時未能連線，顯示精選話題','Offline · editorial topics'))}
+ }catch{unavailable=true;notice(tr('网络暂不可用，显示精选话题','暫時未能連線，顯示精選話題','Offline · editorial topics'))}
  finally{hold=false;render()}
 }
-function writePost(parent='',t=selected){
+function writePost(parent='',t=selected,editing=null){
  const hint=tr('请去掉姓名、公司、电话和案号。只分享有权公开的内容。','請移除姓名、公司、電話及案號。','Remove names, employers and case numbers. Only share your own work.');
  const field=(id,name,n,h=2)=>'<label>'+name+'<textarea id="'+id+'" rows="'+h+'" maxlength="'+n+'"></textarea></label>';
  dialog(parent?tr('说说你的看法','說說你的看法','Reply'):tr('发起讨论','發起討論','Start a discussion'),`<small>${hint}</small><form id="draft">
@@ -103,8 +250,26 @@ function writePost(parent='',t=selected){
  ${field('material',tr('资料正文','資料內容','Resource text'),12000,4)}
  <label>${tr('体验积分 · 0 为免费，上限 30','體驗積分 · 0 為免費，上限 30','Trial points · 0 for free, max 30')}<input type="number" id="price" min="0" max="30" value="0"></label>
  <label><input id="original" type="checkbox"> ${tr('原创且有权分享，已删除隐私和商业秘密。积分无现金价值。','原創且可分享，已刪除私隱和商業秘密。積分無現金價值。','I own this work and removed confidential information. Points have no cash value.')}</label></details>
- <div class="row"><button type="button" onclick="copyDraft()">${tr('复制草稿','複製草稿','Copy draft')}</button><button type="submit" class="primary">${tr('预览','預覽','Preview')}</button></div></form><div id="preview" hidden></div>`);
+ <small>${tr('点「存草稿」会将文字和资料正文保存在此浏览器。共用设备请勿保存。','按「存草稿」會把文字與資料正文儲存在此瀏覽器。共用裝置請勿儲存。','Saving stores your draft and resource text in this browser. Avoid shared devices.')}</small>
+ <div class="row draftActions"><button id="saveDraft" type="button">${tr('存草稿','存草稿','Save draft')}</button><button type="button" onclick="copyDraft()">${tr('复制草稿','複製草稿','Copy draft')}</button><button type="submit" class="primary">${tr('预览','預覽','Preview')}</button></div></form><div id="preview" hidden></div>`);
  const form=el('draft'),preview=el('preview');
+ if(editing){
+  for(const key of ['subject','situation','steps','outcome','material','price'])if(el(key))el(key).value=editing[key]??'';
+  if(editing.material)el('attach').open=true;
+  if(editing.steps||editing.outcome)el('steps').closest('details').open=true;
+ }
+ const val=k=>el(k)?.value.trim()||'';
+ const read=()=>({parent,topic:parent?t:val('topic'),subject:val('subject'),situation:val('situation'),steps:val('steps'),outcome:val('outcome'),material:val('material'),price:Number(val('price'))});
+ el('saveDraft').onclick=()=>{
+  const data=read();
+  if(![data.subject,data.situation,data.steps,data.outcome,data.material].some(Boolean)){
+   notice(tr('先写点内容再保存吧','請先輸入內容','Write something first'));return;
+  }
+  const id=editing?.id||Array.from(crypto.getRandomValues(new Uint8Array(12)),n=>n.toString(16).padStart(2,'0')).join('');
+  if(!updateDraft(id,{...data,id,stamp:Math.floor(Date.now()/1000)}))return;
+  modal.close();mySection='drafts';openPage('mine');
+  notice(tr('草稿已存到此浏览器','草稿已儲存至此瀏覽器','Draft saved in this browser'));
+ };
  form.oninput=()=>{preview.hidden=true;preview.replaceChildren()};
  el('upload').onchange=async e=>{
   const file=e.target.files[0];if(!file)return;
@@ -114,27 +279,43 @@ function writePost(parent='',t=selected){
  };
  form.onsubmit=e=>{
   e.preventDefault();
-  const val=k=>el(k)?.value.trim()||'';
-  const obj={parent,topic:parent?t:val('topic'),subject:val('subject'),situation:val('situation'),steps:val('steps'),outcome:val('outcome'),material:val('material'),price:Number(val('price')),original:el('original').checked,consent:true};
+  const obj={...read(),original:el('original').checked,consent:true};
   if(obj.situation.length<6||!parent&&obj.subject.length<3){notice(tr('标题至少 3 字，正文至少 6 字','標題至少 3 字，內容至少 6 字','Title ≥ 3, body ≥ 6 characters'));return}
   if((obj.material||obj.price)&&(!obj.original||obj.material.length<30)){notice(tr('请检查资料字数和原创声明','請檢查字數和原創聲明','Check resource length and rights'));return}
   preview.hidden=false;
   preview.innerHTML='<b>'+safe(obj.subject||tr('回复','回覆','Reply'))+'</b><p>'+safe([obj.situation,obj.steps,obj.outcome].filter(Boolean).join('\n\n'))+'</p>'+
     (obj.material?'<small>TXT · '+obj.material.length+' / '+obj.price+tr(' 体验积分',' 體驗積分',' trial points')+'</small>':'')+
-    (enabled?'<label><input id="consent" type="checkbox"> '+tr('我已去除身份信息，同意审核后公开。','已刪除身份資料，同意審核後公開。','I removed identifiers and consent to publication after review.')+'</label><button class="primary" id="submit" disabled>'+tr('提交审核','提交審核','Submit for review')+'</button>':'<p class="warn">'+tr('审核暂未开放，可先复制草稿。没有上传任何内容。','審核暫未開放，請先複製草稿。未上傳。','Moderation is not active. Copy the draft. Nothing was sent.')+'</p>');
+    (enabled?'<label><input id="consent" type="checkbox"> '+tr('我已去除身份信息，同意审核后公开。','已刪除身份資料，同意審核後公開。','I removed identifiers and consent to publication after review.')+'</label><button class="primary" id="submit" disabled>'+tr('提交审核','提交審核','Submit for review')+'</button>':'<p class="warn">'+tr('暂未开放投稿，可点「存草稿」稍后继续。内容未上传。','投稿暫未開放，請先儲存草稿。內容未上傳。','Posting is closed. Save a draft to continue later. Nothing was sent.')+'</p>');
   preview.scrollIntoView({block:'nearest'});if(!enabled)return;
   el('consent').onchange=e=>el('submit').disabled=!e.target.checked;
   el('submit').onclick=async e=>{
    const btn=e.target;btn.disabled=true;
-   try{await api('stories','POST',obj);modal.close();await refresh();openPage('mine');notice(tr('已提交审核','已提交審核','Submitted for review'))}
+   try{
+    await api('stories','POST',obj);
+    const clean=!editing||updateDraft(editing.id,null);
+    modal.close();await refresh();mySection=parent?'replies':'posts';openPage('mine');
+    notice(clean?tr('已提交审核','已提交審核','Submitted for review'):tr('已提交，未能移除本机草稿','已提交，未能移除本機草稿','Submitted. Could not remove local draft.'));
+   }
    catch(err){notice(err.message);btn.disabled=false}
   };
  };
 }
 async function copyDraft(){try{await navigator.clipboard.writeText([...panel.querySelectorAll('textarea')].map(x=>x.value).filter(Boolean).join('\n\n'));notice(tr('已复制','已複製','Copied'))}catch{notice(tr('请手动复制','請手動複製','Please copy manually'))}}
-async function removeMine(id){
- if(!confirm(tr('确定删除投稿及回复？关联资料将下架，并退回体验积分。','確認刪除？相關資料將移除並退回體驗積分。','Delete post and replies? Resources are removed and points refunded.')))return;
- try{await api('stories/'+id,'DELETE');await refresh()}catch(err){notice(err.message)}
+function removeMine(id,draft=false){
+ const entry=(draft?drafts:mine).find(x=>x.id===id);if(!entry)return;
+ const label=draft?tr('删除草稿','刪除草稿','Delete draft'):tr('撤回并删除','撤回並刪除','Withdraw');
+ const note=draft?tr('将从此浏览器删除这份草稿，无法恢复。','將從此瀏覽器刪除草稿，無法復原。','This permanently removes the draft from this browser.'):
+ tr('此内容及其回复将被删除，相关资料将下架并退回体验积分。','此內容及回覆將移除，相關資料將下架並退回體驗積分。','This removes the submission, replies and attachments and refunds trial points.');
+ dialog(label,`<strong>${safe(entry.subject||entry.situation.slice(0,50))}</strong><p>${note}</p>
+  <div class="row"><button onclick="modal.close()">${tr('取消','取消','Cancel')}</button><button id="removeConfirmed">${label}</button></div>`);
+ el('removeConfirmed').onclick=async e=>{
+  const btn=e.currentTarget;btn.disabled=true;
+  try{
+   if(draft){if(!updateDraft(id,null))return}
+   else{await api('stories/'+id,'DELETE');await refresh()}
+   modal.close();render();notice(tr('已删除','已刪除','Deleted'))
+  }catch(err){notice(err.message)}finally{btn.disabled=false}
+ };
 }
 async function readFile(id,price){
  if(price&&!confirm(tr('用 '+price+' 体验积分解锁？优先使用奖励积分，重复打开不再扣除。','使用 '+price+' 體驗積分解鎖？重開不再扣除。','Unlock for '+price+' trial points? No repeat charge.')))return;
@@ -175,7 +356,9 @@ function setup(){
  el('return').textContent=tr('回到小湾 ↗','回到小灣 ↗','App ↗');
  el('person').innerHTML=icon('wallet')+' '+tr('签到','簽到','Points');
  el('search').placeholder=tr('搜索话题或经历','搜尋話題或經歷','Search stories');
- el('search').oninput=()=>{page='hot';render()};
+ page=pageName();
+ el('shelfSearch').oninput=render;
+ el('search').oninput=()=>{if(page==='notes'){page='hot';history.replaceState(null,'','#hot')}render()};
  el('tools').innerHTML='<h3>'+tr('带着问题找小湾','帶着問題找小灣','Try Bay')+'</h3>'+['career','contract','coach','pay'].map(k=>'<a rel="noreferrer" href="'+where(k)+'">'+topics[k]+' ↗</a>').join('');
  api('/api/public/guide').then(r=>{if(!r.sponsor)return;el('sponsor').hidden=false;el('sponsor').innerHTML='<small>'+tr('示例广告 · 无商业合作','廣告示例 · 無商業合作','Sample ad · No affiliation')+'</small><a rel="sponsored noreferrer" target="_blank" href="https://www.zhipin.com/">BOSS直聘 ↗</a>';
  const count=k=>api('/api/public/interest/ad_'+k,'POST').catch(()=>{});

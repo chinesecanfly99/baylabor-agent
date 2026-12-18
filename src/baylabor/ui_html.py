@@ -677,6 +677,7 @@ function freshCaseId(){
 }
 let activeDossierId = freshCaseId();
 const localDossiers = {};
+let chatSerial = 0;
 let pendingFile = null;
 let conflictChoices = {};
 let conflictCustomDrafts = {};
@@ -697,11 +698,11 @@ function parkCase(){
   const fields=Object.fromEntries(formFields.map(el=>[el.id,el.value]));
   d.draft={fields,pendingFile,conflictChoices,conflictCustomDrafts};
 }
-function activateCase(d){
+function activateCase(d, keepDrawer=false){
   if(!caseIsActive(d)){ stopVoice(); parkCase(); byId("payRecords").open=false;byId("offerDetails").open=false;notePractice(); }
   activeDossierId=d.dossier_id;
   d.lastVisit=Date.now();
-  setDrawer(false);
+  if(!keepDrawer)setDrawer(false);
   const tmp=d.draft || {};
   const fields=tmp.fields || initialFieldValues;
   for(const el of formFields) el.value=fields[el.id] ?? initialFieldValues[el.id];
@@ -711,7 +712,7 @@ function activateCase(d){
   clearPendingFile();
   pendingFile=tmp.pendingFile || null;
   d.draft=null;
-  byId("caseFind").value="";
+  if(!keepDrawer)byId("caseFind").value="";
   syncAllViewsForDossier(d);
 }
 const transcriptPrefix=spaceTag==="guest"?"baylabor.text.v1.":"baylabor.account."+spaceTag+".";
@@ -867,6 +868,7 @@ function defaultPaycheckPromptHtml(){
 function ensureLocalDossier(id){
   if(!localDossiers[id]){
     localDossiers[id] = {
+      ordinal: ++chatSerial,
       dossier_id: id,
       title: "",          // empty means default localized title; custom/user titles preserved verbatim!
       titleKey: "default",
@@ -897,7 +899,7 @@ function dossierDisplayTitle(d){
   if(d.titleKey === "demo_con_prc") return currentLang==="en" ? "Demo: Pre-Sign Contract Check" : L("个人合同体检示例");
   if(d.titleKey === "demo_conflict") return currentLang==="en" ? "Demo: Evidence Conflict Pause" : L("凭证冲突拦截示例");
   if(d.titleKey === "demo_pay_sz") return currentLang==="en" ? "Demo: Shenzhen Oct-Nov Paycheck" : L("深圳10-11月工资体检示例");
-  const ordinal=Object.keys(localDossiers).indexOf(d.dossier_id)+1;
+  const ordinal=d.ordinal;
   return caseText("新对话","新對話","New chat")+" "+ordinal;
 }
 
@@ -905,6 +907,9 @@ function renderDossierList(){
   const mount = document.getElementById("dossierList");
   updateCaseLabels();
   const needle=byId("caseFind").value.trim().toLowerCase();
+  const empty=localDossiers[activeDossierId]?.vacant===true;
+  byId("caseActions").hidden=empty;
+  if(empty){mount.textContent=caseText("还没有对话","暫時沒有對話","No chats yet");return;}
   const ids=Object.keys(localDossiers).filter(id=>{
     const d=localDossiers[id];
     return !needle || dossierDisplayTitle(d).toLowerCase().includes(needle) ||
@@ -1022,20 +1027,41 @@ async function selectDossier(id){
   syncAllViewsForDossier(d);
 }
 
-async function deleteOneDossier(id){
-  const d=localDossiers[id];
-  if(!d || !confirm(caseText("删除这段对话和本机记录？","刪除此對話及本機記錄？","Delete this conversation and its local history?"))) return;
-  if(!forgetText(d)) return;
+function deleteOneDossier(id){
+  const d=localDossiers[id], modal=byId("deleteChatDialog");
+  if(!d || modal.open)return;
+  text("deleteChatTitle",tr("删除这段对话？","刪除此對話？","Delete this chat?"));
+  text("deleteChatName",dossierDisplayTitle(d));
+  text("deleteChatNote",tr("对话、本机保存的文字和关联提醒都将删除，无法恢复。","對話、裝置儲存的文字及相關提醒將一併刪除，無法復原。","This removes the chat, saved text on this device and related reminders. This cannot be undone."));
+  text("cancelDeleteChat",tr("取消","取消","Cancel"));
+  text("confirmDeleteChat",tr("删除","刪除","Delete"));
+  byId("confirmDeleteChat").onclick=()=>{
+    if(!modal.open || localDossiers[id]!==d)return;
+    modal.close();
+    removeChat(d);
+  };
+  modal.showModal();
+}
+async function removeChat(d){
+  if(!forgetText(d))return;
+  const id=d.dossier_id,wasActive=caseIsActive(d);
   resetPractice(d);
-  const wasActive=caseIsActive(d);
   delete localDossiers[id];
   if(wasActive){
-    const next=Object.keys(localDossiers)[0];
-    if(next) activateCase(localDossiers[next]); else createNewDossier();
+    let next=Object.values(localDossiers).sort((a,b)=>(b.lastVisit||0)-(a.lastVisit||0))[0];
+    if(!next){
+      next=ensureLocalDossier(freshCaseId());
+      next.vacant=true;
+      byId("caseFind").value="";
+      document.body.classList.remove("case-chat");
+    }
+    activateCase(next,true);
   }else renderDossierList();
+  if(drawerShown())(byId("dossierList").querySelector(".dos-item")||document.querySelector(".drawerNew")).focus({preventScroll:true});
+  showToast(tr("已删除对话","已刪除對話","Chat deleted"));
   const r=await workerFetch("/api/v3/worker/dossiers/"+encodeURIComponent(id),{method:"DELETE"}).catch(()=>null);
-  if(r && r.ok) showToastKey("del_dossier");
-  else showToast(caseText("已清除本机对话，服务端删除待确认。","已清除本機對話，伺服器刪除待確認。","Local chat removed. Server deletion could not be confirmed."));
+  const data=r?.ok ? await r.json().catch(()=>null) : null;
+  if(!data?.ok||data.dossier_id!==id)showToast(tr("已清除本机对话，服务端删除待确认。","已清除本機對話，伺服器刪除待確認。","Local chat removed. Server deletion could not be confirmed."));
 }
 
 /* ==================== DECOUPLED REGION vs LANGUAGE CONTROLS ==================== */

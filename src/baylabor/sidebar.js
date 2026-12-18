@@ -120,7 +120,8 @@ function jumpTo(name,reminder=false){
 function startChat(){
  if(!byId('view-advisor').classList.contains('show'))switchTab('advisor');
  document.body.classList.remove('case-chat');
- createNewDossier();
+ const active=localDossiers[activeDossierId];
+ if(active.vacant){delete active.vacant;activateCase(active)}else createNewDossier();
  window.scrollTo(0,0);
  byId('chatInput').focus({preventScroll:true});
 }
@@ -135,13 +136,12 @@ function drawRecent(mount,ids){
   const d=localDossiers[id],current=id===activeDossierId;
   const tag=d.keepText?tr('已保留','已保留','Saved'):d.busy?tr('核对中','核對中','Checking'):d.isSampleDemo?tr('示例','例子','Demo'):'';
   const rowTitle=dossierDisplayTitle(d);
-  const drop=Object.keys(localDossiers).length>1||d.keepText;
   return `<div class="chatLine ${current?'current':''}">
    <button class="dos-item ${current?'active':''}" onclick="openChat('${esc(id)}')" aria-current="${current}">
     <span class="threadIcon">${stroke('bubble')}</span><span class="dos-title">${esc(rowTitle)}</span>
     ${tag?'<small>'+esc(tag)+'</small>':''}
    </button>
-   ${drop?`<button class="dos-del" aria-label="${esc(remove+' '+rowTitle)}" onclick="deleteOneDossier('${esc(id)}')">${stroke('trash')}</button>`:''}
+   <button type="button" class="dos-del" aria-haspopup="dialog" aria-label="${esc(remove+' '+rowTitle)}" onclick="deleteOneDossier('${esc(id)}')">${stroke('trash')}</button>
   </div>`;
  }).join('');
 }
@@ -279,6 +279,14 @@ function closePersonal(){
  sheetKind='';
 }
 function initSidebar(){
+ // A fresh workspace after the last deletion is not a history item until used.
+ const markUsed=()=>{const d=localDossiers[activeDossierId];if(d?.vacant)delete d.vacant};
+ for(const event of ['input','change','click'])byId('mainSurface').addEventListener(event,e=>{
+  if(event!=='click'||e.target.closest('.view button'))markUsed();
+ },true);
+ const confirmDialog=byId('deleteChatDialog');
+ confirmDialog.addEventListener('click',e=>{if(e.target===confirmDialog)confirmDialog.close()});
+ confirmDialog.addEventListener('close',()=>{if(!confirmDialog.open)byId('confirmDeleteChat').onclick=null});
  for(const el of document.querySelectorAll('[data-mark]'))el.innerHTML=stroke(el.dataset.mark);
  byId('drawerShield').onclick=()=>setDrawer(false);
  byId('personalSheet').addEventListener('click',e=>{if(e.target===byId('personalSheet'))closePersonal()});

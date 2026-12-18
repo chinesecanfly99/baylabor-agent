@@ -65,11 +65,93 @@ dialog details{margin:14px 0}dialog a{display:block;margin:10px 0}
 #bottom{display:none}
 @media(max-width:970px){.frame{grid-template-columns:minmax(0,1fr) 242px}#rail{display:none}#bottom{display:flex;position:fixed;bottom:0;left:0;right:0;justify-content:space-around;padding:6px 12px max(env(safe-area-inset-bottom),6px);background:#fffffffa;border-top:1px solid var(--line);z-index:3}#bottom button{display:grid;justify-items:center;font-size:11px;gap:3px;padding:5px 12px}#bottom button.on{color:#0c7464}body{padding-bottom:80px}}
 @media(max-width:740px){.frame{display:block;padding:0;margin:0}aside{position:static;padding:16px}header>div{padding:0 14px;height:58px;gap:8px}#brand{font-size:17px;gap:5px}#brand img{width:33px;height:33px}#return,#person{font-size:12px}main{border:0;border-radius:0}#banner{padding:22px 17px}#banner>svg{width:46%}#banner p{font-size:13px;max-width:68%}#tabs{gap:18px}#tabs button{font-size:14px}.post{grid-template-columns:30px 1fr;gap:10px;padding:18px 15px}.post h2{font-size:17px}.face{width:30px;height:30px;font-size:15px}.post p{font-size:14px}.intro{gap:5px}#person{padding:6px 9px}#bottom{box-shadow:0 -3px 16px #24362d05}}
+/* Personal pages have independent actions, filters and empty states. */
+.privateView #banner,.privateView #tabs,.privateView #topics,.privateView aside{display:none}
+.privateView .frame{max-width:965px;grid-template-columns:185px minmax(0,1fr)}
+#shelf{padding:25px 23px 0;border-bottom:1px solid var(--line);--accent:#11695d;--wash:#daf3e9;background:linear-gradient(#ecfaf5,#fff)}
+#shelf.saved{--accent:#855000;--wash:#ffedc4;background:linear-gradient(#fff7e5,#fff)}
+.shelfTop,#shelfSymbol,#shelfAction,#shelfSearchBox,#shelfTabs,#shelfTabs button,.ownMeta,.ownActions,.ownActions button{display:flex;align-items:center}
+.shelfTop{gap:10px}
+#shelfSymbol{color:var(--accent);background:var(--wash);justify-content:center;border-radius:14px;width:41px;height:41px}
+#shelfSymbol svg{width:23px;height:23px}
+#shelfTitle{font-size:23px;letter-spacing:-.4px}
+#shelfAction{margin-left:auto;color:white;background:var(--accent);font-size:14px;gap:6px;padding:10px 16px}
+#shelfAction svg{width:18px;height:18px}
+#shelfHint{font-size:14px;color:#50686a;margin:13px 0 15px}
+#shelfSearchBox{gap:9px;border:1px solid #e8e7df;border-radius:15px;padding:0 13px;background:white;margin-bottom:9px}
+#shelfSearchBox:focus-within{border-color:#b4761c}
+#shelfSearchBox svg{width:19px;height:19px;color:#7e837f}
+#shelfSearch{background:none;outline:0;border:0;min-width:0;flex:1;font-size:16px;padding:10px 0}
+#shelfSearch::placeholder{font-size:14px;color:#747a7a}
+#shelfTabs{gap:26px;overflow:auto;scrollbar-width:none}
+#shelfTabs button{gap:6px;white-space:nowrap;padding:13px 2px;border-radius:0;color:#627175;border-bottom:3px solid transparent}
+#shelfTabs span{font-size:12px;border-radius:10px;padding:2px 7px;background:#f2f5f6}
+#shelfTabs [aria-pressed=true]{font-weight:650;color:var(--accent);border-color:currentColor}
+#shelfTabs [aria-pressed=true] span{background:var(--wash)}
+.emptyShelf{text-align:center;padding:75px 23px 105px}
+.emptyShelf strong{font-size:19px;display:block}
+.emptyShelf p{font-size:14px;color:#5e7376;max-width:290px;margin:10px auto 18px}
+.emptyShelf button,.ownActions button:first-child{background:#e9f6f2;color:#075f51;font-weight:580;padding:10px 16px;font-size:14px;gap:5px}
+.savedItem,.ownRow{border-bottom:1px solid var(--line);padding:19px 23px;overflow-wrap:anywhere}
+.savedItem{display:flex;align-items:start;gap:9px}
+.savedRead{padding:0;min-width:0;flex:1;text-align:left;border-radius:5px;overflow-wrap:anywhere}
+.savedRead:hover{background:none;color:#765020}
+.savedRead strong,.ownRow h2{display:block;font-size:18px;line-height:1.48;margin:8px 0}
+.savedRead span,.ownRow p{font-size:14px;line-height:1.7;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;color:#526568}
+.savedRead em{display:block;color:#885508;margin-top:12px;font-size:13px;font-style:normal}
+.unstar{color:#ad6d0c;width:44px;height:44px;margin:-6px -8px 0 0;flex:none}
+.unstar:hover{background:#fff4db}
+.unstar svg,.act button.on svg{fill:currentColor}
+.ownMeta{gap:10px;flex-wrap:wrap}
+.ownMeta span{border-radius:7px;background:#edf1f4;color:#425a64;padding:3px 8px;font-size:12px}
+.ownMeta .liveState{background:#e3f8ef;color:#116552}
+.ownMeta .pendingState{background:#fff1d5;color:#804d02}
+.ownActions{margin-top:16px;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.removeOwn{color:#8b463c;font-size:14px}
+#removeConfirmed{background:#b93427;color:#fff;padding:10px 17px}
+#panel{overflow-wrap:anywhere}
+.shelfInfo{background:#f5f8f8;color:#52666b;border-radius:12px;padding:12px 15px;margin:17px 20px 0;font-size:13px}
+.shelfInfo button,#saveDraft{color:var(--teal);font-weight:610}
+.draftActions{font-size:14px;gap:5px}
+.draftActions button{padding:10px 12px}
+#status{pointer-events:none}
+.post{scroll-margin-top:72px}
+@media(max-width:970px){
+ .privateView .frame{grid-template-columns:minmax(0,1fr);max-width:740px}
+ #status{bottom:calc(86px + env(safe-area-inset-bottom));width:max-content}
+}
+@media(max-width:740px){
+ body.privateView{background:white}
+ #shelf{padding:21px 18px 0}
+ #shelfTitle{font-size:21px}
+ #shelfAction{font-size:13px;padding:10px 13px}
+ #shelfTabs{gap:18px}
+ #shelfTabs button{font-size:14px}
+ .ownRow,.savedItem{padding:18px}
+ .savedRead strong,.ownRow h2{font-size:17px}
+ .shelfInfo{margin:16px 17px 0}
+}
+@media(max-width:360px){
+ #shelfTabs{gap:9px}
+ #shelfTabs button{gap:4px}
+ #shelfAction svg{display:none}
+ .draftActions button{padding:9px}
+}
 </style></head><body>
 <header><div><a href="/community" id="brand"><img src="/app/icon-192.png" alt=""><span id="name"></span></a><a id="return" href="https://baylabor.netlify.app/" rel="noreferrer"></a><button id="person" onclick="walletPage()"></button></div></header>
 <div class="frame">
 <nav id="rail"></nav>
 <main>
+<section id="shelf" hidden>
+ <div class="shelfTop">
+  <div id="shelfSymbol"></div>
+  <h1 id="shelfTitle"></h1>
+  <button id="shelfAction"></button>
+ </div>
+ <p id="shelfHint"></p>
+ <label id="shelfSearchBox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" id="shelfSearch" autocomplete="off"></label>
+ <nav id="shelfTabs"></nav>
+</section>
 <div id="banner">
 <svg viewBox="0 0 234 178" fill="none" aria-hidden="true">
 <defs><linearGradient id="mint" x2=".8" y2="1"><stop stop-color="#26b49a"/><stop offset="1" stop-color="#0b6c62"/></linearGradient></defs>

@@ -69,7 +69,7 @@ body:not(.blank-case) #mainSurface .advisor-grid>.hero{margin:0}
 .threadIcon{display:grid;place-items:center;flex:none;width:28px;height:28px;background:linear-gradient(145deg,#eef5ff,#e4eefe);border-radius:50%;color:#5a83ae}
 .threadIcon svg{width:16px;height:16px}
 .current .threadIcon{color:#167466;background:#fff}
-#panelDossiers .dos-del{position:static;display:grid;place-items:center;flex:none;min-height:40px;width:36px;padding:0;background:none;border:0;color:#79938b;border-radius:12px}
+#panelDossiers .dos-del{position:static;display:grid;place-items:center;flex:none;min-height:44px;width:44px;padding:0;background:none;border:0;color:#637d76;border-radius:12px}
 #panelDossiers .dos-del svg{width:17px;height:17px}
 #panelDossiers .dos-del:hover{color:#c54b3d;background:#fff2ef}
 #panelDossiers #caseActions{padding:8px 17px 10px;gap:5px;margin:0;color:#637871;flex:none}
@@ -247,3 +247,18 @@ body:not(.blank-case) #mainSurface .advisor-grid>.hero{margin:0}
  #mainSurface .topbar :is(.ctrl-grp,#btnLargeFont){height:38px}
  #mainSurface .jumpKit button svg{stroke-width:1.85}
 }
+
+#deleteChatDialog{border:0;border-radius:25px;padding:0;width:min(375px,92vw);background:white;color:#172f2b;box-shadow:0 22px 90px #193c3533}
+#deleteChatDialog::backdrop{background:#0b252447;backdrop-filter:blur(5px)}
+#deleteChatDialog .sheetInner{padding:24px;text-align:center}
+#deleteChatDialog i{display:grid;place-items:center;background:#fff0eb;color:#b13628;width:46px;height:46px;border-radius:50%;margin:0 auto 13px}
+#deleteChatDialog svg{width:23px;height:23px}
+#deleteChatTitle{margin:0 0 8px;font-weight:670}
+#deleteChatName{font-size:15px;overflow-wrap:anywhere;display:block;color:#31514b}
+#deleteChatNote{font-size:14px;color:#526b66;line-height:1.65;margin:7px 0 22px}
+.deleteChoices{display:flex;gap:12px}
+.deleteChoices button{flex:1;border:0;border-radius:14px;font:inherit;font-size:15px;min-height:46px;background:#eff4f2;color:#26483e;cursor:pointer}
+#confirmDeleteChat{color:white;background:#b93427;font-weight:620}
+#confirmDeleteChat:active{background:#942619}
+#panelDossiers #caseActions[hidden]{display:none}
+.toast{pointer-events:none}

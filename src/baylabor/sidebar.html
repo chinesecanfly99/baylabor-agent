@@ -70,3 +70,16 @@
     </section>
   </div>
 </dialog>
+
+<dialog id="deleteChatDialog" aria-labelledby="deleteChatTitle" aria-describedby="deleteChatName deleteChatNote">
+  <div class="sheetInner">
+    <i data-mark="trash"></i>
+    <h2 id="deleteChatTitle"></h2>
+    <strong id="deleteChatName"></strong>
+    <p id="deleteChatNote"></p>
+    <div class="deleteChoices">
+      <button id="cancelDeleteChat" type="button" onclick="byId('deleteChatDialog').close()" autofocus></button>
+      <button id="confirmDeleteChat" type="button"></button>
+    </div>
+  </div>
+</dialog>
