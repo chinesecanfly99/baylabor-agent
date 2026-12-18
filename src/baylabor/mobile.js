@@ -79,7 +79,7 @@ async function connectWorker(){
      if(!r.ok)throw Error('unavailable');
      const meta=await r.json();
      if(meta.ready!==true)throw Error('unavailable');
-     hasProvider=meta.model===true;
+     personalAI.site(meta.model===true);
      lastReady=Date.now();
      edgeAuth=meta.auth===true;refreshSidebar();
      refreshExperience(localDossiers[activeDossierId]);
@@ -101,8 +101,7 @@ async function workerFetch(url,options={}){
  const unavailable=()=>new Response(JSON.stringify({detail:tr('未能连接服务，请检查网络再试。','未能連接服務，請檢查網絡後重試。','Connection unavailable. Please try again.')}),{status:503,headers:{'Content-Type':'application/json'}});
  if(!navigator.onLine)return unavailable();
  try{
-  await connectWorker();
-  const r=await fetch(url,{...options,headers:{...options.headers,'X-BayLabor-Space':spaceTag}});
+  const r=await personalAI.request(url,options);
   if(r.status>=502){lastReady=0;return unavailable()}
   return r;
  }catch{lastReady=0;return unavailable()}
@@ -129,5 +128,25 @@ function startMobile(){
  if(location.hash==='#offer')openJobs('offer');
  if(location.hash==='#resume')openJobs('resume');
  if(location.hash==='#reminders')jumpTo('privacy',true);
+ if(location.hash==='#privacy')jumpTo('privacy');
  mobileTexts();refreshNetwork();
+}
+
+// First show verified results. Only replace them once a complete second report has been checked.
+async function readReports(response,update){
+ if(!response.headers.get('content-type')?.includes('ndjson')){update(await response.json());return}
+ if(!response.body?.getReader||!window.TextDecoder){
+  for(const line of (await response.text()).trim().split('\n'))if(line.trim())update(JSON.parse(line));
+  return;
+ }
+ const reader=response.body.getReader(),decoder=new TextDecoder();
+ let rest='';
+ for(;;){
+  const {value,done}=await reader.read();
+  const lines=(rest+decoder.decode(value,{stream:!done})).split('\n');
+  rest=lines.pop();
+  for(const line of lines)if(line.trim())update(JSON.parse(line));
+  if(done)break;
+ }
+ if(rest.trim())update(JSON.parse(rest));
 }

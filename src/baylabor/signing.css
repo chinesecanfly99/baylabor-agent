@@ -100,3 +100,6 @@
 #jobs .considerRow li{margin:7px 0}
 #jobs .considerRow a{display:inline}
 #jobs .considerRow ul{padding-left:20px}
+
+#termInsight:not([hidden]){background:#e9f6f1;color:#164f45;border-radius:17px;padding:17px;margin:12px 0;font-size:15px;line-height:1.65}
+#termInsight blockquote{border-left:3px solid #219986;margin:10px 0;padding:2px 12px;overflow-wrap:anywhere}

@@ -1,0 +1,24 @@
+<section id="personalAI" aria-labelledby="pkTitle">
+ <div class="pkTop"><i data-mark="lock"></i><h2 id="pkTitle"></h2><span id="pkState"></span></div>
+ <p id="pkIntro"></p>
+ <div id="pkSetup">
+  <div class="pkFields">
+   <label><span id="pkProviderLabel"></span><select id="pkProvider" autocomplete="off"><option value="qianwen">千问 AI</option><option value="qwen">阿里云百炼</option><option value="deepseek">DeepSeek</option></select></label>
+   <label><span id="pkModelLabel"></span><select id="pkModel" autocomplete="off"></select></label>
+  </div>
+  <div class="pkKeyHead"><label for="pkSecret">API Key</label><a id="pkHelp" target="_blank" rel="noreferrer noopener"></a></div>
+  <div class="pkInput">
+   <input id="pkSecret" type="password" autocomplete="new-password" autocorrect="off" autocapitalize="none" spellcheck="false" maxlength="223" dir="ltr" data-1p-ignore data-lpignore="true" aria-describedby="pkHint">
+   <button id="pkEye" type="button" aria-pressed="false"></button>
+  </div>
+  <small id="pkHint"></small>
+  <label class="pkAgree"><input type="checkbox" autocomplete="off" id="pkConsent"><span id="pkNotice"></span></label>
+  <button id="pkConnect" type="button" class="pkPrimary"></button>
+ </div>
+ <div id="pkConnected" hidden>
+  <div class="pkActive"><div><strong id="pkChoice"></strong><small id="pkTime"></small></div><button id="pkDisconnect" type="button"></button></div>
+  <label class="pkAgree"><input type="checkbox" autocomplete="off" id="pkUse"><span id="pkEnableLabel"></span></label>
+  <button class="pkPrimary" id="pkHome" type="button"></button>
+ </div>
+ <p id="pkStatus" role="status" aria-live="polite"></p>
+</section>

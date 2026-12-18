@@ -1,0 +1,159 @@
+// The input is never part of case fields, exports, browser storage, or the chat composer.
+const personalAI=(()=>{
+ const $=byId,field=$('pkSecret'),provider=$('pkProvider'),model=$('pkModel'),eye=$('pkEye');
+ const root='/api/v3/worker/personal/';
+ const models={
+  qianwen:['qwen3.8-flash','qwen3.8-max','qwen4-max'],
+  qwen:['qwen-flash','qwen-plus'],
+  deepseek:['deepseek-flash','deepseek-v4-pro']
+ };
+ const help={qianwen:'https://platform.qianwenai.com/docs/api-reference/preparation/api-key',
+  qwen:'https://help.aliyun.com/zh/model-studio/get-api-key',deepseek:'https://platform.deepseek.com/api_keys'};
+ const opts={cache:'no-store',credentials:'same-origin',redirect:'error',referrerPolicy:'no-referrer'};
+ const scope={'X-BayLabor-Space':spaceTag};
+ const paths=new Set(['consult','consult-with-file','follow-up','paycheck-check','paycheck-check/upload',
+                      'career','signing/check','signing/cases','coach','coach/turn','coach/review'].map(s=>'/api/v3/worker/'+s));
+ let handle='',until=0,siteModel=hasProvider,hideTimer,expiry,controller=null,version=0,selectedName='';
+ function say(t){text('pkStatus',t)}
+ function reveal(on){
+  clearTimeout(hideTimer);
+  field.type=on?'text':'password';
+  eye.setAttribute('aria-pressed',String(on));
+  labelButton('pkEye',on?tr('隐藏密钥','隱藏密鑰','Hide key'):tr('查看密钥','查看密鑰','Show key'));
+  eye.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M2 12Q12-4 22 12Q12 28 2 12Z"/><circle cx="12" cy="12" r="3.4"/>'+(on?'<path d="m4 3 16 18"/>':'')+'</svg>';
+  if(on)hideTimer=setTimeout(()=>reveal(false),8000);
+ }
+ function erase(){reveal(false);field.value='';$('pkConsent').checked=false}
+ function choose(){
+  erase();say('');
+  model.replaceChildren(...models[provider.value].map(x=>new Option(x,x)));
+  $('pkHelp').href=help[provider.value];
+ }
+ function describe(){
+  const active=!!handle,working=!!controller;
+  $('personalAI').dataset.linked=String(active);
+  $('pkConnected').hidden=!active;$('pkSetup').hidden=active;
+  text('pkTitle',tr('我的 AI 模型','我的 AI 模型','My AI model'));
+  text('pkState',active?tr('已验证','已驗證','Verified'):working?tr('正在验证','正在驗證','Testing'):tr('未连接','未連接','Not connected'));
+  text('pkIntro',active?tr('密钥已从输入框清除。仅这个页面可用，刷新或断开后需重新连接。','輸入框已清空。只限此頁，重新載入或中斷後需重新連接。','The input has been cleared. This tab only. Reloading or disconnecting ends access.'):
+   tr('用自己的额度咨询、查合同、选工作或练谈判。优先选 Flash，回复更快。','使用自己的額度諮詢、查合約、選工作或練習談判。優先選 Flash，回覆較快。','Use your own plan for advice, contracts, career decisions and practice. Start with Flash for speed.'));
+  text('pkProviderLabel',tr('密钥来源','密鑰來源','Provider'));
+  text('pkModelLabel',tr('使用模型','使用模型','Model'));
+  provider.options[0].textContent=tr('千问 AI','千問 AI','Qianwen');
+  provider.options[1].textContent=tr('阿里云百炼','阿里雲百煉','Bailian');
+  text('pkHelp',tr('去官方获取 ↗','前往官方取得 ↗','Get a key ↗'));
+  field.placeholder=tr('粘贴个人 API Key','貼上個人 API Key','Paste your API key');
+  text('pkHint',tr('请用所选平台的按量付费密钥。密钥加密传至小湾服务器，加密暂存于内存，最长 30 分钟。不会写入对话或本机存储。','請使用所選平台按量付費的密鑰。密鑰加密傳至小灣伺服器，在記憶體加密暫存最多 30 分鐘。不寫入對話或裝置儲存。','Use a pay-as-you-go key. Encrypted in transit and held encrypted in Bay’s server memory for up to 30 minutes. Never saved in chats or browser storage.'));
+  text('pkNotice',tr('同意发送一次不含个人资料的测试请求，并为当前对话开启 AI。脱敏后的问题和材料摘录会发给所选平台，测试和使用均可能扣费。','同意發送一次不含個人資料的測試，並為此對話開啟 AI。經遮蔽的問題和材料摘錄會傳送至所選平台，測試及使用均可能收費。','Send one test without personal data and enable AI for this chat. Redacted questions and excerpts go to this provider. Testing and use may cost money.'));
+  text('pkConnect',working?tr('取消验证','取消驗證','Cancel test'):tr('验证并启用','驗證並啟用','Test and enable'));
+  text('pkDisconnect',tr('断开并清除','中斷並清除','Disconnect'));
+  text('pkEnableLabel',tr('在这段对话中使用个人模型','在此對話使用個人模型','Use my model in this chat'));
+  text('pkHome',tr('开始咨询','開始諮詢','Start a chat'));
+  for(const node of [provider,model,field,eye,$('pkConsent')])node.disabled=working;
+  if(active){
+   text('pkChoice',selectedName);
+   text('pkTime',tr('自动断开时间 ','自動中斷時間 ','Disconnects at ')+new Date(until).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}));
+   $('pkUse').checked=!!activePractice()?.optIn;
+  }
+  if(field.type==='password')reveal(false);
+ }
+ function revoke(id){
+  if(id)fetch(root+'disconnect',{...opts,method:'POST',keepalive:true,headers:{...scope,'X-BayLabor-Model':id}}).catch(()=>{});
+ }
+ function reset(note='',notify=false){
+  version++;controller?.abort();controller=null;clearTimeout(expiry);erase();
+  const old=handle;handle='';until=0;selectedName='';hasProvider=siteModel;
+  if(old){
+   Object.values(localDossiers).forEach(d=>d.optIn=false);
+   refreshExperience(activePractice());revoke(old);
+  }
+  say(note);describe();if(notify&&note)showToast(note)
+ }
+ const expired=()=>tr('个人模型已断开，请在隐私中重新连接。','個人模型已中斷，請在私隱內重新連接。','Personal model disconnected. Reconnect in Privacy.');
+ function failure(code){
+  if(['user_limit','site_limit','network_limit','limited','busy'].includes(code))return tr('已达到调用上限或请求过快，请稍后再试。','已達上限或請求過快，請稍後再試。','Call limit reached. Please try later.');
+  if(['invalid','auth','forbidden','model','scope'].includes(code))return tr('未通过验证，请核对密钥来源、模型权限及浏览器 Cookie 设置。','驗證失敗，請核對密鑰來源、模型權限與 Cookie 設定。','Check the key, provider, model access and cookies.');
+  if(code==='balance')return tr('模型账户额度不足。','模型帳戶額度不足。','Insufficient provider credit.');
+  if(code==='disabled')return tr('服务已暂停 AI 调用。','服務已暫停 AI 呼叫。','AI calls are paused.');
+  return tr('没有收到有效回复。请检查网络或更换模型后重试。','未收到有效回覆。請檢查網絡或更換模型。','No valid response. Check your connection or try another model.');
+ }
+ async function connect(){
+  if(controller){reset(tr('已取消，已发出的测试可能计费。','已取消，已發出的測試可能收費。','Cancelled. An already sent test may still be billed.'));return}
+  if(!isSecureContext||!crypto.subtle)return say(tr('请在支持安全加密的 HTTPS 浏览器中打开。','請使用支援加密的 HTTPS 瀏覽器。','Open in a secure HTTPS browser.'));
+  if(!/^sk-[A-Za-z0-9._~-]{15,220}$/.test(field.value.trim())){reveal(false);field.focus();return say(failure('invalid'))}
+  if(!$('pkConsent').checked){reveal(false);$('pkConsent').focus();return say(tr('请先确认测试与费用说明。','請先確認測試與收費說明。','Confirm testing and billing first.'))}
+  const d=activePractice(),v=++version,name=provider.value,choice=model.value;
+  const ctrl=controller=new AbortController(),timer=setTimeout(()=>{if(controller===ctrl)reset(failure("timeout"))},14000);
+  reveal(false);describe();say(tr('正在验证所选模型…','驗證所選模型中…','Checking model access…'));
+  let code='unavailable';
+  try{
+   await connectWorker();
+   if(v!==version||ctrl.signal.aborted)throw Error();
+   const r=await fetch(root+'start',{...opts,headers:scope,signal:ctrl.signal});
+   if(!r.ok)throw Error();
+   const info=await r.json();
+   const pub=await crypto.subtle.importKey('spki',Uint8Array.from(atob(info.public),c=>c.charCodeAt(0)),
+      {name:'RSA-OAEP',hash:'SHA-256'},false,['encrypt']);
+   if(v!==version||!field.value)return;
+   const plain=new TextEncoder().encode(JSON.stringify([info.challenge,name,choice,field.value.trim()]));
+   erase();
+   let encrypted;
+   try{encrypted=await crypto.subtle.encrypt({name:'RSA-OAEP'},pub,plain)}finally{plain.fill(0)}
+   const ans=await fetch(root+'connect',{...opts,method:'POST',headers:{...scope,'Content-Type':'text/plain'},
+      body:btoa(String.fromCharCode(...new Uint8Array(encrypted))),signal:ctrl.signal});
+   const data=await ans.json();
+   if(!ans.ok||data.model!==choice||!/^[\w-]{43}$/.test(data.handle||'')){code=data.detail;throw Error()}
+   if(v!==version||!caseIsActive(d)){revoke(data.handle);return}
+   handle=data.handle;selectedName=provider.options[provider.selectedIndex].textContent+' · '+choice;
+   until=Date.now()+data.seconds*1000;expiry=setTimeout(()=>reset(expired(),true),data.seconds*1000);
+   Object.values(localDossiers).forEach(x=>x.optIn=false);
+   d.optIn=!d.isSampleDemo;hasProvider=true;refreshExperience(d);
+   say(d.isSampleDemo?tr('示例不调用模型，请新建对话。','範例不呼叫模型，請新增對話。','Samples stay offline. Start a new chat.'):
+       tr('已收到模型回复。本次连接只为当前对话开启 AI。','已收到模型回覆。只為此對話開啟 AI。','Model replied. AI enabled for this chat only.'));
+  }catch{if(v===version)say(failure(code))}
+  finally{clearTimeout(timer);if(v===version){erase();controller=null;describe()}}
+ }
+ function attach(url,options){
+  if(!handle||options.method!=='POST'||!paths.has(url))return '';
+  let request=options.body;
+  try{
+   if(request instanceof FormData){
+    request=request.has('payload')?JSON.parse(request.get('payload')):{use_live_llm:request.get('use_live_llm')==='true'};
+   }else request=JSON.parse(request);
+  }catch{return ''}
+  if(!request?.use_live_llm&&!url.endsWith('/follow-up'))return '';
+  return handle;
+ }
+ function result(id,r){
+  if(!id||handle!==id)return;
+  const value=r.headers.get('X-BayLabor-AI');
+  if(['expired','auth','forbidden'].includes(value))reset(expired(),true);
+  else if(value&&!['ok','ready'].includes(value))showToast(failure(value))
+ }
+ async function request(url,options){
+  const id=attach(url,options);
+  await connectWorker();
+  if(id&&id!==handle)throw Error('Personal connection changed');
+  const response=await fetch(url,{...options,redirect:'error',headers:{...options.headers,...scope,
+    ...(id?{'X-BayLabor-Model':id}:{})}});
+  result(id,response);
+  return response;
+ }
+ function leave(){if(controller)reset();else erase()}
+ eye.onpointerdown=e=>e.preventDefault();
+ eye.onclick=()=>{if(field.value)reveal(field.type==='password');else field.focus()};
+ field.oninput=()=>{if(!field.value)reveal(false);$('pkConsent').checked=false;say('')};
+ field.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();connect()}if(e.key==='Escape')reveal(false)};
+ $('personalAI').addEventListener('focusout',e=>{if(!e.relatedTarget?.closest('.pkInput'))reveal(false)});
+ window.addEventListener('blur',()=>reveal(false));
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)reveal(false);else if(handle&&Date.now()>=until)reset(expired(),true)});
+ window.addEventListener('pagehide',()=>reset());
+ window.addEventListener('pageshow',()=>erase());
+ provider.onchange=choose;model.onchange=()=>{$('pkConsent').checked=false;reveal(false);say('')};
+ $('pkConnect').onclick=connect;
+ $('pkDisconnect').onclick=()=>reset(tr('已在本页断开。','已在本頁中斷。','Disconnected from this page.'));
+ $('pkUse').onchange=e=>{const d=activePractice();d.optIn=e.target.checked&&!d.isSampleDemo;refreshExperience(d)};
+ $('pkHome').onclick=()=>switchTab('advisor');
+ choose();
+ return {describe,reset,leave,request,site(value){siteModel=value;hasProvider=!!handle||siteModel}};
+})();

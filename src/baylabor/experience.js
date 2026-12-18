@@ -33,7 +33,7 @@ function refreshExperience(d){
  ['advisor','paycheck','tools','knowledge','privacy'].forEach((k,i)=>text('tab-'+k,tr(...nav[i])));
  text('uiBrand',tr('湾劳智核','灣勞智核','BayLabor'));
  text('caseView',document.body.classList.contains('case-chat')?tr('显示示例','顯示示例','Show examples'):tr('精简视图','精簡檢視','Focus'));
- refreshSidebar();paintSigning(d);renderNews();drawJobs(d);
+ refreshSidebar();personalAI.describe();paintSigning(d);renderNews();drawJobs(d);
  const discussion=d.messages.filter(x=>x.role==='user').slice(-2).map(x=>x.rawText||'').join(' ');
  const board=/合同|合約|contract/i.test(discussion)?'contract':/工资|工資|薪|加班|pay|salary/i.test(discussion)?'pay':/仲裁|离职|離職|辞退|dismissal/i.test(discussion)?'coach':/简历|履歷|offer|resume/i.test(discussion)?'career':'other';
  byId('chatDiscuss').innerHTML=d.messages.length?forumLink(board,tr('去论坛交流','到論壇交流','Discuss'))+'<button class="soft" onclick="openStory()">'+tr('整理经历','整理經歷','Draft')+'</button>':'';
@@ -44,14 +44,14 @@ function refreshExperience(d){
  text('btnSend',tr('开始核对','開始核對','Check'));
  text('voice',listening?tr('停止','停止','Stop'):tr('语音','語音','Dictate'));
  text('moreOptions',d.optIn?tr('AI 辅助已开','AI 輔助已開','AI on'):tr('AI 辅助','AI 輔助','AI options'));
- text('aiText',tr('启用后，脱敏的问题、简历与材料摘录、近期演练和核查摘要可能发往模型服务商。请先删除个人标识。','開啟後，遮蔽後的問題、履歷和文件節錄、近期演練及核對摘要可能傳送給模型供應商。請先移除個人資料。','Online AI may send masked questions, CV and document excerpts, recent practice and check summaries to the model provider. Remove personal details first.'));
+ text('aiText',tr('开启本对话的 AI 辅助。脱敏后的问题、材料摘录、演练和核查摘要会发给模型服务商，可能产生费用。请先删除个人标识。','開啟後，遮蔽後的問題、履歷和文件節錄、近期演練及核對摘要可能傳送給模型供應商。請先移除個人資料。','Online AI may send masked questions, CV and document excerpts, recent practice and check summaries to the model provider. Remove personal details first.'));
  mobileTexts();
  byId('useAI').disabled=!hasProvider;
  byId('coachAssist').hidden=!hasProvider;
  if(!hasProvider){
   byId('useAI').disabled=true;
   text('moreOptions',tr('核对偏好','核對偏好','Options'));
-  text('aiText',tr('当前使用规则核对，在线模型尚未启用。','目前使用規則核對，網上模型尚未啟用。','Rules-only mode. Online AI is not connected.'));
+  text('aiText',tr('当前为基础核对。可在「隐私与提醒」连接个人模型。','目前為基本核對。可在「私隱與提醒」連接個人模型。','Basic mode. Connect your model under Privacy.'));
   byId('coachAssist').hidden=true;
  }
  const purposes=[['告诉我下一步','話我知下一步','Suggest a next step'],['帮我找缺少的证据','幫我搵欠缺的證明','Identify missing evidence'],['帮我准备谈判','幫我準備談判','Prepare for negotiation']];
@@ -74,13 +74,20 @@ function planHtml(data){
  const a=data?.action_plan;if(!a)return '';
  const mark=data.follow_up?tr('正在补充说明…','正在補充說明…','Preparing notes…'):a.mode==='live'?tr('AI 整理','AI 整理','AI-assisted'):a.mode==='fallback'?tr('已用规则建议','已用規則建議','Rules-based guidance'):tr('下一步','下一步','Next step');
  const focus=a.priority==='evidence', practice=a.priority==='negotiation';
+ const next={contract:[tr('检查合同原文','檢查合約原文','Check contract'),"switchTab('paycheck')"],
+  paycheck:[tr('核对工资记录','核對薪金記錄','Check pay records'),'openPayRecords()'],
+  resume:[tr('分析简历','分析履歷','Review CV'),"openJobs('resume')"],
+  offer:[tr('看看这份工作','看看這份工作','Compare offers'),"openJobs('offer')"]};
+ const task=Object.hasOwn(next,a.tool)?next[a.tool]:null;
+ const go=task?`<button class="soft" onclick="${task[1]}">${task[0]} →</button>`:'';
  const evidence='<p>'+tr('准备材料','準備文件','Gather')+' · '+esc(a.evidence)+'</p>';
  const message='<blockquote>'+esc(a.draft)+'</blockquote><button class="soft copyDraft">'+tr('复制给 HR 的话','複製給 HR 的說話','Copy message for HR')+'</button><button class="soft rehearse">'+tr('带着这句话去演练 →','用這句話演練 →','Practise this →')+'</button>';
  return '<div class="actionPlan"><small>'+mark+'</small><strong>'+esc(a.title)+'</strong>'+(a.reason?'<p>'+esc(a.reason)+'</p>':'')+
- (practice?message+evidence:focus?evidence+'<details><summary>'+tr('向 HR 索取材料','向人事部索取文件','Request the records')+'</summary>'+message+'</details>':evidence+message)+'</div>';
+ (practice?message+evidence:focus?evidence+'<details><summary>'+tr('向 HR 索取材料','向人事部索取文件','Request the records')+'</summary>'+message+'</details>':evidence+message)+go+'</div>';
 }
 async function getFollowUp(d,data,pay){
  if(!data.follow_up)return;
+ if(!d.optIn||localDossiers[d.dossier_id]!==d){delete data.follow_up;if(data.action_plan)data.action_plan.mode='rules';return}
  let result;
  try{
  const r=await workerFetch('/api/v3/worker/follow-up',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:data.follow_up})});
@@ -242,7 +249,7 @@ function initExperience(){
   }
   if(e.target.classList.contains('copyDraft'))copyPlainText(e.target.previousElementSibling.textContent);
   if(e.target.closest('#panelDossiers,dialog,#drawerShield')||drawerShown())return;
-  hop(e);
+  if(!e.target.closest('#personalAI'))hop(e);
  });
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]')){setDrawer(false);if(!byId('guidePanel').hidden)toggleGuide();stopVoice()}});
  window.addEventListener('resize',dock);window.addEventListener('scroll',dock,{passive:true});

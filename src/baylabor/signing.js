@@ -35,7 +35,7 @@ function paintSigning(d){
  byId('signUpload').innerHTML=glyph('attach')+tr('拍照或上传合同','拍照或上載合約','Choose a photo or contract');
  byId('contractText').placeholder=tr('也可以只粘贴你拿不准的那一条…','也可只貼上你有疑問的條款…','Or paste the clause you’re unsure about…');
  text('checkTerms',tr('检查','檢查','Check'));text('sampleTerms',tr('没有合同？看一份示例','沒有合約？看一份例子','Try an example'));
- text('signAI',d.optIn?tr('AI 选词已开','AI 選詞已開','AI search on'):tr('用 AI 选检索词','用 AI 選檢索詞','AI search terms'));byId('signAI').hidden=!hasProvider||!!d.isSampleDemo;
+ text('signAI',d.optIn?tr('AI 解读已开','AI 解讀已開','AI review on'):tr('启用 AI 解读','啟用 AI 解讀','Enable AI review'));byId('signAI').hidden=!hasProvider||!!d.isSampleDemo;
  for(const id of ['signUpload','sampleTerms','contractText','checkTerms','signAI'])byId(id).disabled=busy;
  const msg=byId('signMessage');msg.hidden=!busy&&!d.signError;
  msg.textContent=busy?tr('正在逐条阅读…','正在逐條閱讀…','Reading your terms…'):d.signError||'';
@@ -53,11 +53,23 @@ function paintSigning(d){
  report.innerHTML=`<div class="minorActions"><button onclick="clearSigning()">← ${tr('换一份合同','換一份合約','Another contract')}</button><button onclick="copyTerms()" ${items?'':'hidden'}>${tr('复制全部问题','複製全部問題','Copy questions')}</button></div>
  <h2>${title}</h2><p class="scope">${x.sample?tr('示例 · ','例子 · ','Example · '):''}${tr('只检查读到的文字，未标出不代表安全。案例不预示结果。','只檢查讀到的文字，未標出不代表安全。案例不預示結果。','Only extracted text was checked. Unflagged terms may still pose risks. Outcomes vary.')}</p>
  ${x.partial||x.kind==='ocr'?'<p class="alertLine">'+tr('请对照原件核实识别结果。只检查已提取的前 12,000 字。','請對照原件核實辨識結果。只檢查首 12,000 字。','Check the extraction against the original. Only the first 12,000 characters were reviewed.')+'</p>':''}
- <div id="scopeNote"></div>${items}
+ <div id="termInsight" aria-live="polite"></div><div id="scopeNote"></div>${items}
  ${x.missing.length?'<p class="scope">'+tr('在这段文字中还没看到这些内容，请对照完整文件核实。','在這段文字中未見以下內容，請對照完整合約。','Not detected here. Check the complete document for these details.')+' '+x.missing.map(f=>fields[f]).join(' · ')+'</p>':''}
  ${forumLink('contract',tr('看看大家怎么处理','看看大家怎樣處理','Discuss contract terms'))}
  <button class="soft" onclick="openStory()">${tr('整理为私密经历草稿','整理為私人經歷草稿','Draft a private story')}</button>`;
- displayCases(d);
+ displayCases(d);paintInsight(x);
+}
+function paintInsight(x){
+ const box=byId('termInsight');if(!box||activePractice().signing!==x)return;
+ box.hidden=!x.engine;
+ if(!x.engine)return;
+ if(!x.brief){
+  box.textContent=x.engine==='pending'?tr('条款已列出，AI 正在解读…','條款已列出，AI 解讀中…','Terms ready. AI is reviewing…'):tr('AI 暂未给出可核实的建议，以下是基础核对。','AI 暫未提供可核實建議，以下為基本核對。','AI unavailable. Showing basic checks.');
+  return
+ }
+ const b=x.brief;
+ box.innerHTML='<strong>'+tr('小湾 · AI 提醒','小灣 · AI 提醒','AI review')+'</strong><blockquote>'+esc(b.quote)+'</blockquote><p>'+esc(b.risk)+'</p><p>'+esc(b.ask)+'</p><button class="soft">'+tr('带着这句去演练','帶這句去演練','Practise this question')+' →</button>';
+ box.querySelector('button').onclick=()=>practiceText(b.ask);
 }
 function clearSigning(){
  const d=activePractice();d.signJob=(d.signJob||0)+1;d.signing=null;d.signError='';byId('contractText').value='';byId('payRecords').open=false;paintSigning(d);if(byId('view-paycheck').classList.contains('show'))window.scrollTo(0,0);
@@ -74,17 +86,26 @@ async function checkSigning(file=null,example=''){
  if(file&&file.size>5242880){d.signError=byId('signFormats').textContent;paintSigning(d);return}
  const data=new FormData();data.append('lang',currentLang);data.append('region',example?'UNSET':d.jurisdiction||'UNSET');
  if(file)data.append('file',file,'terms.'+file.name.split('.').pop().toLowerCase());else data.append('text',value);
+ data.append('progressive','true');data.append('use_live_llm',!!(d.optIn&&hasProvider&&!d.isSampleDemo&&!example));
  d.signBusy=true;d.signError='';paintSigning(d);
  try{
   const r=await workerFetch('/api/v3/worker/signing/check',{method:'POST',body:data});
-  if(!r.ok)throw Error();const x=await r.json();
-  if(d.signJob!==id||localDossiers[d.dossier_id]!==d)return;
-  x.sample=!!example;x.refs={};x.pending=new Set();d.signing=x;
-  if(!example&&!file&&caseIsActive(d))input.value='';
-  if(!example&&!d.messages.length&&!d.title){d.title=tr('签约前查合同','簽約前查合約','Contract check');renderDossierList()}
-  if(['PRC','HK'].includes(x.region))lookupCases(x.region,d);
- }catch(e){if(id===d.signJob)d.signError=tr('暂时没读到内容，请检查网络、换一张清晰照片或粘贴文字。','暫時未讀到內容，請檢查連線、換一張清晰相片或貼上文字。','Could not read this. Check your connection, try a clearer image or paste text.')}
- finally{if(id===d.signJob){d.signBusy=false;if(caseIsActive(d)){paintSigning(d);if(byId('view-paycheck').classList.contains('show'))window.scrollTo(0,0)}}}
+  if(!r.ok)throw Error();
+  let x;
+  await readReports(r,report=>{
+   if(d.signJob!==id||localDossiers[d.dossier_id]!==d)return;
+   if(x){x.engine=report.engine;x.brief=report.brief;paintInsight(x);return}
+   x=report;x.sample=!!example;x.refs={};x.pending=new Set();d.signing=x;
+   if(!example&&!file&&caseIsActive(d))input.value='';
+   if(!example&&!d.messages.length&&!d.title){d.title=tr('签约前查合同','簽約前查合約','Contract check');renderDossierList()}
+   d.signBusy=false;
+   if(caseIsActive(d)){paintSigning(d);if(byId('view-paycheck').classList.contains('show'))window.scrollTo(0,0)}
+   if(['PRC','HK'].includes(x.region))lookupCases(x.region,d);
+  });
+  if(x?.engine==='pending'){x.engine='fallback';paintInsight(x)}
+  if(x)return;
+ }catch(e){if(id===d.signJob&&d.signing?.engine==='pending'){d.signing.engine='fallback';paintInsight(d.signing);return}if(id===d.signJob)d.signError=tr('暂时没读到内容，请检查网络、换一张清晰照片或粘贴文字。','暫時未讀到內容，請檢查連線、換一張清晰相片或貼上文字。','Could not read this. Check your connection, try a clearer image or paste text.')}
+ finally{if(id===d.signJob&&d.signBusy){d.signBusy=false;if(caseIsActive(d)){paintSigning(d);if(byId('view-paycheck').classList.contains('show'))window.scrollTo(0,0)}}}
 }
 async function lookupCases(region,d=activePractice(),only=''){
  const x=d.signing;if(!x)return;
@@ -92,7 +113,7 @@ async function lookupCases(region,d=activePractice(),only=''){
  if(!keys.length)return;
  x.scope=region;keys.forEach(a=>x.pending.add(a.topic));
  if(caseIsActive(d))displayCases(d);
- const use_live_llm=!!(d.optIn&&hasProvider&&!d.isSampleDemo&&!x.sample&&region==='PRC');
+ const use_live_llm=!!(d.optIn&&hasProvider&&!d.isSampleDemo&&!x.sample&&(!x.engine||only)&&region==='PRC');
  const issues=keys.map(a=>({topic:a.topic,quote:use_live_llm?a.quote:''}));
  try{
   const r=await workerFetch('/api/v3/worker/signing/cases',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({region,issues,use_live_llm})});

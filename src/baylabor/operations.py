@@ -114,10 +114,11 @@ def reserve(cfg, tier):
         if reason:
             _event(db, "visitor", feature.get(), reason)
             return None, reason
-        cfg["model"] = getattr(policy, tier) or cfg["model"]
+        if not cfg.get("personal"):
+            cfg["model"] = getattr(policy, tier) or cfg["model"]
         row = db.execute("INSERT INTO calls VALUES(NULL,?,?,?,?,?,?,?,'pending',NULL,NULL,NULL,NULL)",
                          (int(time.time()), owner.get(), network.get(), feature.get(), tier,
-                          cfg["provider"], cfg["model"]))
+                          ("personal:" if cfg.get("personal") else "") + cfg["provider"], cfg["model"]))
         return row.lastrowid, ""
 
 
@@ -127,7 +128,7 @@ def finish(call_id, cfg, result, started, usage):
     inp, out = [v if type(v) is int and 0 <= v <= 10**9 else None for v in counts]
     # Conservative estimate at published peak, non-cached CNY per million tokens (2026-12-17).
     prices = {"deepseek-flash": (2, 8), "deepseek-v4-pro": (9, 27)}
-    rate = prices.get(cfg["model"]) if cfg["provider"] == "deepseek" else None
+    rate = prices.get(cfg["model"]) if cfg["provider"] == "deepseek" and not cfg.get("personal") else None
     cost = None if not rate or None in (inp, out) else (rate[0]*inp + rate[1]*out)/1_000_000
     with ledger(True) as db:
         db.execute("UPDATE calls SET result=?,ms=?,input=?,output=?,cost=? WHERE id=?",

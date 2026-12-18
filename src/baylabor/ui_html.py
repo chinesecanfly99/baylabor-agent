@@ -16,6 +16,8 @@ Upgrades in v3.3 (14_湾劳智核v3.3英文及香港繁體体验):
 """
 from __future__ import annotations
 
+import base64
+import hashlib
 from pathlib import Path
 from .ui_i18n import UI_I18N_JS
 
@@ -23,6 +25,7 @@ _CONSOLE_HTML_TEMPLATE = r"""<!doctype html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="base-uri 'none'; object-src 'none'; connect-src 'self'; form-action 'self'; frame-src 'none'; worker-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; script-src 'unsafe-inline' 'self'; script-src-elem 'self' 'sha256-__APP_HASH__'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#106e60">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -211,6 +214,7 @@ __WORKER_CSS__
 __SIDEBAR_CSS__
 __PRACTICE_CSS__
 __SIGNING_CSS__
+__PERSONAL_CSS__
 </style>
 </head>
 <body>
@@ -582,6 +586,7 @@ __PRACTICE_HTML__
 <!-- ==================== VIEW 5: PERSONAL PRIVACY ARCHIVE & REVOCABLE REMINDERS (ZERO ADS!) ==================== -->
 <main class="view" id="view-privacy">
   <div class="wrap">
+    __PERSONAL_HTML__
     <div class="grid2">
       <section class="card">
         <h2 style="margin:0 0 8px;font-size:16px" id="privTitle">🔐 个人隐私与本地存储控制（零广告页）</h2>
@@ -1197,6 +1202,7 @@ function toggleLargeFont(){
 }
 
 function switchTab(name){
+  if(name!=="privacy")personalAI.leave();
   stopVoice();
   const prior=document.querySelector('.view.show')?.id.slice(5);
   const fromDrawer=drawerShown();setDrawer(false);
@@ -2328,6 +2334,7 @@ async function toggleSaveConsent(){
 }
 
 async function clearAllPersonalData(){
+  personalAI.reset();
   const items=Object.values(localDossiers);
   const localOk=items.map(forgetText).every(Boolean);
   items.forEach(d=>{resetPractice(d);delete localDossiers[d.dossier_id]});
@@ -2421,6 +2428,7 @@ __LIBRARY_JS__
 __GUIDE_JS__
 __DECISIONS_JS__
 __CAREERS_JS__
+__PERSONAL_JS__
 renderPublicKnowledgeBody();
 loadLocalTexts();
 createNewDossier(activeDossierId);
@@ -2434,10 +2442,16 @@ if(location.pathname.replace(/\/$/,"")==="/guides")switchTab("knowledge");
 
 CONSOLE_HTML = _CONSOLE_HTML_TEMPLATE.replace("__UI_I18N_JS__", UI_I18N_JS)
 
-for slot, filename in (("__SIGNING_HTML__", "signing.html"), ("__SIGNING_CSS__", "signing.css"),
+for slot, filename in (("__PERSONAL_HTML__", "personal_ai.html"), ("__PERSONAL_CSS__", "personal_ai.css"),
+                       ("__PERSONAL_JS__", "personal_ai.js"), ("__SIGNING_HTML__", "signing.html"), ("__SIGNING_CSS__", "signing.css"),
                        ("__SIGNING_JS__", "signing.js"), ("__LIBRARY_JS__", "library.js"), ("__GUIDE_JS__", "guide.js"), ("__DECISIONS_JS__", "decisions.js"), ("__CAREERS_JS__", "careers.js"),
                        ("__PRACTICE_HTML__", "practice.html"), ("__PRACTICE_CSS__", "practice.css"),
                        ("__PRACTICE_JS__", "practice.js"), ("__SIDEBAR_HTML__", "sidebar.html"), ("__SIDEBAR_CSS__", "sidebar.css"),
                        ("__PUBLIC_CODES_JS__", "public_codes.js"), ("__SIDEBAR_JS__", "sidebar.js"),
                        ("__MOBILE_JS__", "mobile.js"), ("__STAGE_JS__", "coach_stage.js"), ("__WORKER_CSS__", "experience.css"), ("__WORKER_JS__", "experience.js")):
     CONSOLE_HTML = CONSOLE_HTML.replace(slot, Path(__file__).with_name(filename).read_text(encoding="utf-8"))
+
+# Pin the generated script while retaining the existing inline button handlers.
+_main_script = CONSOLE_HTML.split("<script>", 1)[1].split("</script>", 1)[0]
+_digest = base64.b64encode(hashlib.sha256(_main_script.encode()).digest()).decode()
+CONSOLE_HTML = CONSOLE_HTML.replace("__APP_HASH__", _digest)

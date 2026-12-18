@@ -35,17 +35,18 @@ function drawJobs(d){
  text('offerOptional',tr('选填 · 另算房租和通勤后的结余','選填 · 另算租金及交通後結餘','Optional rent and commute calculation'));
  text('btnOfferRun',tr('测算生活结余','估算生活結餘','Estimate remaining income'));
  const report=offer?d.jobOffer:d.jobResume;
- const viewing=!!(report&&!busy&&!d.jobError);
+ const pending=report?.engine==='pending';
+ const viewing=!!(report&&(!busy||pending)&&!d.jobError);
  byId('jobs').classList.toggle('insight',viewing);
  document.querySelector('#jobs .jobIntro').hidden=viewing;
  byId('jobFocus').hidden=!offer;
  byId('jobFocus').replaceChildren(...[['balanced',tr('综合考虑','綜合考慮','Balanced')],['time',tr('工作强度','工作強度','Workload')],['pay',tr('收入福利','收入福利','Pay')],['stability',tr('稳定性','穩定性','Stability')],['growth',tr('发展空间','發展空間','Growth')],['fit',tr('专业匹配','專業配對','Field fit')]].map(([k,v])=>new Option(v,k)));
  byId('jobFocus').value=d.jobFocus||'balanced';
- if(busy||d.jobError||!report){summary.textContent=busy?tr('正在看材料…','正在閱讀…','Reading…'):d.jobError||'';return}
+ if(!viewing){summary.textContent=busy?tr('正在看材料…','正在閱讀…','Reading…'):d.jobError||'';return}
  const notice=report.partial?tr('只分析了提取到的前 12,000 字。','只分析首 12,000 字。','Only the first 12,000 characters were used.'):'';
- summary.innerHTML='<div class="reportNav"><button onclick="editJob()">← '+tr('换一份','換一份','Back')+'</button><span>'+(report.example?tr('示例分析','例子分析','Example'):report.engine==='live'?tr('小湾 · AI 分析','小灣 · AI 分析','AI analysis'):report.engine==='fallback'?tr('AI 未返回可核实的分析 · 已用基础核对','AI 未有可核實分析 · 基本核對','AI unavailable · Basic review'):tr('小湾 · 基础核对','小灣 · 基本核對','Basic review'))+'</span></div><small>'+notice+'</small>'+(offer?offerInsights(report,d):resumeInsights(report))+forumLink('career',tr('去论坛聊选岗','到論壇聊選職','Discuss career choices'));
+ summary.innerHTML='<div class="reportNav"><button '+(pending?'disabled':'')+' onclick="editJob()">← '+tr('换一份','換一份','Back')+'</button><span>'+(pending?tr('基础核对已完成 · AI 正在分析…','基本核對完成 · AI 分析中…','Initial results · AI is reviewing…'):report.example?tr('示例分析','例子分析','Example'):report.engine==='live'?tr('小湾 · AI 分析','小灣 · AI 分析','AI analysis'):report.engine==='fallback'?tr('AI 未返回可核实的分析 · 已用基础核对','AI 未有可核實分析 · 基本核對','AI unavailable · Basic review'):tr('小湾 · 基础核对','小灣 · 基本核對','Basic review'))+'</span></div><small>'+notice+'</small>'+(offer?offerInsights(report,d):resumeInsights(report))+forumLink('career',tr('去论坛聊选岗','到論壇聊選職','Discuss career choices'));
 }
-function editJob(){const d=activePractice();d[d.jobMode==='offer'?'jobOffer':'jobResume']=null;drawJobs(d);window.scrollTo(0,0)}
+function editJob(){const d=activePractice();if(d.jobBusy)return;d[d.jobMode==='offer'?'jobOffer':'jobResume']=null;drawJobs(d);window.scrollTo(0,0)}
 function switchJobs(){
  const d=activePractice();d.jobError='';d.jobDrafts??={};d.jobDrafts[d.jobMode||'resume']=byId('jobText').value;
  d.jobMode=d.jobMode==='offer'?'resume':'offer';byId('jobText').value=d.jobDrafts[d.jobMode]||'';drawJobs(d);
@@ -60,16 +61,24 @@ async function analyzeJob(files=[],example='',home=false){
  if(!files.length&&!source){byId('jobText').focus();return}
  if(files.length>(mode==='offer'?2:1)||files.some(f=>f.size>5242880)){showToast(byId('jobSub').textContent);return}
  const data=new FormData();data.append('text',source);data.append('lang',currentLang);data.append('mode',mode);data.append('use_live_llm',!!(hasProvider&&d.optIn&&!d.isSampleDemo&&!example));
- data.append('focus',d.jobFocus||'balanced');
+ data.append('progressive','true');data.append('focus',d.jobFocus||'balanced');
  if(!example&&!d.jobResume?.example)data.append('cv_tracks',Object.keys(d.jobResume?.signals||{}).join(','));
  for(const f of files)data.append('files',f,'file.'+f.name.split('.').pop());
- d.jobBusy=true;d.jobError='';drawJobs(d);
+ d.jobBusy=true;d.jobError='';d[mode==='offer'?'jobOffer':'jobResume']=null;drawJobs(d);
  try{
   const r=await workerFetch('/api/v3/worker/career',{method:'POST',body:data});
-  if(!r.ok)throw Error();const result=await r.json();result.example=!!example;result.lang=currentLang;
-  d[mode==='offer'?'jobOffer':'jobResume']=result;
- }catch{d.jobError=tr('请粘贴文字或上传清晰材料，两份工作可以用 A、B 分开。','請貼文字或上載清晰文件，兩份工作可用 A、B 分開。','Try clearer material or separate offers with A and B.')}
- finally{d.jobBusy=false;if(caseIsActive(d)){drawJobs(d);if(!byId('jobs').hidden&&byId('view-tools').classList.contains('show')&&!d.jobError)window.scrollTo(0,0)}}
+  if(!r.ok)throw Error();
+  const key=mode==='offer'?'jobOffer':'jobResume';
+  const update=result=>{
+   if(localDossiers[d.dossier_id]!==d)return;
+   result.example=!!example;result.lang=currentLang;
+   d[key]=result;
+   if(result.engine==='pending'&&caseIsActive(d))drawJobs(d)
+  };
+  try{await readReports(r,update)}
+  finally{if(d[key]?.engine==='pending')d[key].engine='fallback'}
+ }catch{if(d[mode==='offer'?'jobOffer':'jobResume']?.engine!=='fallback')d.jobError=tr('请粘贴文字或上传清晰材料，两份工作可以用 A、B 分开。','請貼文字或上載清晰文件，兩份工作可用 A、B 分開。','Try clearer material or separate offers with A and B.')}
+ finally{d.jobBusy=false;if(caseIsActive(d)){drawJobs(d);if(!byId('jobs').hidden&&byId('view-tools').classList.contains('show')&&!d.jobError&&data.get('use_live_llm')!=='true')window.scrollTo(0,0)}}
 }
 function resumeInsights(r){
  const tracks=jobTrack(),list=[...new Set([...r.choices.map(c=>c.track),...Object.keys(r.signals)])].slice(0,3);

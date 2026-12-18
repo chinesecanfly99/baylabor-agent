@@ -15,7 +15,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, SecretStr
 
-from . import operations as ops, accounts
+from . import operations as ops, accounts, personal_ai
 from .platform_settings import get_public_llm_config
 
 router = APIRouter()
@@ -48,6 +48,8 @@ def auth(req):
 def _feature(path):
     if path.endswith("/llm/test"):
         return "test"
+    if path == "/api/v3/worker/personal/connect":
+        return "personal_test"
     if path.startswith("/api/v3/worker/"):
         return {"consult": "consult", "consult-with-file": "document", "paycheck-check": "paycheck",
                 "paycheck-check/upload": "paycheck", "coach": "coach", "coach/turn": "coach",
@@ -67,6 +69,8 @@ async def boundary(req, call_next):
     tokens = [(ops.owner, ops.owner.set(user or digest(uid))),
               (ops.network, ops.network.set(digest(req.client.host if req.client else "unknown"))),
               (ops.feature, ops.feature.set(_feature(path)))]
+    personal = personal_ai.bind(req)
+    tokens.append((personal_ai.current, personal_ai.current.set(personal)))
     legacy = path.startswith(("/api/v2/admin", "/api/v2/settings"))
     staff = legacy or path.startswith("/api/ops")
     try:
@@ -89,6 +93,8 @@ async def boundary(req, call_next):
             if legacy and write:
                 await asyncio.to_thread(ops.audit, role, path if path in LEGACY_ACTIONS else "legacy", "started")
         res = await call_next(req)
+        if personal:
+            res.headers["X-BayLabor-AI"] = personal.status
         if staff and legacy and write:
             await asyncio.to_thread(ops.audit, role, path if path in LEGACY_ACTIONS else "legacy", res.status_code)
         if fresh and (path in ("/", "/guides", "/community") or (path.startswith("/api/") and not path.startswith("/api/public/"))):

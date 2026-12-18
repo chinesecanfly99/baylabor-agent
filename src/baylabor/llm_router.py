@@ -15,7 +15,8 @@ from typing import Any
 
 from dotenv import load_dotenv
 
-from . import operations as ops
+import httpx
+from . import operations as ops, personal_ai
 from .platform_settings import get_runtime_llm_credentials
 
 load_dotenv()
@@ -23,7 +24,92 @@ load_dotenv()
 
 def resolve_llm_config(tier: str = "flagship") -> dict[str, str] | None:
     """Resolve runtime BYOK UI config first, then SCNet.AI / DeepSeek / OpenAI env vars."""
+    if personal_ai.current.get() is not None:
+        return personal_ai.config()  # An expired personal session may never spend a site key.
     return get_runtime_llm_credentials(tier=tier)
+
+
+# One transport pool for official origins, no automatic redirects, proxy, auth or cookie jar.
+_transport = httpx.HTTPTransport(retries=0, trust_env=False, limits=httpx.Limits(
+    max_connections=40, max_keepalive_connections=12, keepalive_expiry=45))
+
+
+def _personal_post(cfg, payload, timeout):
+    origin, models = personal_ai.CATALOG[cfg["provider"]]
+    if cfg["model"] not in models or cfg["base_url"] != origin:
+        return None, "invalid"
+    payload["model"] = cfg["model"]
+    if cfg["provider"] == "deepseek":
+        payload["thinking"] = {"type": "disabled"}
+    else:
+        payload["enable_thinking"] = False
+    request = httpx.Request("POST", origin+"/chat/completions", json=payload,
+        headers={"Authorization": "Bearer "+cfg["api_key"], "Accept-Encoding": "identity"},
+        extensions={"timeout":dict(connect=min(2.5,timeout),read=timeout,write=3.0,pool=0.5)})
+    try:
+        response = _transport.handle_request(request)
+        try:
+            if response.status_code != 200:
+                return None, {401:"auth",403:"forbidden",402:"balance",404:"model",400:"model",
+                              429:"limited"}.get(response.status_code,"unavailable")
+            body=bytearray()
+            for chunk in response.iter_bytes():
+                if len(body)+len(chunk)>256000:
+                    return None,"invalid_json"
+                body.extend(chunk)
+            raw=json.loads(body)
+            if not isinstance(raw,dict) or cfg["api_key"] in json.dumps(raw,ensure_ascii=False):
+                return None,"invalid_json"
+            return raw,"ok"
+        finally:
+            response.close()
+    except httpx.TimeoutException:
+        return None,"timeout"
+    except (httpx.HTTPError,ValueError,OSError,RecursionError):
+        return None,"unavailable"
+
+
+def staged_report(preview, finish):
+    # Never stream unvalidated model output. Two complete public reports share a single upload.
+    from fastapi.responses import StreamingResponse
+    from fastapi.encoders import jsonable_encoder
+
+    async def frames():
+        yield json.dumps(jsonable_encoder(dict(preview,engine="pending")),ensure_ascii=False)+"\n"
+        result = await finish()
+        yield json.dumps(jsonable_encoder(result),ensure_ascii=False)+"\n"
+
+    return StreamingResponse(frames(),media_type="application/x-ndjson",
+                             headers={"X-Accel-Buffering":"no","Cache-Control":"no-store, no-transform"})
+
+
+def verify_personal(cfg):
+    # Fixed cost-bounded prompt, no user content or third-party lookup. Never retry a charge.
+    try:
+        cid, reason = ops.reserve(cfg, "fast")
+    except (sqlite3.Error, OSError, ValueError):
+        return "meter_unavailable"
+    if cid is None:
+        return reason
+    started, status, usage = time.monotonic(), "unavailable", {}
+    try:
+        raw,status = _personal_post(cfg,{"messages":[{"role":"user","content":
+            'Return exactly the JSON object {"ready":true} and no other text.'}],
+            "max_tokens":48,"response_format":{"type":"json_object"}},6)
+        if raw is not None:
+            status = "invalid_json"
+            if isinstance(raw.get("usage"),dict):
+                usage=raw["usage"]
+            if json.loads(raw["choices"][0]["message"]["content"]) == {"ready": True}:
+                status="ok"
+    except (KeyError,TypeError,IndexError,ValueError,RecursionError):
+        status="invalid_json"
+    finally:
+        try:
+            ops.finish(cid,cfg,status,started,usage)
+        except (OSError,sqlite3.Error):
+            pass
+    return status
 
 
 def call_chat_json(system_prompt: str, user_payload: str, tier: str = "flagship", timeout: int = 20) -> tuple[dict[str, Any] | None, str]:
@@ -36,6 +122,8 @@ def call_chat_json(system_prompt: str, user_payload: str, tier: str = "flagship"
     except (OSError, sqlite3.Error, ValueError):
         return None, "meter_unavailable"
     if call_id is None:
+        if personal_ai.current.get():
+            personal_ai.current.get().status = refused
         return None, refused
     started, result, usage = time.monotonic(), "unavailable", {}
     try:
@@ -59,14 +147,22 @@ def call_chat_json(system_prompt: str, user_payload: str, tier: str = "flagship"
                 payload["enable_thinking"] = False
         else:
             payload["response_format"] = {"type": "json_object"}
-        req = urllib.request.Request(
-            f"{cfg['base_url']}/chat/completions", data=json.dumps(payload).encode(),
-            headers={"Content-Type": "application/json", "Authorization": f"Bearer {cfg['api_key']}"},
-            method="POST",
-        )
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        if cfg.get("personal"):
+            if ops.feature.get()=="coach":
+                payload["max_tokens"]=300
+            raw, result = _personal_post(cfg,payload,timeout)
+            if raw is None:
+                return None, "deterministic_fallback"
             result = "invalid_json"
-            raw = json.loads(resp.read(256_000))
+        else:
+            req = urllib.request.Request(
+                f"{cfg['base_url']}/chat/completions", data=json.dumps(payload).encode(),
+                headers={"Content-Type": "application/json", "Authorization": f"Bearer {cfg['api_key']}"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                result = "invalid_json"
+                raw = json.loads(resp.read(256_000))
         if isinstance(raw.get("usage"), dict):
             usage = raw["usage"]
         content = str(raw["choices"][0]["message"]["content"]).strip()
@@ -85,6 +181,8 @@ def call_chat_json(system_prompt: str, user_payload: str, tier: str = "flagship"
         pass
     finally:
         try:
+            if personal_ai.current.get():
+                personal_ai.current.get().status = result
             ops.finish(call_id, cfg, result, started, usage)
         except (OSError, sqlite3.Error):
             pass  # Reservation remains counted, even if final telemetry is unavailable.

@@ -218,7 +218,7 @@ async def offer_advice(sources,items,lang,priorities):
 async def career(mode: Literal["resume","offer"]=Form("resume"),text:str=Form("",max_length=12000),
                  lang:LANG=Form("zh-CN"),use_live_llm:bool=Form(False),files:list[UploadFile]=File(default=[]),
                  focus:Literal["balanced","time","pay","stability","growth","fit"]=Form("balanced"),
-                 cv_tracks:str=Form("",max_length=150)):
+                 cv_tracks:str=Form("",max_length=150), progressive:bool=Form(False)):
     if len(files)>(1 if mode=="resume" else 2):
         raise HTTPException(422,"count")
     sources=[]
@@ -243,15 +243,25 @@ async def career(mode: Literal["resume","offer"]=Form("resume"),text:str=Form(""
     if mode=="offer":
         items=[extract_offer(s) for s in clean]
         priorities=dict(focus=focus,cv_signals=[k for k in cv_tracks.split(",") if k in TRACKS])
-        refs=await offer_references(clean,True)
-        priorities["references"]=[{"title":x["title"],"point":x["point"]} for x in refs]
-        note=await offer_advice(clean,items,lang,priorities) if use_live_llm else None
-        return dict(kind=mode,items=items,partial=clipped,advice=note,refs=refs,
-                    engine="live" if note else "fallback" if use_live_llm else "rules")
+        preview=dict(kind=mode,items=items,partial=clipped,advice=None,refs=await offer_references(clean,False))
+        priorities["references"]=[{"title":x["title"],"point":x["point"]} for x in preview["refs"]]
+
+        async def finish_offer():
+            if use_live_llm:
+                refs,note=await asyncio.gather(offer_references(clean,True),offer_advice(clean,items,lang,priorities))
+            else:
+                refs,note=await offer_references(clean,True),None
+            return dict(preview,refs=refs,advice=note,engine="live" if note else "fallback" if use_live_llm else "rules")
+
+        return llm_router.staged_report(preview,finish_offer) if progressive and use_live_llm else await finish_offer()
     signals=match_signals(clean[0])
     excerpt="\n".join(row[:350] for row in clean[0].splitlines()
                       if any(signal.lower() in row.lower() for group in signals.values() for signal in group)
                       and not re.search("姓名|电话|地址|地址|证件|郵箱|電話|电邮|出生|性别|name:|address:|@",row,re.I))[:2400]
-    choices=await recommend(signals,lang,excerpt) if use_live_llm else []
-    return dict(kind=mode,signals=signals,choices=choices,partial=clipped,
-                engine="live" if choices else "fallback" if use_live_llm else "rules")
+    preview=dict(kind=mode,signals=signals,choices=[],partial=clipped)
+
+    async def finish_resume():
+        choices=await recommend(signals,lang,excerpt) if use_live_llm else []
+        return dict(preview,choices=choices,engine="live" if choices else "fallback" if use_live_llm else "rules")
+
+    return llm_router.staged_report(preview,finish_resume) if progressive and use_live_llm else await finish_resume()

@@ -35,6 +35,7 @@ function setDrawer(open,bySwipe=false){
  body.style.removeProperty('--fraction');
  if(!changed)return;
  if(open){
+  personalAI.leave();
   stopVoice();stopSpeaking();
   if(!byId('guidePanel').hidden)toggleGuide();
   lastFocus=document.activeElement;

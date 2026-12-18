@@ -233,7 +233,7 @@ async def respond(req, message="", source="", kind="", clipped=False, review=Fal
             "Continue this rehearsal in context. say: one short sentence the employee could actually say to HR. "
             "question: a realistic follow-up spoken by simulated HR, addressing the latest turn. "
             "tip: one specific change to the worker's approach. evidence: a relevant document to check. "
-            "Keep say and question short enough for a spoken reply. Never invent facts about the employer."
+            "Keep say and question to one spoken sentence each (at most 35 Chinese characters or 20 words). Never invent facts about the employer."
         )
         language = {"en": "English", "zh-CN": "Simplified Chinese", "zh-HK": "Hong Kong Traditional Chinese"}[lang]
         system = (
@@ -247,7 +247,7 @@ async def respond(req, message="", source="", kind="", clipped=False, review=Fal
                     history=[x.model_dump() for x in req.history], user=message[:2000], excerpt=excerpt)
         # Limit both response waiting time and provider socket time. Never retry a paid request.
         payload = vault.wrap_untrusted(vault.sanitize_and_mask(json.dumps(data, ensure_ascii=False)))
-        limit = 8 if review else 5
+        limit = 7 if review else 3
         try:
             response, mode = await asyncio.wait_for(asyncio.to_thread(
                 llm_router.call_chat_json, system, payload, "flagship" if review else "fast", limit

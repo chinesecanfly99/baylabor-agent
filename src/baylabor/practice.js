@@ -180,7 +180,7 @@ function speakReply(item,explicit=false){
   u.onstart=()=>{if(utterance===u)began()};
   u.onend=()=>{if(utterance===u)done()};
   u.onerror=fallback;
-  speechTimer=setTimeout(fallback,2100);
+  speechTimer=setTimeout(fallback,1050);
   synth.speak(u);
  }catch{utterance=null;local()}
 }

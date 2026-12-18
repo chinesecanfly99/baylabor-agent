@@ -83,7 +83,7 @@ from .supervisor_agent import run_pre_payroll_gateway, run_supervisor_turn
 from .thread_store import delete_thread_state
 from .ui_html import CONSOLE_HTML
 from .war_room import run_three_agent_war_room
-from . import admin, accounts
+from . import admin, accounts, personal_ai
 from .case_kit import build_kit
 from .worker_guidance import guided_consult, guided_paycheck, follow_up
 from .worker_archive import (
@@ -136,6 +136,7 @@ app = FastAPI(
 )
 
 app.include_router(admin.router)
+app.include_router(personal_ai.router)
 app.include_router(accounts.router)
 app.include_router(coach_router)
 app.include_router(signing_router)
