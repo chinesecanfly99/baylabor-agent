@@ -1,7 +1,7 @@
 function choiceReason(report,d){
  const [a,b]=report.items,focus=d.jobFocus||'balanced';
  if(report.advice)return '';
- const cn=currentLang==='zh-CN',en=currentLang==='en';
+
  const sameCurrency=a.currency&&b&&a.currency===b.currency;
  const gap=sameCurrency&&a.base&&b.base?Number(a.base)-Number(b.base):0;
  const lower=gap?(gap<0?'A':'B'):'',more=gap>0?'A':'B';
@@ -9,7 +9,7 @@ function choiceReason(report,d){
  const state=who>=0?report.items[who]:null;
  const letter='AB'[who],less=lower==='B'?b:a;
  const money=Math.round(Math.abs(gap)*12).toLocaleString(currentLang);
- const pension=state&&/年金|pension/i.test(state.benefits.join());
+
  const extra=lower&&a.hours&&b.hours?Number((lower==='A'?b:a).hours)-Number(less.hours):0;
  let title=tr('先问清这份工作的日常','先問清工作的日常','Ask what an ordinary week looks like');
  let note=tr('福利写得多，未必是你用得上的。先确认哪些是固定待遇，哪些要等转正、考核通过或做满一定年限。','先確認哪些福利是固定的，哪些要等轉正、考核或服務滿指定年期。','Separate guaranteed benefits from those that depend on probation, performance or tenure.');
@@ -28,6 +28,11 @@ function choiceReason(report,d){
    note+=tr('如果轮岗要长期去外地，想留在本地的优势就可能没了。','若輪崗要長駐外地，留在本地的優勢便可能消失。','Rotations could mean long periods away from home.');
    q=tr('上一届同岗位的同事都轮到了哪些城市？能约定常驻地吗？','上一屆同事輪調到哪些城市？可否約定常駐地？','Where did the last cohort rotate? Can we agree a home base?');
   }else q=tr('我跟哪家公司签？项目结束后，是内部转岗，还是要重新找工作？','跟哪家公司簽約？項目結束後會內部調職嗎？','Who employs me and what happens to my role when the project ends?');
+ }
+ if(focus==='stability'&&!state){
+  title=tr('先问清这份工作为什么招人','先問為何有這空缺','Why is this role open?');
+  note=tr('新项目扩编和接替一个长期岗位，后续安排可能很不同。问清预算、签约主体和项目结束后去向，再判断是否值得为稳定少拿工资。','項目擴張和補缺可能不同。先了解預算、簽約主體及項目結束後的安排。','Project hiring and a permanent replacement have different risks. Verify the budget, employer and reassignment plan before taking less pay.');
+  q=tr('这个岗位是长期预算还是项目预算？项目结束后，同岗位的人通常怎么安排？','這是長期還是項目預算？項目結束後同事怎樣安排？','Is there recurring funding for this role, and what happens when a project ends?');
  }
  if(focus==='growth'||focus==='fit'){
   title=tr('两年后，哪份工作能让你拿出作品？','兩年後，哪份工作讓你有作品？','Which role will give you work you can show?');

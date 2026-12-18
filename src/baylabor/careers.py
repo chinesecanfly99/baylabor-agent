@@ -124,6 +124,8 @@ async def offer_references(sources,live):
     refs=[]
     def add(label,url,point):
         refs.append(dict(title=label,url=url,point=point))
+    if HK.search(text) and PRC.search(text):
+        return refs  # Cross-border terms need separate verification.
     if HK.search(text):
         add("香港勞工處 · 年終酬金","https://www.labour.gov.hk/chs/faq/cap57j_whole.htm",
             "Check contractual terms and payment conditions in Hong Kong.")
@@ -145,8 +147,15 @@ async def offer_references(sources,live):
         add("最高法 · 加班费典型案例","https://www.court.gov.cn/zixun/xiangqing/319151.html",
             "Check approval records, hours and terms of any all-inclusive pay arrangement.")
         q="加班费"
+    if re.search("离职|离岗|裁员|解除|辞退",text):
+        q="解除劳动合同"
+    if re.search("派遣|外包",text):
+        q="劳务派遣"
     if re.search("竞业|競業|non.compet",text,re.I):
         q="竞业限制"
+    if re.search("国企|央企|國企",text):
+        add("知乎 · 央国企选岗经验（个人观点）","https://zhuanlan.zhihu.com/p/2030974089096077445",
+            "Personal perspective only. Ask about the city, project rotations and team. Not proof of actual benefits.")
     if live and q:
         try:
             result=await asyncio.wait_for(search_court(q),2.5)
@@ -234,7 +243,7 @@ async def career(mode: Literal["resume","offer"]=Form("resume"),text:str=Form(""
     if mode=="offer":
         items=[extract_offer(s) for s in clean]
         priorities=dict(focus=focus,cv_signals=[k for k in cv_tracks.split(",") if k in TRACKS])
-        refs=await offer_references(clean,use_live_llm)
+        refs=await offer_references(clean,True)
         priorities["references"]=[{"title":x["title"],"point":x["point"]} for x in refs]
         note=await offer_advice(clean,items,lang,priorities) if use_live_llm else None
         return dict(kind=mode,items=items,partial=clipped,advice=note,refs=refs,

@@ -2,6 +2,7 @@
 import os
 import hashlib
 from pathlib import Path
+from html import escape as html_escape
 from fastapi.responses import HTMLResponse
 import re
 import secrets
@@ -11,7 +12,7 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import operations as ops
+from . import operations as ops, accounts
 from .privacy_vault import EphemeralPrivacyVault
 
 router = APIRouter()
@@ -267,9 +268,11 @@ def material(uid:str,req:Request,response:Response):
 
 
 @router.get("/community",include_in_schema=False)
-def community_page():
+def community_page(req:Request):
     def asset(name):
         return Path(__file__).with_name(name).read_text(encoding="utf-8")
     page=asset("community.html").replace("__LIBRARY__",asset("library.js")).replace("__FORUM__",asset("forum.js"))
+    space=(accounts.account(req) or "guest")[:16]
+    page=page.replace("<body>",'<body data-space="'+html_escape(space,quote=True)+'">',1)
     return HTMLResponse(page,headers={"Referrer-Policy":"no-referrer","Cache-Control":"no-store",
          "Content-Security-Policy":"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"})

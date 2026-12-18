@@ -12,7 +12,7 @@ let toastTimer;
 function notice(t){const m=modal.open?'message':'status';el(m).textContent=t;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el(m).textContent='',4600)}
 function dialog(title,markup){el('message').textContent='';el('modalTitle').textContent=title;panel.innerHTML=markup;if(!modal.open)modal.showModal();modal.scrollTop=0}
 function api(path,method='GET',data){
- return fetch(path.startsWith('/')?path:base+path,{method,cache:'no-store',headers:{'X-BayLabor-Space':'guest',...(data?{'Content-Type':'application/json'}:{})},body:data?JSON.stringify(data):undefined}).then(async r=>{
+ return fetch(path.startsWith('/')?path:base+path,{method,cache:'no-store',headers:{'X-BayLabor-Space':document.body.dataset.space||'guest',...(data?{'Content-Type':'application/json'}:{})},body:data?JSON.stringify(data):undefined}).then(async r=>{
  const j=await r.json();if(!r.ok)throw Error(({insufficient:tr('体验积分不足','體驗積分不足','Not enough trial points'),private:tr('请移除个人资料、公司名及链接','請移除個人資料、公司名及連結','Remove identifiers, company names and links'),limit:tr('今天提交次数已达上限','已達每日上限','Daily limit reached')})[j.detail]||tr('暂未完成，请检查内容或稍后重试','未完成，請核對內容或稍後重試','Could not complete. Please check and retry.'));return j});
 }
 function starters(){
@@ -86,6 +86,7 @@ async function refresh(){
  try{
   const [a,b,c]=await Promise.all([api('/api/public/community'),api('stories'),api('community-wallet')]);
   posts=a.posts;mine=b.posts;enabled=a.enabled;wallet=c;
+  el('ask').innerHTML=icon('more')+' '+(enabled?tr('发个问题','發個問題','Ask a question'):tr('写个草稿','撰寫草稿','Draft a question'));
  }catch{notice(tr('网络暂不可用，显示精选话题','暫時未能連線，顯示精選話題','Offline · editorial topics'))}
  finally{hold=false;render()}
 }

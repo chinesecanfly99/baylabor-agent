@@ -60,7 +60,7 @@ function paintSigning(d){
  displayCases(d);
 }
 function clearSigning(){
- const d=activePractice();d.signJob=(d.signJob||0)+1;d.signing=null;d.signError='';byId('contractText').value='';byId('payRecords').open=false;paintSigning(d);window.scrollTo(0,0);
+ const d=activePractice();d.signJob=(d.signJob||0)+1;d.signing=null;d.signError='';byId('contractText').value='';byId('payRecords').open=false;paintSigning(d);if(byId('view-paycheck').classList.contains('show'))window.scrollTo(0,0);
 }
 function copyTerms(){copyPlainText(activePractice().signing.items.map(({topic},i)=>(i+1)+'. '+signingCopy()[topic][2]).join('\n'))}
 function sampleSigning(){
@@ -84,7 +84,7 @@ async function checkSigning(file=null,example=''){
   if(!example&&!d.messages.length&&!d.title){d.title=tr('签约前查合同','簽約前查合約','Contract check');renderDossierList()}
   if(['PRC','HK'].includes(x.region))lookupCases(x.region,d);
  }catch(e){if(id===d.signJob)d.signError=tr('暂时没读到内容，请检查网络、换一张清晰照片或粘贴文字。','暫時未讀到內容，請檢查連線、換一張清晰相片或貼上文字。','Could not read this. Check your connection, try a clearer image or paste text.')}
- finally{if(id===d.signJob){d.signBusy=false;if(caseIsActive(d)){paintSigning(d);window.scrollTo(0,0)}}}
+ finally{if(id===d.signJob){d.signBusy=false;if(caseIsActive(d)){paintSigning(d);if(byId('view-paycheck').classList.contains('show'))window.scrollTo(0,0)}}}
 }
 async function lookupCases(region,d=activePractice(),only=''){
  const x=d.signing;if(!x)return;

@@ -69,7 +69,7 @@ async function analyzeJob(files=[],example='',home=false){
   if(!r.ok)throw Error();const result=await r.json();result.example=!!example;result.lang=currentLang;
   d[mode==='offer'?'jobOffer':'jobResume']=result;
  }catch{d.jobError=tr('请粘贴文字或上传清晰材料，两份工作可以用 A、B 分开。','請貼文字或上載清晰文件，兩份工作可用 A、B 分開。','Try clearer material or separate offers with A and B.')}
- finally{d.jobBusy=false;if(caseIsActive(d)){drawJobs(d);if(!byId('jobs').hidden&&!d.jobError)window.scrollTo(0,0)}}
+ finally{d.jobBusy=false;if(caseIsActive(d)){drawJobs(d);if(!byId('jobs').hidden&&byId('view-tools').classList.contains('show')&&!d.jobError)window.scrollTo(0,0)}}
 }
 function resumeInsights(r){
  const tracks=jobTrack(),list=[...new Set([...r.choices.map(c=>c.track),...Object.keys(r.signals)])].slice(0,3);
@@ -128,7 +128,7 @@ function offerInsights(r,d){
   const benefit=k==='benefits'?benefitDetail(r.items):'';
   const summary=k==='rate'?tr('计算依据','計算依據','Calculation'):r.items.filter(z=>z[k].length).length===r.items.length?tr('查看原话','查看原話','See terms'):tr('需要追问','需要追問','Ask HR');
   return '<details class="considerRow" '+(k==='stability'?'open':'')+'><summary>'+title+'<small>'+summary+'  ﹀</small></summary>'+notes+benefit+'<div class="askLine">'+q+'</div></details>';
- }).join('')+'<h3 class="consider">'+tr('再核实一下','再核實一下','Check the sources')+'</h3>'+refs+'<a href="https://zhuanlan.zhihu.com/p/2030974089096077445" target="_blank" rel="noopener noreferrer">'+tr('选岗经验 · 央国企怎么选（知乎）','選職經驗 · 央國企選擇（知乎）','State employers · Zhihu')+' ↗</a>';
+ }).join('')+(refs?'<h3 class="consider">'+tr('再核实一下','再核實一下','Check the sources')+'</h3>'+refs:'');
 }
 byId('jobFiles').onchange=e=>{const files=[...e.target.files];e.target.value='';if(files.length)analyzeJob(files)};
 byId('jobText').onpaste=e=>{if(e.clipboardData.files.length){e.preventDefault();analyzeJob([...e.clipboardData.files])}};

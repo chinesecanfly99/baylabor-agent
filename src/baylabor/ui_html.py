@@ -1279,11 +1279,14 @@ async function sendWorkerConsult(opts){
   stopVoice();
   const msg = (o.message != null ? o.message : inp.value).trim();
   const focus = o.task_focus || document.getElementById("taskFocusSel").value;
+  if(!navigator.onLine){
+    showToast(tr("暂时离线，草稿还在。","暫時離線，草稿仍然保留。","Offline. Your draft is still here."));return;
+  }
   if(!o.message && !o.use_sample && pendingFile && /简历|簡歷|履歷|resume|\bcv\b|offer/i.test(msg+' '+pendingFile.name)){
     const file=pendingFile;const mode=/简历|簡歷|履歷|resume|\bcv\b/i.test(msg+' '+file.name)?'resume':'offer';
     if(d.jobBusy)return;clearPendingFile();openJobs(mode);analyzeJob([file],'',true);return;
   }
-  if(!o.message && !o.use_sample && (pendingFile||msg) && (focus==='contract'||(pendingFile&&/合同|合[約约]|contract/i.test(msg+' '+pendingFile.name)&&!msg.match(/工资单|糧單|payslip/i)))){
+  if(!o.message && !o.use_sample && (pendingFile||msg) && (focus==='contract'||(pendingFile&&((!msg&&/合同|合[約约]|contract/i.test(pendingFile.name))||/查合同|看合同|看合約|有坑|签约前|簽約前|review (this |my )?contract/i.test(msg))))){
     const file=pendingFile;switchTab('paycheck');if(d.signBusy)return;clearSigning();
     if(file)clearPendingFile();else byId('contractText').value=msg;
     if(!file)inp.value='';checkSigning(file);return;
@@ -1293,9 +1296,6 @@ async function sendWorkerConsult(opts){
     return;
   }
   const defaultUploadMsg = currentLang==="en" ? "Please review this uploaded document." : L("请帮我核查这份上传的材料");
-  if(!navigator.onLine){
-    showToast(tr("暂时离线，草稿还在。","暫時離線，草稿仍然保留。","Offline. Your draft is still here."));return;
-  }
   const fileAtSend=pendingFile&&!o.confirmed_overrides?pendingFile:null;
   if(!o.silentUserMsg){
     d.messages.push({role:"user", autoAction:o.autoAction||(!msg&&pendingFile?"attach":null), rawText: msg || defaultUploadMsg, fileName: pendingFile ? pendingFile.name : null});

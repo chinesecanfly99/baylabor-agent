@@ -34,7 +34,9 @@ function refreshExperience(d){
  text('uiBrand',tr('湾劳智核','灣勞智核','BayLabor'));
  text('caseView',document.body.classList.contains('case-chat')?tr('显示示例','顯示示例','Show examples'):tr('精简视图','精簡檢視','Focus'));
  refreshSidebar();paintSigning(d);renderNews();drawJobs(d);
- byId('chatDiscuss').innerHTML=d.messages.length?forumLink('other',tr('去论坛交流','到論壇交流','Discuss'))+'<button class="soft" onclick="openStory()">'+tr('整理经历','整理經歷','Draft')+'</button>':'';
+ const discussion=d.messages.filter(x=>x.role==='user').slice(-2).map(x=>x.rawText||'').join(' ');
+ const board=/合同|合約|contract/i.test(discussion)?'contract':/工资|工資|薪|加班|pay|salary/i.test(discussion)?'pay':/仲裁|离职|離職|辞退|dismissal/i.test(discussion)?'coach':/简历|履歷|offer|resume/i.test(discussion)?'career':'other';
+ byId('chatDiscuss').innerHTML=d.messages.length?forumLink(board,tr('去论坛交流','到論壇交流','Discuss'))+'<button class="soft" onclick="openStory()">'+tr('整理经历','整理經歷','Draft')+'</button>':'';
  text('hdCards',tr('核对结果','核對結果','Check results'));
  text('shareGuide',tr('分享 ↗','分享 ↗','Share ↗'));
  text('knwTitle',tr('职场论坛','職場論壇','Workplace community'));
