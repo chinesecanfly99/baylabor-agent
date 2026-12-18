@@ -457,8 +457,8 @@ function statusLabelI18n(st){
 // 5. Full Static & UI Control Dictionary (ALL 5 Views!)
 const I18N = {
   "zh-CN": {
-    docTitle:"BayLabor Guard 湾劳智核 v3.4 — 个人 AI 劳动权益顾问",
-    uiBrand:"BayLabor Guard 湾劳智核", uiVerPill:"v3.4 个人权益顾问",
+    docTitle:"BayLabor Guard 湾劳智核 v3.5 — 个人 AI 劳动权益顾问",
+    uiBrand:"BayLabor Guard 湾劳智核", uiVerPill:"v3.5 个人权益顾问",
     "tab-advisor":"🛡️ 个人权益顾问", "tab-paycheck":"💰 每月工资体检", "tab-tools":"🗣️ 谈判教练 & Offer对比",
     "tab-knowledge":"📚 公共职业知识", "tab-privacy":"🔐 隐私与提醒",
     lblRegion:"地区", lblLang:"语言", optRegUnset:"未选择", optRegHk:"🇭🇰 香港", optRegPrc:"🇨🇳 内地",
@@ -522,8 +522,8 @@ const I18N = {
     lblRemNotes:"备注（选填）", phRemNotes:"仅个人备忘", btnAddRem:"➕ 添加提醒"
   },
   "zh-HK": {
-    docTitle:"BayLabor Guard 灣勞智核 v3.4 — 個人 AI 勞動權益顧問",
-    uiBrand:"BayLabor Guard 灣勞智核", uiVerPill:"v3.4 個人權益顧問",
+    docTitle:"BayLabor Guard 灣勞智核 v3.5 — 個人 AI 勞動權益顧問",
+    uiBrand:"BayLabor Guard 灣勞智核", uiVerPill:"v3.5 個人權益顧問",
     "tab-advisor":"🛡️ 個人權益顧問", "tab-paycheck":"💰 每月工資體檢", "tab-tools":"🗣️ 談判教練 & Offer對比",
     "tab-knowledge":"📚 公共職業知識", "tab-privacy":"🔐 私隱與提醒",
     lblRegion:"地區", lblLang:"語言", optRegUnset:"未選擇", optRegHk:"🇭🇰 香港", optRegPrc:"🇨🇳 內地",
@@ -587,8 +587,8 @@ const I18N = {
     lblRemNotes:"備註（選填）", phRemNotes:"僅個人備忘", btnAddRem:"➕ 新增提醒"
   },
   "en": {
-    docTitle:"BayLabor Guard v3.4 — Personal AI Labor Rights Advisor",
-    uiBrand:"BayLabor Guard", uiVerPill:"v3.4 Worker Advisor",
+    docTitle:"BayLabor Guard v3.5 — Personal AI Labor Rights Advisor",
+    uiBrand:"BayLabor Guard", uiVerPill:"v3.5 Worker Advisor",
     "tab-advisor":"🛡️ Rights Advisor", "tab-paycheck":"💰 Monthly Paycheck", "tab-tools":"🗣️ Coach & Offer",
     "tab-knowledge":"📚 Public Guides", "tab-privacy":"🔐 Privacy & Alerts",
     lblRegion:"Region", lblLang:"Lang", optRegUnset:"Select", optRegHk:"🇭🇰 Hong Kong", optRegPrc:"🇨🇳 Mainland",

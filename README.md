@@ -1,8 +1,10 @@
 # BayLabor Guard（湾劳智核）
 
-## v3.4 个人劳动权益顾问
+## v3.5 个人劳动权益顾问
 
-[打开应用](https://baylabor-guard-oc-ss-1139.onrender.com/) · [查看服务版本](https://baylabor-guard-oc-ss-1139.onrender.com/health)
+[打开应用](https://baylabor.netlify.app/) · [Render 备用入口](https://baylabor-guard-oc-ss-1139.onrender.com/) · [查看服务版本](https://baylabor-guard-oc-ss-1139.onrender.com/health)
+
+微信里可以复制右上角分享菜单中的公开链接。要把小湾机器人放到桌面，请用系统浏览器打开，选择「添加到主屏幕」或「安装应用」。设备和浏览器会影响安装、语音、下载和分享预览。两个入口的访客会话和本地历史各自独立，请在同一入口继续处理个案。
 
 [职场指南](https://baylabor-guard-oc-ss-1139.onrender.com/guides) · [运营后台](https://baylabor-guard-oc-ss-1139.onrender.com/admin) · [部署和账号接入](DEPLOY_GUIDE.md)
 

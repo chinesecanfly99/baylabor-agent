@@ -1,4 +1,14 @@
-# BayLabor Guard v3.4 部署与运营
+# BayLabor Guard v3.5 部署与运营
+
+## 手机入口与发布
+
+[Netlify 手机入口](https://baylabor.netlify.app/) 提供静态页面。[Render 原站](https://baylabor-guard-oc-ss-1139.onrender.com/) 提供后端、运营后台、账号入口及完整备用站点。Netlify 只转发 `/api/v3/worker/*` 和 `/api/public/*`。两个域名的访客会话和设备本地记录独立。对外分享一律使用公开首页或指南地址。
+
+1. 先更新 Render，通过 `/health` 确认版本，再检查 `/api/v3/worker/session` 返回就绪状态。这个请求只读，允许在冷启动时重试。提交、上传和导出请求不会自动重发。
+2. 在仓库根目录运行 `python tools/build_netlify.py --zip BayLabor-Netlify.zip`。仅向现有的 `baylabor` 项目发布 `tools/netlify-dist` 内的内容，保留 `_headers` 与 `_redirects`。手动发布时，Git 更新后也要重新构建和发布前端。若将来连接 Git 自动部署，使用仓库根目录的 `netlify.toml`。更换域名时同步修改构建脚本中的站点地址、页面中的备用链接和分享图地址。
+3. 验证首页和 `/guides`、选择地区、上传测试材料、下载报告、桌面图标与断网重连。不要把用户资料、密钥、数据库或开发目录放入发布包。前端 Service Worker 只缓存公共图标、安装清单和离线提示。更换这些资源时更新 `web/sw.js` 的缓存版本。
+
+分享封面通过网页元数据提供，微信内的卡片和系统安装选项以实际客户端为准。没有配置公众号 JS-SDK。离线时需要联网才能提交或生成报告。
 
 ## 首次启用
 

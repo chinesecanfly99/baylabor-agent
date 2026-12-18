@@ -25,10 +25,12 @@ import json
 import re
 import time
 from collections import defaultdict, deque
+from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, Response, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import __version__
@@ -130,6 +132,21 @@ app = FastAPI(
 
 app.include_router(admin.router)
 app.include_router(accounts.router)
+_PUBLIC = Path(__file__).resolve().with_name("web")
+app.mount("/app", StaticFiles(directory=_PUBLIC), name="public_assets")
+
+
+@app.get("/sw.js", include_in_schema=False)
+async def service_worker():
+    return FileResponse(_PUBLIC / "sw.js", media_type="application/javascript",
+                        headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"})
+
+
+@app.get("/api/v3/worker/session")
+async def session_status():
+    # Only safe booleans for the static frontend, no identity, drafts, keys or case data.
+    return {"ready": True, "model": get_public_llm_config()["api_key_configured"],
+            "auth": bool(accounts.config())}
 
 _RATE_BUCKETS: dict[str, deque[float]] = defaultdict(deque)
 RATE_LIMIT_MAX = 180
@@ -1197,4 +1214,5 @@ async def console_home(request: Request) -> HTMLResponse:
     flags = f'data-space="{space}" data-auth="{int(bool(accounts.config()))}"'
     available = get_public_llm_config()["api_key_configured"]
     flags += f' data-model="{int(available)}"'
-    return HTMLResponse(CONSOLE_HTML.replace("<body>", "<body " + flags + ">", 1))
+    html = CONSOLE_HTML.replace("__PUBLIC_ORIGIN__", "https://baylabor-guard-oc-ss-1139.onrender.com")
+    return HTMLResponse(html.replace("<body>", "<body " + flags + ">", 1))

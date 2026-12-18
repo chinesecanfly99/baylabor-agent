@@ -10,3 +10,6 @@ tests_v2/
 一键启动_BayLabor_v2.bat
 .baylabor/
 *.sqlite3*
+.netlify/
+tools/netlify-dist/
+BayLabor-Netlify*.zip

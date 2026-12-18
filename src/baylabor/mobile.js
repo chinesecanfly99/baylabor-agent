@@ -1,0 +1,127 @@
+// Sharing is deliberately limited to two public routes. Never copy the current case URL.
+const isWeChat=/MicroMessenger/i.test(navigator.userAgent);
+const isAppleMobile=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const onEdgeSite=document.body.hasAttribute('data-edge');
+let pendingInstall=null, pendingSession=null, lastReady=0, connectFailed=false;
+function publicURL(guide=false){return location.origin+(guide?'/guides':'/')}
+function mobileTexts(){
+ const title=tr('分享与安装','分享與安裝','Share & install');
+ const menu=byId('quickMenu');
+ menu.title=title;menu.setAttribute('aria-label',title);
+ text('shareTitle',title);
+ text('installIntro',tr('把小湾放到手机桌面','將小灣加入主畫面','Add Bay to your home screen'));
+ text('shareSafety',tr('只分享公开入口，不包含你的对话、文件或核算结果。','只分享公開連結，不會包含你的對話、文件或核對結果。','Only a public link is shared. Your messages, files and results stay private.'));
+ text('copyPublic',tr('复制链接','複製連結','Copy link'));
+ text('nativeShare',tr('分享','分享','Share'));
+ byId('nativeShare').hidden=!navigator.share||isWeChat;
+ text('installNow',tr('安装到桌面','加入主畫面','Install app'));
+ const installed=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+ byId('installNow').hidden=installed||!pendingInstall||isWeChat;
+ const instructions= installed?
+ tr('你正在桌面版小湾中使用。','正在主畫面版使用小灣。','Already running as an app.'):
+ isWeChat?tr('在微信右上角点「···」，选择用浏览器打开。再从浏览器的分享或菜单中选择添加到主屏幕。','點選微信右上角「···」，選擇以瀏覽器開啟，再從分享或選單加入主畫面。','In WeChat, tap ··· and open in your browser. Use the browser menu or Share to add to your home screen.'):
+ isAppleMobile?tr('在 Safari 打开，点分享，再选择「添加到主屏幕」。','在 Safari 開啟，點分享，再選「加入主畫面」。','In Safari, tap Share, then Add to Home Screen.'):
+ tr('打开浏览器菜单，选择「安装应用」或「添加到主屏幕」。可用选项取决于浏览器。','開啟瀏覽器選單，選擇安裝應用程式或加入主畫面。選項視乎瀏覽器。','In your browser menu, choose Install App or Add to Home Screen where available.');
+ text('installNote',instructions);
+ text('wechatNote',tr('微信内可点右上角「···」分享。建议复制下方链接，避免分享其他页面。','在微信內可點右上角「···」分享。建議複製下方連結。','You can use ··· in WeChat. Copy the link below to share the intended page.'));
+ byId('wechatNote').hidden=!isWeChat;
+ text('closeShare',tr('完成','完成','Done'));
+ text('openOriginal',tr('打开备用入口 ↗','開啟備用連結 ↗','Open backup site ↗'));
+ byId('openOriginal').hidden=!onEdgeSite;
+ text('coldNote',connectFailed?
+  tr('暂时未能连接，稍后提交会再次尝试。','暫時未能連接，稍後提交會再試。','Could not connect. Submit again to retry.'):
+  tr('正在连接核查服务，可以先写下问题。','正在連接核對服務，可以先寫低問題。','Connecting to the service. Start typing while it warms up.'));
+ text('networkNote',tr('当前未联网。请保留本页，联网后再提交。','目前未連線。請保留此頁，連線後再提交。','Offline. Keep this page open and submit when reconnected.'));
+}
+function openShare(guide=false){
+ mobileTexts();
+ text('publicTitle',guide?tr('职场指南','職場指南','Workplace guide'):tr('湾劳智核 · 劳动权益顾问','灣勞智核 · 勞工權益顧問','BayLabor Guard'));
+ byId('publicURL').value=publicURL(guide);
+ const dialog=byId('publicDialog');
+ if(typeof dialog.showModal==='function')dialog.showModal();else dialog.setAttribute('open','');
+}
+function closeShare(){
+ const sheet=byId('publicDialog');
+ if(sheet.close)sheet.close();else sheet.removeAttribute('open');
+}
+async function sharePublic(native){
+ const url=byId('publicURL').value;
+ if(![publicURL(),publicURL(true)].includes(url))return;
+ try{
+  if(native){await navigator.share({title:byId('publicTitle').textContent,url})}
+  else{await navigator.clipboard.writeText(url);text('copyPublic',tr('已复制 ✓','已複製 ✓','Copied ✓'))}
+  if(url===publicURL(true))countPublic('share');
+ }catch(e){
+  if(e.name==='AbortError')return;
+  const field=byId('publicURL');field.focus();field.select();field.setSelectionRange(0,url.length);
+  text('copyPublic',tr('长按网址复制','長按網址複製','Hold to copy'));
+ }
+}
+function refreshNetwork(){
+ byId('networkNote').hidden=navigator.onLine;
+ if(!navigator.onLine){lastReady=0;byId('connectNotice').hidden=true}
+ else if(onEdgeSite)connectWorker().catch(()=>{});
+}
+async function connectWorker(){
+ if(!onEdgeSite||Date.now()-lastReady<8*60*1000)return;
+ if(pendingSession)return pendingSession;
+ pendingSession=(async()=>{
+  connectFailed=false;mobileTexts();
+  const show=setTimeout(()=>{byId('connectNotice').hidden=!navigator.onLine},1200);
+  try{
+   // The origin can wake more slowly than one proxy request. Only retry this read, never a submission.
+   for(let attempt=0;attempt<3;attempt++){
+    const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),24500);
+    try{
+     const r=await fetch('/api/v3/worker/session',{cache:'no-store',signal:ctrl.signal});
+     if(!r.ok)throw Error('unavailable');
+     const meta=await r.json();
+     if(meta.ready!==true)throw Error('unavailable');
+     hasProvider=meta.model===true;
+     lastReady=Date.now();
+     if(meta.auth)byId('accountLink').hidden=false;
+     refreshExperience(localDossiers[activeDossierId]);
+     byId('connectNotice').hidden=true;
+     return;
+    }catch{
+     if(!navigator.onLine||attempt===2)break;
+     await new Promise(done=>setTimeout(done,800*(attempt+1)));
+    }finally{clearTimeout(timer)}
+   }
+   connectFailed=true;mobileTexts();
+   byId('connectNotice').hidden=!navigator.onLine;
+   throw Error('unavailable');
+  }finally{clearTimeout(show);pendingSession=null}
+ })();
+ return pendingSession;
+}
+async function workerFetch(url,options={}){
+ const unavailable=()=>new Response(JSON.stringify({detail:tr('未能连接服务，请检查网络再试。','未能連接服務，請檢查網絡後重試。','Connection unavailable. Please try again.')}),{status:503,headers:{'Content-Type':'application/json'}});
+ if(!navigator.onLine)return unavailable();
+ try{
+  await connectWorker();
+  const r=await fetch(url,{...options,headers:{...options.headers,'X-BayLabor-Space':spaceTag}});
+  if(r.status>=502){lastReady=0;return unavailable()}
+  return r;
+ }catch{lastReady=0;return unavailable()}
+}
+function startMobile(){
+ document.body.classList.toggle('in-wechat',isWeChat);
+ byId('quickMenu').onclick=()=>openShare(byId('view-knowledge').classList.contains('show'));
+ byId('publicDialog').addEventListener('click',e=>{if(e.target===byId('publicDialog'))closeShare()});
+ byId('installNow').onclick=async()=>{
+  if(!pendingInstall)return;
+  const prompt=pendingInstall;pendingInstall=null;
+  try{await prompt.prompt();await prompt.userChoice}finally{mobileTexts()}
+ };
+ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();pendingInstall=e;mobileTexts()});
+ window.addEventListener('appinstalled',()=>{pendingInstall=null;closeShare();showToast(tr('已添加到桌面','已加入主畫面','App installed'))});
+ window.addEventListener('online',refreshNetwork);
+ window.addEventListener('offline',refreshNetwork);
+ if('serviceWorker' in navigator&&window.isSecureContext){
+  navigator.serviceWorker.register('/sw.js',{scope:'/',updateViaCache:'none'}).catch(()=>{});
+ }
+ if(location.hash==='#paycheck')switchTab('paycheck');
+ if(location.hash==='#coach')switchTab('tools');
+ mobileTexts();refreshNetwork();
+}

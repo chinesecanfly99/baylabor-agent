@@ -1,4 +1,4 @@
-"""BayLabor Guard (湾劳智核) v3.4 — Worker-First Unified Personal AI Labor Rights Advisor Frontend.
+"""BayLabor Guard (湾劳智核) v3.5 — Worker-First Unified Personal AI Labor Rights Advisor Frontend.
 
 Upgrades in v3.3 (14_湾劳智核v3.3英文及香港繁體体验):
 - Complete full-flow localization across Simplified CN (`zh-CN`), natural Hong Kong Traditional (`zh-HK`),
@@ -23,9 +23,26 @@ _CONSOLE_HTML_TEMPLATE = r"""<!doctype html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f766e'/%3E%3Ctext x='50%25' y='55%25' text-anchor='middle' dominant-baseline='middle' font-size='18' fill='white'%3E%F0%9F%9B%A1%3C/text%3E%3C/svg%3E">
-<title>BayLabor Guard 湾劳智核 v3.4 — 个人 AI 劳动权益顾问</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#106e60">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="湾劳智核">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="跟小湾一起核对工资、合同和离职方案，练习与 HR 沟通。支持香港和内地五城。">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="湾劳智核 BayLabor Guard">
+<meta property="og:title" content="湾劳智核 · 你的职场权益助手">
+<meta property="og:description" content="工资对不对，合同怎么看，离职怎么谈？小湾帮你理清下一步。">
+<meta property="og:image" content="__PUBLIC_ORIGIN__/app/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="湾劳智核 · 和小湾一起核对工资、合同和离职方案">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="manifest" href="/app/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="/app/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/app/icon-180.png">
+<title>BayLabor Guard 湾劳智核 v3.5 — 个人 AI 劳动权益顾问</title>
 <style>
   :root{
     --bg:#f4f7fb; --card:#ffffff; --ink:#0f172a; --muted:#475569; --soft:#64748b; --border:#e2e8f0;
@@ -198,7 +215,7 @@ __WORKER_CSS__
   <div class="brand">
     <svg width="33" height="33" viewBox="0 0 36 36" fill="none" aria-hidden="true"><rect x="1" y="1" width="34" height="34" rx="11" fill="#12675E"/><path d="M8 10c1 13 8 18 10 18s10-6 10-18c-5 0-8-2-10-3-2 1-6 3-10 3z" stroke="#cfffe0" stroke-width="2"/><path d="m13 17 4 4 6-7" stroke="white" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
     <span id="uiBrand">BayLabor Guard 湾劳智核</span>
-    <span class="ver-pill" id="uiVerPill">v3.4 个人权益顾问</span>
+    <span class="ver-pill" id="uiVerPill">v3.5 个人权益顾问</span>
   </div>
   <nav class="nav-tabs">
     <button class="ntab active" id="tab-advisor" onclick="switchTab('advisor')">🛡️ 个人权益顾问</button>
@@ -232,8 +249,31 @@ __WORKER_CSS__
       </select>
     </div>
     <button class="font-btn" id="btnLargeFont" onclick="toggleLargeFont()">A+ 大字</button>
+    <a id="accountLink" class="font-btn" href="https://baylabor-guard-oc-ss-1139.onrender.com/" hidden>登录 ↗</a>
+    <button type="button" class="font-btn" id="quickMenu" aria-haspopup="dialog" aria-label="分享与安装">
+      <svg width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M12 15V3m-5 5 5-5 5 5M5 11H3v8a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-8h-2"/></svg>
+    </button>
   </div>
 </header>
+<dialog id="publicDialog" aria-labelledby="shareTitle">
+  <div class="shareInner">
+    <div class="shareHead"><h2 id="shareTitle"></h2><button type="button" class="quiet" id="closeShare" onclick="closeShare()"></button></div>
+    <img src="/app/share.png" class="shareCover" width="1200" height="630" loading="lazy" alt="BayLabor Guard">
+    <strong id="publicTitle"></strong>
+    <p id="shareSafety"></p>
+    <input aria-label="URL" id="publicURL" type="text" readonly onclick="this.select()">
+    <div class="shareHead">
+      <button type="button" id="copyPublic" class="btn btn-teal" onclick="sharePublic(false)"></button>
+      <button type="button" id="nativeShare" class="soft" onclick="sharePublic(true)"></button>
+    </div>
+    <p id="wechatNote" hidden></p>
+    <strong id="installIntro"></strong><p id="installNote"></p>
+    <button type="button" id="installNow" class="btn btn-teal" hidden></button>
+  </div>
+</dialog>
+<div id="networkNote" class="connect" role="status" hidden></div>
+<div id="connectNotice" class="connect" role="status" hidden><span id="coldNote"></span>
+<a id="openOriginal" href="https://baylabor-guard-oc-ss-1139.onrender.com/" target="_blank" rel="noopener noreferrer" hidden></a></div>
 
 <!-- ==================== VIEW 1: UNIFIED PERSONAL ADVISOR HOMEPAGE ==================== -->
 <main class="view show" id="view-advisor">
@@ -641,7 +681,6 @@ __WORKER_CSS__
 <script>
 let currentLang = "zh-CN";
 const spaceTag = document.body.dataset.space || "guest";
-const workerFetch = (url,options={})=>fetch(url,{...options,headers:{...options.headers,"X-BayLabor-Space":spaceTag}});
 __UI_I18N_JS__
 
 
@@ -1276,6 +1315,10 @@ async function sendWorkerConsult(opts){
     return;
   }
   const defaultUploadMsg = currentLang==="en" ? "Please review this uploaded document." : L("请帮我核查这份上传的材料");
+  if(!navigator.onLine){
+    showToast(tr("暂时离线，草稿还在。","暫時離線，草稿仍然保留。","Offline. Your draft is still here."));return;
+  }
+  const fileAtSend=pendingFile&&!o.confirmed_overrides?pendingFile:null;
   if(!o.silentUserMsg){
     d.messages.push({role:"user", autoAction:o.autoAction||(!msg&&pendingFile?"attach":null), rawText: msg || defaultUploadMsg, fileName: pendingFile ? pendingFile.name : null});
   }
@@ -1328,6 +1371,13 @@ async function sendWorkerConsult(opts){
     }
   } catch(err){
     d.busy=false;
+    if(caseIsActive(d)){
+      if(!inp.value&&o.message==null)inp.value=msg;
+      if(!pendingFile&&fileAtSend)pendingFile=fileAtSend;
+    }else if(d.draft){
+      if(!d.draft.fields.chatInput&&o.message==null)d.draft.fields.chatInput=msg;
+      if(!d.draft.pendingFile&&fileAtSend)d.draft.pendingFile=fileAtSend;
+    }
     d.messages.push({role:"assistant", isSystemMsg:true, sysType:"network_error"});
     storeText(d);
     syncAllViewsForDossier(d);
@@ -1954,8 +2004,9 @@ async function exportPersonalDocx(kind){
   a.href = url;
   a.download = filenameAtRequest;
   document.body.appendChild(a); a.click(); a.remove();
-  URL.revokeObjectURL(url);
-  showToastKey("docx_downloaded");
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+  if(isWeChat)showToast(tr("如未开始下载，请在系统浏览器打开并重新核对。","如無法下載，請用系統瀏覽器開啟並重新核對。","If blocked, open in your browser and run the check there."));
+  else showToastKey("docx_downloaded");
 }
 
 /* ==================== MONTHLY PAYCHECK VIEW (DATA-DRIVEN RE-RENDERING!) ==================== */
@@ -2419,12 +2470,13 @@ function copyPlainText(txt){
 /* ==================== BOOTSTRAP ==================== */
 __STAGE_JS__
 __WORKER_JS__
+__MOBILE_JS__
 renderPublicKnowledgeBody();
 loadLocalTexts();
 createNewDossier(activeDossierId);
 applyUiLang("zh-CN",true);
-initExperience();initStudio();refreshExperience(localDossiers[activeDossierId]);
-if(location.pathname==="/guides")switchTab("knowledge");
+initExperience();initStudio();refreshExperience(localDossiers[activeDossierId]);startMobile();
+if(location.pathname.replace(/\/$/,"")==="/guides")switchTab("knowledge");
 </script>
 </body>
 </html>
@@ -2432,5 +2484,5 @@ if(location.pathname==="/guides")switchTab("knowledge");
 
 CONSOLE_HTML = _CONSOLE_HTML_TEMPLATE.replace("__UI_I18N_JS__", UI_I18N_JS)
 
-for slot, filename in (("__STAGE_JS__", "coach_stage.js"), ("__WORKER_CSS__", "experience.css"), ("__WORKER_JS__", "experience.js")):
+for slot, filename in (("__MOBILE_JS__", "mobile.js"), ("__STAGE_JS__", "coach_stage.js"), ("__WORKER_CSS__", "experience.css"), ("__WORKER_JS__", "experience.js")):
     CONSOLE_HTML = CONSOLE_HTML.replace(slot, Path(__file__).with_name(filename).read_text(encoding="utf-8"))

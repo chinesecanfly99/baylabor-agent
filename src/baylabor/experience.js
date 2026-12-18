@@ -1,6 +1,6 @@
 /* Worker experience. Extra features never replay old transcripts or send ambient clicks to AI. */
 const tr=caseText;
-const hasProvider=document.body.dataset.model==='1';
+let hasProvider=document.body.dataset.model==='1';
 let listening=null, guideVisible=true, guideJob='', adEnabled=false, shown=new Set(), observing=null;
 const text=(id,value)=>{byId(id).textContent=value};
 function choices(d){return {ui_lang:currentLang,use_live_llm:!!d.optIn,defer_guidance:true,guidance_goal:d.goal||"next"}}
@@ -25,7 +25,7 @@ function refreshExperience(d){
  byId('panelCards').hidden=!(d.cards||[]).length && !d.lastMeta;
  byId('btnSend').disabled=!!d.busy;byId('working').hidden=!d.busy;
  byId('useAI').checked=!!d.optIn;byId('objective').value=d.goal||'next';
- text('optRegUnset',tr('工作地区','工作地區','Work region'));
+ text('optRegUnset',tr('工作地区','工作地區','Region'));
  if(byId('demoToggle'))text('demoToggle',tr('不知道怎么问？看看例子','唔知點問？睇下例子','See example questions'));
  if(empty&&byId('taskFocusSel').value==='auto')byId('chatInput').placeholder=tr('我在深圳工作三年，公司给了离职方案，怎么判断合不合理？','我喺香港做咗三年，公司提出終止合約，應該點核對？','I was given a settlement offer. How do I check it?');
  if(!empty)byId('chatInput').placeholder=tr('补充情况，或者上传一份材料…','補充情況，或上載一份文件…','Add details or attach a document…');
@@ -48,6 +48,10 @@ function refreshExperience(d){
  text('voice',listening?tr('停止','停止','Stop'):tr('语音','語音','Dictate'));
  text('moreOptions',d.optIn?tr('AI 辅助已开','AI 輔助已開','AI on'):tr('AI 辅助','AI 輔助','AI options'));
  text('aiText',tr('本案使用在线模型。脱敏后的问题和核查摘要可能发往模型服务商，请勿填写个人标识。','此個案使用網上模型。遮蔽後的問題和核對摘要可能傳送至模型供應商，請勿填寫個人資料。','Use online AI for this case. Masked questions and check summaries may go to a model provider. Omit personal identifiers.'));
+ mobileTexts();
+ byId('useAI').disabled=!hasProvider;
+ byId('coachAssist').hidden=!hasProvider;
+ text('accountLink',tr('登录 ↗','登入 ↗','Sign in ↗'));
  if(!hasProvider){
   byId('useAI').disabled=true;
   text('moreOptions',tr('核对偏好','核對偏好','Options'));
@@ -223,14 +227,7 @@ function copyCoach(button){
  line.querySelectorAll('button,strong').forEach(el=>el.remove());
  copyPlainText(line.textContent.trim());
 }
-async function shareGuide(){
- const url=location.origin+'/guides';
- try{
-  if(navigator.share)await navigator.share({title:byId('knwTitle').textContent,url});
-  else{await navigator.clipboard.writeText(url);showToastKey('copied')}
-  countPublic('share');
- }catch(e){if(e.name!=='AbortError')showToastKey('copy_fail')}
-}
+function shareGuide(){openShare(true)}
 function initExperience(){
  if(document.body.dataset.auth==='1'){
    const field=document.createElement("select");field.className="top-sel";field.id="identity";
