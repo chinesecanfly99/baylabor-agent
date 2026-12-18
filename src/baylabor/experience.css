@@ -62,7 +62,7 @@ body:not(.blank-case) .hero-actions{display:none}
 .actionPlan{background:#eff8f3;border-radius:14px;padding:14px 17px;margin-top:12px}.actionPlan small{color:#147360}.actionPlan strong{display:block;font-size:16px}.actionPlan p{margin:4px 0}.actionPlan blockquote{margin:10px 0;padding:5px 12px;border-left:3px solid #63aa99}.actionPlan button{background:white}
 #working{padding:8px;color:var(--teal)}#panelCards .panel-hd,.export-bar{background:transparent;border:none;padding:10px 0}
 .cards-col{max-height:none;overflow:visible;padding:0}.rcard,.card{border-radius:19px;padding:20px;border-color:#dfe8e2;box-shadow:0 4px 15px #1a454008}
-.bossSlot,.plans{border-radius:17px;background:#f0f7f4;margin-top:18px;padding:20px}
+.bossSlot{border-radius:17px;background:#f0f7f4;margin-top:18px;padding:20px}
 .bossSlot{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;color:#174742;background:linear-gradient(110deg,#effbf8,#cbf2ed)}
 .bossSlot strong{display:block;color:#02786e;font-size:22px}.bossSlot a{background:#067c75;color:white;padding:10px 15px;border-radius:12px;text-decoration:none}
 #view-tools .wrap{max-width:910px}#view-tools .wrap>.grid2{display:block}#view-tools .wrap>.grid2>.card{margin-bottom:15px}

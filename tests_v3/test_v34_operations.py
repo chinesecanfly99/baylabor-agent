@@ -162,13 +162,13 @@ def test_paycheck_and_kit(client,model):
                       "city":"深圳","gross_pay":8000,"net_pay":net,"use_live_llm":True})
         assert r.status_code==200 and r.json()["action_plan"]["topic"]=="deduction"
     assert len(calls)==2 and "7134" not in str(calls)
-    kit=client.post(path+"vip-preview.zip",json={"dossier_id":"pay","ui_lang":"en"})
+    kit=client.post(path+"case-kit.zip",json={"dossier_id":"pay","ui_lang":"en"})
     assert kit.status_code==200
     with zipfile.ZipFile(BytesIO(kit.content)) as archive:
         assert len(archive.namelist())==3
         assert "-134" in archive.read("03-monthly-pay.csv").decode()
     with TestClient(app) as guest:
-        assert guest.post(path+"vip-preview.zip",json={"dossier_id":"pay"}).status_code==404
+        assert guest.post(path+"case-kit.zip",json={"dossier_id":"pay"}).status_code==404
 
 
 def test_broker_optional_and_verified(client,monkeypatch):

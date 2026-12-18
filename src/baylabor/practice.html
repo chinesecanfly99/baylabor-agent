@@ -1,0 +1,43 @@
+      <section id="practice" class="card" aria-labelledby="coachTitle">
+        <div class="practiceHead">
+          <h2 id="coachTitle"></h2>
+          <div id="coachRoles"><button id="adviceRole" onclick="chooseRole('coach')"></button><button id="hrRole" onclick="chooseRole('hr')"></button></div>
+        </div>
+        <div id="studio" data-phase="idle">
+          <canvas id="avatar"></canvas><div id="flatBay"></div>
+          <div class="studioTop">
+            <span id="coachModeBadge"></span>
+            <button id="readAloud" type="button" aria-pressed="true" onclick="toggleCoachSound()"></button>
+            <details id="voicePrefs"><summary aria-label="Voice" id="moreVoice"><i></i><i></i><i></i></summary>
+              <div class="voiceMenu"><label><span id="voiceLabel"></span><select id="voiceList"></select></label>
+                <label><span id="rateLabel"></span><select id="voiceRate"><option value=".85">0.85 ×</option><option value="1" selected>1 ×</option><option value="1.15">1.15 ×</option><option value="1.3">1.3 ×</option></select></label>
+                <span id="systemVoiceNote"></span>
+              </div>
+            </details>
+          </div>
+          <div class="callBand">
+            <div class="speechStatus" role="status"><span class="soundBars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span id="spokenState"></span></div>
+            <div id="liveWords" hidden></div>
+            <div class="callButtons">
+              <button id="pauseCoach" type="button" hidden onclick="pauseCall()"></button>
+              <button id="micCoach" type="button" onclick="talkAction()"></button>
+              <button id="endPractice" type="button" hidden onclick="finishPractice()"></button>
+            </div>
+          </div>
+        </div>
+        <p id="coachSub"></p>
+        <div id="coachFeed" role="log" aria-live="polite"></div>
+        <div id="coachComposer">
+          <div id="coachAttachment" hidden><span></span><button id="removeMaterial" onclick="setMaterial(null)">×</button></div>
+          <textarea id="coachInput" maxlength="4000" rows="2"></textarea>
+          <div class="sendFloor">
+            <input id="coachFile" type="file" hidden accept=".jpg,.jpeg,.png,.pdf,.docx,.txt">
+            <button id="attachCoach" onclick="byId('coachFile').click()"></button>
+            <button id="coachAssist" onclick="coachConsent()"></button>
+            <button class="btn btn-teal" id="btnCoachSend" onclick="sendCoachTurn()"></button>
+          </div>
+        </div>
+        <p id="materialHelp"></p>
+        <div id="practiceNote" role="status" hidden></div>
+        <section id="recap" hidden aria-live="polite"></section>
+      </section>

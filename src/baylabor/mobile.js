@@ -37,7 +37,7 @@ function mobileTexts(){
 }
 function openShare(guide=false){
  mobileTexts();
- text('publicTitle',guide?tr('职场指南','職場指南','Workplace guide'):tr('湾劳智核 · 劳动权益顾问','灣勞智核 · 勞工權益顧問','BayLabor Guard'));
+ text('publicTitle',guide?tr('职场论坛','職場論壇','Workplace community'):tr('湾劳智核 · 劳动权益顾问','灣勞智核 · 勞工權益顧問','BayLabor Guard'));
  byId('publicURL').value=publicURL(guide);
  const dialog=byId('publicDialog');
  if(typeof dialog.showModal==='function')dialog.showModal();else dialog.setAttribute('open','');
@@ -123,8 +123,11 @@ function startMobile(){
  if('serviceWorker' in navigator&&window.isSecureContext){
   navigator.serviceWorker.register('/sw.js',{scope:'/',updateViaCache:'none'}).catch(()=>{});
  }
- if(location.hash==='#paycheck')switchTab('paycheck');
- if(location.hash==='#coach'||location.hash==='#offer'){switchTab('tools');selectStudio(location.hash==='#offer')}
+ if(location.hash==='#contract')switchTab('paycheck');
+ if(location.hash==='#paycheck')openPayRecords();
+ if(location.hash==='#coach'){switchTab('tools');selectStudio(false)}
+ if(location.hash==='#offer')openJobs('offer');
+ if(location.hash==='#resume')openJobs('resume');
  if(location.hash==='#reminders')jumpTo('privacy',true);
  mobileTexts();refreshNetwork();
 }

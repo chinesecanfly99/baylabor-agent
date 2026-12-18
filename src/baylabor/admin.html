@@ -48,18 +48,19 @@ table{border-collapse:collapse;width:100%;font-size:13px;text-align:left}td,th{b
 <div><button id="check" type="button">测试快速模型</button> <button class="primary" id="save">保存设置</button></div></div>
 <small>北京时间零点重置。失败和测试也计入限额。同一网络上限为个人限额的三倍。关闭模型或额度用尽后继续提供规则核查。</small>
 </form></section>
-<section><h2>商业验证 · 今日</h2><div class="grid" id="business"></div>
-<p id="funnel"></p><small>仅统计公共知识页展示、点击和匿名意向，未接入收款或广告结算。测试数据不代表成交或收入。</small></section>
+<section><h2>论坛展示 · 今日</h2><div class="grid" id="business"></div>
+<p id="funnel"></p><small>仅统计论坛示例广告展示、点击和页面分享。</small></section>
 <section><div class="row"><h2>模型请求 · 最近 60 条</h2><label><input type="checkbox" id="failed"> 仅看异常</label></div>
 <div class="scroll"><table><thead><tr><th>北京时间</th><th>功能</th><th>模型</th><th>状态</th><th>毫秒</th><th>输入 / 输出</th><th>估算成本</th></tr></thead><tbody id="calls"></tbody></table></div>
 <small>DeepSeek 按高峰期未命中缓存的单价估算，缺少用量或价格时显示「—」。实际扣费以平台账单为准。请求成功后内容仍须通过核查才能展示。</small></section>
+<section id="moderation" hidden><h2>论坛审核</h2><small>发布前请核实已去除身份线索、联系方式及引流内容。移除主帖将一并移除跟帖。</small><div id="stories"></div></section>
 <section><h2>操作审计 · 最近 60 条</h2><div class="scroll"><table><thead><tr><th>北京时间</th><th>角色</th><th>操作</th><th>结果</th><th>配置变更</th></tr></thead><tbody id="events"></tbody></table></div><small>运行记录最多保留 30 天，不含咨询原文、上传文件、密码和密钥。</small></section>
 </div>
 </main>
 <script>
 const el=id=>document.getElementById(id);
 const show=t=>el('notice').textContent=t;
-const labels={admin:'管理员',viewer:'只读',visitor:'访客',system:'系统',consult:'权益核查',document:'材料核查',paycheck:'工资体检',coach:'谈判教练',legacy:'其他工作流',test:'连通测试',login:'登录',logout:'退出',ok:'成功',denied:'拒绝',unconfigured:'未启用',update_limits_models:'更新设置',saved:'已保存',pending:'处理中',user_limit:'个人限额',site_limit:'全站限额',network_limit:'网络限额',rejected_output:'退回规则',guidance:'核查建议',timeout:'超时',unavailable:'服务不可用',invalid_json:'返回格式异常'};
+const labels={admin:'管理员',viewer:'只读',visitor:'访客',system:'系统',consult:'权益核查',document:'材料核查',paycheck:'工资体检',career:'求职方向',signing:'签约初筛',case_search:'案例选词',coach_review:'演练复盘',coach:'谈判教练',story_submit:'提交审核',story_withdraw:'撤回投稿',story_publish:'公开投稿',story_remove:'移除投稿',legacy:'其他工作流',test:'连通测试',login:'登录',logout:'退出',ok:'成功',denied:'拒绝',unconfigured:'未启用',update_limits_models:'更新设置',saved:'已保存',pending:'处理中',user_limit:'个人限额',site_limit:'全站限额',network_limit:'网络限额',rejected_output:'退回规则',guidance:'核查建议',timeout:'超时',unavailable:'服务不可用',invalid_json:'返回格式异常'};
 const tag=s=>Object.hasOwn(labels,s)?labels[s]:s;
 function lock(){el('auth').hidden=false;el('dashboard').hidden=true;el('session').textContent='';el('password').value='';}
 async function api(path,method='GET',data){
@@ -94,9 +95,36 @@ async function load(){
  for(const c of el('settings').elements)c.disabled=role!=='admin';
  el('check').disabled=role!=='admin'||!g.api_key_configured||!p.enabled;
  el('save').textContent=role==='admin'?'保存设置':'只读权限';
- cards('business',[['广告展示',b.ad_view||0],['广告点击',b.ad_click||0],['个人材料包意向',b.individual||0],['机构试用意向',b.team||0]]);
- el('funnel').textContent='广告点击率 '+(b.ad_view?((b.ad_click||0)*100/b.ad_view).toFixed(1)+'%':'—')+'　分享操作 '+(b.share||0)+' 次　方案展示 '+(b.plan_view||0)+' 次';
+ cards('business',[['示例广告展示',b.ad_view||0],['广告点击',b.ad_click||0],['分享操作',b.share||0]]);
+ el('funnel').textContent='广告点击率 '+(b.ad_view?((b.ad_click||0)*100/b.ad_view).toFixed(1)+'%':'—');
  log=calls;draw();table('events',events.map(r=>[when(r.stamp),tag(r.actor),tag(r.action),tag(r.result),r.detail||'—']));
+ el('moderation').hidden=role!=='admin';
+ const review=el('stories');review.replaceChildren();
+ if(role==='admin'){
+  const {posts,requests}=await api('/api/ops/stories');
+  if(!posts.length&&!requests.length)review.textContent='暂无投稿';
+  for(const request of requests){
+   const row=document.createElement('article');row.textContent='模拟提现 · '+request.amount+' 体验积分 · 不涉及真实支付';
+   for(const c of ['accept','reject']){
+    const btn=document.createElement('button');btn.textContent=c==='accept'?'模拟通过':'退回';
+    btn.onclick=action(async()=>{await api('/api/ops/payout-simulation/'+request.id+'/'+c,'POST');await load()});
+    row.append(btn);
+   }
+   review.append(row);
+  }
+  for(const post of posts){
+   const row=document.createElement('article'),p=document.createElement('p');
+   p.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere';
+   p.textContent=[(post.state==='pending'?'待审':'已公开')+' · '+when(post.stamp)+' · '+post.id,post.parent?'回复 '+post.parent:post.subject,post.situation,post.steps,post.outcome,post.material?'资料 · '+post.price+' 模拟积分 · '+post.material:''].filter(Boolean).join('\n');
+   row.append(p);
+   for(const act of post.state==='pending'?['publish','remove']:['remove']){
+    const btn=document.createElement('button');btn.textContent=act==='publish'?'审核通过并公开':'移除';
+    btn.onclick=action(async()=>{if(confirm(btn.textContent+'？')){await api('/api/ops/stories/'+post.id+'/'+act,'POST');await load()}});
+    row.append(btn);
+   }
+   review.append(row);
+  }
+ }
  el('dashboard').hidden=false;
 }
 function action(fn){return async ev=>{ev?.preventDefault();show('');try{await fn()}catch(e){show(e.message)}}}

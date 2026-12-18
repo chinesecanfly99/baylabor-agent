@@ -7,6 +7,12 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
+# Local optical recognition and a speech fallback. No remote file conversion.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    tesseract-ocr tesseract-ocr-chi-sim tesseract-ocr-chi-tra tesseract-ocr-eng espeak-ng \
+    && rm -rf /var/lib/apt/lists/*
+ENV OMP_THREAD_LIMIT=1
+
 # Install dependencies first for optimal layer caching
 COPY requirements.txt ./
 RUN pip install --no-cache-dir --upgrade pip && pip install --no-cache-dir -r requirements.txt

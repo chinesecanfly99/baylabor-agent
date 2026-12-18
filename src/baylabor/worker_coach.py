@@ -18,6 +18,28 @@ from .privacy_vault import EphemeralPrivacyVault
 from .worker_archive import get_working_dossier, save_dossier_state
 
 
+def verification_required(dossier: dict[str, Any]) -> bool:
+    juris = dossier.get("jurisdiction", "UNSET")
+    has_paycheck_conflict = any(
+        bool(rec.get("field_conflicts"))
+        for rec in (dossier.get("monthly_paychecks") or {}).values()
+        if isinstance(rec, dict) and (juris == "UNSET" or rec.get("jurisdiction") == juris)
+    )
+    return bool(
+        dossier.get("active_conflicts")
+        or dossier.get("human_review_hold")
+        or dossier.get("pending_task")
+        or has_paycheck_conflict
+        or dossier.get("last_response_status") in (
+            "needs_confirmation",
+            "needs_human_legal_review",
+            "needs_region_confirmation",
+            "confirmation_withdrawn",
+            "invalidated_region_changed",
+        )
+    )
+
+
 def run_worker_negotiation_coach(
     dossier_id: str,
     user_reply: str,
@@ -38,24 +60,7 @@ def run_worker_negotiation_coach(
 
     # Pause monetary negotiation whenever ANY unresolved conflict, paycheck conflict, withdrawal,
     # region invalidation/mismatch, or cross-border entity review hold exists!
-    has_paycheck_conflict = any(
-        bool(rec.get("field_conflicts"))
-        for rec in (dossier.get("monthly_paychecks") or {}).values()
-        if isinstance(rec, dict) and (juris == "UNSET" or rec.get("jurisdiction") == juris)
-    )
-    if (
-        dossier.get("active_conflicts")
-        or dossier.get("human_review_hold")
-        or dossier.get("pending_task")
-        or has_paycheck_conflict
-        or dossier.get("last_response_status") in (
-            "needs_confirmation",
-            "needs_human_legal_review",
-            "needs_region_confirmation",
-            "confirmation_withdrawn",
-            "invalidated_region_changed",
-        )
-    ):
+    if verification_required(dossier):
         ms = round((time.perf_counter() - t0) * 1000.0, 2)
         hold_obj = dossier.get("human_review_hold") or {}
         if hold_obj:

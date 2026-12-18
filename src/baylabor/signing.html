@@ -1,0 +1,19 @@
+    <section id="signing" aria-labelledby="signTitle">
+      <div id="signStart">
+        <div class="signIntro">
+          <div class="sheetStamp" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M13 4h15l9 10v21q0 6-6 6H13q-6 0-6-6V10q0-6 6-6ZM27 5v10h9M14 20h13m-13 7h7"/><circle cx="32" cy="32" r="9" fill="#fff"/><path d="m39 39 6 6m-17-13 3 3 5-6"/></svg></div>
+          <h1 id="signTitle"></h1><p id="signHint"></p>
+        </div>
+        <div class="signBox">
+          <input type="file" id="signFile" hidden accept=".png,.jpg,.jpeg,.docx,.txt,.pdf">
+          <button class="jade" id="signUpload" onclick="byId('signFile').click()"></button>
+          <p id="signFormats"></p>
+          <div class="pasteLine"><textarea rows="2" id="contractText" maxlength="12000"></textarea>
+            <button class="jade" id="checkTerms" onclick="checkSigning()"></button></div>
+          <div class="minorActions"><button id="sampleTerms" onclick="sampleSigning()"></button><button id="signAI" hidden onclick="helpWithAI()"></button></div>
+        </div>
+        <p id="signPrivacy"></p>
+      </div>
+      <div id="signMessage" role="status" hidden></div>
+      <div id="signReport" hidden></div>
+    </section>

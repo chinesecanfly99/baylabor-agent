@@ -769,7 +769,7 @@ def test_s26_p1_commercial_and_ad_boundary_on_ui_and_demos():
         assert 'id="publicOptions"' not in clean_view
     assert 'id="publicOptions"' in m_knw.group(0)
     assert 'https://www.zhipin.com/' in html and "noopener noreferrer sponsored" in html
-    assert '示例广告' in html and 'HK$19' in html
+    assert '示例广告' in html and 'HK$19' not in html and 'VIP' not in html
     # Zero real payment/ad SDK scripts!
     for sdk in ("googlesyndication", "doubleclick", "stripe.com/v3", "js.stripe.com", "alipay.com", "pay.weixin"):
         assert sdk not in html

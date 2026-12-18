@@ -37,6 +37,12 @@ PROVIDER_PRESETS: dict[str, dict[str, str]] = {
         "flagship_model": "deepseek-v4-pro",
         "fast_model": "deepseek-flash",
     },
+    "qianwen": {
+        "label": "千问AI平台（按量付费）",
+        "base_url":"https://maas.qianwenaiapi.com/compatible-mode/v1",
+        "flagship_model":"qwen4-max",
+        "fast_model":"qwen3.8-flash",
+    },
     "qwen": {
         "label": "阿里云通义千问 / 百炼（DashScope OpenAI 兼容）",
         "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
@@ -124,6 +130,15 @@ def get_runtime_llm_credentials(tier: str = "flagship") -> dict[str, str] | None
         }
 
     # Fallback to environment variables (.env / Render Environment) with smart provider auto-detection
+    # A dedicated setting keeps this provider independent of Bailian / SCNet routing.
+    qw_key=(os.environ.get("QIANWEN_API_KEY") or "").strip()
+    if qw_key:
+        if qw_key.startswith("sk-sp-"):
+            return None
+        preset=PROVIDER_PRESETS["qianwen"]
+        name="fast" if tier=="fast" else "flagship"
+        model=(os.environ.get("QIANWEN_"+name.upper()+"_MODEL") or "").strip() or preset[name+"_model"]
+        return {"provider":"qianwen","source":"env","api_key":qw_key,"base_url":preset["base_url"],"model":model}
     scnet_key = (os.environ.get("SCNET_API_KEY") or "").strip()
     dash_key = (os.environ.get("DASHSCOPE_API_KEY") or "").strip()
     ds_key = (os.environ.get("DEEPSEEK_API_KEY") or "").strip()

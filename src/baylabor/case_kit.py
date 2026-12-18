@@ -1,4 +1,4 @@
-"""VIP preview. Build a private case pack on demand and return it without retaining the ZIP."""
+"""Build a private case pack on demand and return it without retaining the ZIP."""
 import csv
 import io
 import math

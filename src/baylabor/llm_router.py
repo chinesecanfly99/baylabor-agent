@@ -48,6 +48,10 @@ def call_chat_json(system_prompt: str, user_payload: str, tier: str = "flagship"
                 {"role": "user", "content": user_payload},
             ],
         }
+        if cfg["provider"] == "qianwen":
+            payload["max_tokens"] = 1800 if tier=="flagship" else 1100
+            if "json" not in system_prompt.lower():
+                payload["messages"][0]["content"] += " Return a JSON object."
         if cfg["provider"] == "deepseek":
             payload["thinking"] = {"type": "disabled"}
         if "dashscope" in cfg["base_url"]:

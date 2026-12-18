@@ -5,6 +5,7 @@ const marks={
  compose:'M12 4H7a4 4 0 0 0-4 4v9a4 4 0 0 0 4 4h9a4 4 0 0 0 4-4v-4M9 15l.6-3.4 8.5-8.5a2 2 0 0 1 2.8 2.8l-8.5 8.5L9 15Z',
  search:'M19 10.5a8 8 0 1 1-16 0 8 8 0 1 1 16 0Zm-2.5 6L22 22',
  close:'M6 6l12 12M18 6 6 18',
+ terms:'M6 3h8l5 5v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM14 3v5h5M8 14l2.5 2.5L16 11',
  wallet:'M20 7V5a2 2 0 0 0-2-2L5 5a3 3 0 0 0-2 3v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2H4m17 5h-5a2 2 0 0 0 0 4h5',
  coach:'M5 14a6 6 0 0 1 4-11h3a6 6 0 0 1 0 12H9l-5 3 1-4Zm14-5a6 6 0 0 1 1 9l1 3-4-2h-4a5 5 0 0 1-4-2M8 9h.1m3 0h.1m3 0h.1',
  bubble:'M21 11a8.5 8.5 0 0 1-9 8c-1 0-2-.1-3-.4L4 21l1-5A8 8 0 0 1 3 11a9 8 0 1 1 18 0Z',
@@ -182,7 +183,8 @@ function refreshSidebar(){
  text('settingFont',byId('btnLargeFont').textContent);
  byId('settingFont').setAttribute('aria-pressed',String(large));
  byId('btnLargeFont').setAttribute('aria-label',byId('btnLargeFont').textContent);
- const icons=['bubble','wallet','coach','book','lock'];
+ byId('tab-knowledge').title=tr('在浏览器中打开论坛','在瀏覽器中開啟論壇','Open forum in browser');
+ const icons=['bubble','terms','wallet','coach','book','lock'];
  document.querySelectorAll('#panelDossiers .ntab').forEach((el,i)=>{
   if(!el.querySelector('svg'))el.insertAdjacentHTML('afterbegin',stroke(icons[i]));
   el.setAttribute('aria-current',String(el.classList.contains('active')));
@@ -241,10 +243,10 @@ function refreshAlerts(){
 }
 function setupQr(){
  const opts=byId('qrTarget'),offer=byId('offerSwitch').classList.contains('selected');
- const names={'/':tr('权益咨询','權益諮詢','Advice'),'/#paycheck':byId('tab-paycheck').textContent,
-   '/#coach':tr('谈判练习','談判練習','Practice with HR'),'/#offer':tr('比较 Offer','比較 Offer','Compare offers'),
+ const names={'/':tr('权益咨询','權益諮詢','Advice'),'/#contract':byId('tab-paycheck').textContent,'/#paycheck':tr('工资核对','糧單核對','Pay records'),
+   '/#resume':tr('简历选岗','履歷選職','Resume'),'/#coach':tr('谈判练习','談判練習','Practice with HR'),'/#offer':tr('比较 Offer','比較 Offer','Compare offers'),
    '/guides':byId('knwTitle').textContent,'/#reminders':byId('myAlerts').title.split(' (')[0]};
- const route=({'view-paycheck':'/#paycheck','view-tools':offer?'/#offer':'/#coach',
+ const route=({'view-paycheck':byId('payRecords').open?'/#paycheck':'/#contract','view-tools':offer?(activePractice().jobMode==='offer'?'/#offer':'/#resume'):'/#coach',
    'view-knowledge':'/guides','view-privacy':'/#reminders'})[document.querySelector('.view.show').id]||'/';
  opts.replaceChildren(...Object.entries(names).map(([path,name])=>new Option(name,path)));
  opts.value=route;opts.setAttribute('aria-label',tr('选择功能','選擇功能','Choose tool'));paintQr();

@@ -102,6 +102,11 @@ from .worker_archive import (
     withdraw_dossier_confirmations,
 )
 from .worker_coach import run_worker_negotiation_coach
+from .coach_dialogue import router as coach_router
+from .signing import router as signing_router
+from .work_news import router as news_router
+from .community import router as community_router
+from .careers import router as career_router
 from .worker_contract_check import (
     SAMPLE_WORKER_CONTRACT_HK,
     SAMPLE_WORKER_CONTRACT_PRC,
@@ -132,6 +137,11 @@ app = FastAPI(
 
 app.include_router(admin.router)
 app.include_router(accounts.router)
+app.include_router(coach_router)
+app.include_router(signing_router)
+app.include_router(news_router)
+app.include_router(community_router)
+app.include_router(career_router)
 _PUBLIC = Path(__file__).resolve().with_name("web")
 app.mount("/app", StaticFiles(directory=_PUBLIC), name="public_assets")
 
@@ -1125,8 +1135,8 @@ async def api_v3_delete_paycheck_month(dossier_id: str, wage_period: str) -> dic
     return {"ok": True, "removed": delete_paycheck_month(dossier_id, wage_period)}
 
 
-@app.post("/api/v3/worker/vip-preview.zip")
-def kit_preview(req: PersonalReportExportRequest):
+@app.post("/api/v3/worker/case-kit.zip")
+def download_case_kit(req: PersonalReportExportRequest):
     case = get_dossier_if_exists(req.dossier_id)
     if not case:
         raise HTTPException(404, "empty")

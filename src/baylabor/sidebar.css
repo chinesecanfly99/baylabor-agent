@@ -25,8 +25,8 @@ html,body{overflow-x:clip}
 .leftKit,.jumpKit,.drawerHead,.drawerFoot,.searchBox,.drawerLink,.chatLine,.recentBar,#myProfile{display:flex;align-items:center}
 .jumpKit{flex:none;border-radius:30px;border:1px solid #182d2518;box-shadow:inset 0 1px 2px #fff,0 3px 12px #12352908;background:#ffffffbf;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);padding:1px 3px;gap:2px}
 .jumpKit #caseHistoryJump,.jumpKit #newQuick,.roundAction{border:0;background:none;box-shadow:none;display:grid;place-items:center;padding:0;color:#182f2c;width:42px;height:40px;border-radius:24px;flex:none;touch-action:manipulation}
-.jumpKit #caseHistoryJump svg{width:23px;height:23px;stroke-width:2.1}
-.jumpKit #newQuick svg{width:23px;height:23px;stroke-width:2}
+.jumpKit #caseHistoryJump svg{width:23px;height:23px;stroke-width:1.85}
+.jumpKit #newQuick svg{width:23px;height:23px;stroke-width:1.85}
 .jumpKit button:hover,.roundAction:hover,.drawerLink:hover,#myProfile:hover,.chatLine:hover{background:#edf4f1}
 .jumpKit button:active,.drawerLink:active,.roundAction:active,#myProfile:active{transform:scale(.95)}
 #mainSurface .ctrl-bar{gap:5px;flex-wrap:nowrap;max-width:none}
@@ -227,3 +227,23 @@ body:not(.blank-case) #mainSurface .advisor-grid>.hero{margin:0}
 @media(max-height:690px){#mainSurface .advisor-grid>.hero{margin-top:18px}#panelDossiers .ntab{min-height:40px;padding-block:7px}}
 body:not(.blank-case) #mainSurface .advisor-grid>.hero{margin:0}
 @media(prefers-reduced-motion:reduce){#panelDossiers,#mainSurface,#drawerShield{transition:none!important}}
+
+/* Native selects can use a different CJK fallback than their labels. */
+#mainSurface .topbar,#mainSurface .topbar :is(button,select,option,#langShort){
+ font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","PingFang HK","Microsoft YaHei UI","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+ font-synthesis:none;-webkit-font-smoothing:antialiased
+}
+#mainSurface .topbar .ctrl-bar :is(select,button,#langShort){font-weight:500;color:#203c37;letter-spacing:0;line-height:1.3}
+#mainSurface .topbar :is(.ctrl-grp,#btnLargeFont,.jumpKit){border:1px solid #1c44351a;background:#ffffffb8;box-shadow:0 2px 7px #24433504;border-radius:28px}
+#mainSurface .jumpKit button{color:#203c37}
+#mainSurface .topbar #btnLargeFont.on{background:#ddf4eb;color:#095d50}
+@media(min-width:741px){
+ #mainSurface .topbar .ctrl-bar :is(select,button,#langShort){font-size:14px}
+ #mainSurface .topbar :is(.ctrl-grp,#btnLargeFont,.jumpKit){height:42px;padding-inline:12px}
+ #mainSurface .topbar .jumpKit{padding-inline:3px}
+ #mainSurface .topbar .ctrl-bar{gap:7px}
+}
+@media(max-width:740px){
+ #mainSurface .topbar :is(.ctrl-grp,#btnLargeFont){height:38px}
+ #mainSurface .jumpKit button svg{stroke-width:1.85}
+}

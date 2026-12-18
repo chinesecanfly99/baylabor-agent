@@ -1,4 +1,4 @@
-# BayLabor Guard v3.6 部署与运营
+# BayLabor Guard v3.7 部署与运营
 
 侧栏的二维码只含固定公开地址，数据位于 `src/baylabor/public_codes.js`。更换域名或路由后需同时更新 `sidebar.js` 中的公开网址、二维码和回归测试。上线前逐一扫描咨询、工资、谈判、Offer、指南及提醒六个入口，确认解码结果与界面显示的链接相同。访客身份下的登录说明随服务端配置变化，扫码不会授权账号。
 
@@ -20,6 +20,8 @@
 | --- | --- |
 | `BAYLABOR_ADMIN_PASSWORD` | 开通管理员。单独生成至少 16 位的随机密码。未填时管理员不能登录 |
 | `BAYLABOR_VIEWER_PASSWORD` | 可选。只读运营人员使用另一枚独立的随机密码 |
+| `QIANWEN_API_KEY` | 千问 AI 平台按量付费。默认 `qwen3.8-flash` / `qwen4-max`，可通过 `QIANWEN_FAST_MODEL` 和 `QIANWEN_FLAGSHIP_MODEL` 修改。专用地址见[千问文档](https://platform.qianwenai.com/docs/developer-guides/getting-started/introduction) |
+| `DASHSCOPE_API_KEY` | 阿里云百炼，默认北京共享地址。用 `DASHSCOPE_BASE_URL` 指定对应地域的业务空间兼容地址，`DASHSCOPE_FAST_MODEL` 和 `DASHSCOPE_MODEL` 设置模型。见[百炼文档](https://help.aliyun.com/zh/model-studio/base-url) |
 | `DEEPSEEK_API_KEY` | 可选。新密钥仅在后端使用，留空时可用规则核查 |
 | `DEEPSEEK_FAST_MODEL` / `DEEPSEEK_FLAGSHIP_MODEL` | 默认 `deepseek-flash` / `deepseek-v4-pro`，详见 [DeepSeek 文档](https://api-docs.deepseek.com/zh-cn/) |
 | `SCNET_API_KEY` / `SCNET_BASE_URL` | 改用 SCNet 时填写。比赛控制台为 [SCNet.AI](https://www.scnet.ai/ac/openapi/doc/2.0/zh/moduleapi/tutorial/quickstart.html)，对应 `https://api.scnet.ai/api/llm/v1` |
@@ -31,7 +33,7 @@
 2. 先在供应商设置可用预算。后台可切换同一平台的两个模型，填写 ID 后保存。点「测试快速模型」会发送一次可能计费的请求。`/health` 仅显示配置状态。模型请求经统一限额和用量记录处理。价格取 [DeepSeek 高峰期未命中缓存价](https://api-docs.deepseek.com/zh-cn/quick_start/pricing) 估算，非真实账单。报警、统计及模型切换均不能取代供应商侧的费用控制。
 3. 以虚构情况测试。「AI 辅助」按案卷主动开启。程序先核算，再单独生成说明，不把模型文本写入核算或正式报告。网络故障、信息冲突、额度耗尽或输出校验未通过时保留规则结果。请在上传前去掉身份信息。浏览器听写或朗读可能使用外部服务。
 4. 管理员能修改模型与限额，查看者只能查看统计。管理会话有效期一小时。后台记录角色、操作、配置变更和调用摘要。服务端不在运营数据库存放用户原文。后台查看最近 60 条请求和操作，写入时清理 30 天前的记录。
-5. `/guides` 可独立分享。BOSS 直聘仅为可关闭的广告示例，没有合作关系、追踪脚本或结算。展示按当页首次达到半屏可见比例计算，匿名点击与方案意向按当页去重。商业验证应使用有效展示、广告合作单价和实际结算；当前计数可受刷新、重复访问等影响，不能用于结算。VIP 为开放体验，HK$19 只是调研价格。
+5. /guides 保留原指南。/community 为独立的论坛。后台可关闭 BOSS 直聘的广告示例。仅统计公共展示、点击与分享，不接入付费 SDK。
 
 ### 数据保留
 
@@ -79,3 +81,13 @@ $env:SCNET_BASE_URL="https://api.scnet.ai/api/llm/v1"
 .\.venv\Scripts\python.exe eval_v2\run_live_llm_benchmark.py
 ```
 结果将自动生成到 `eval_v2/reports/live_llm_vs_baylabor_benchmark.md`，可直接回填至计划书第 8 页！
+
+## 论坛与资料交换
+
+应用中只选一个模型平台并配置对应新密钥。不要把密钥写入前端、仓库、截图或聊天。按量付费与订阅套餐的接入地址不同。模型服务关闭时仍可直接核对内容。工资及筛查结果不依赖模型。模型不接收社区帖子用于训练。
+
+论坛直接由 Render 提供，Netlify 主站只通过公开链接进入。服务端启用至少 16 位独立的 BAYLABOR_ADMIN_PASSWORD 后方可提交。/admin 的论坛审核只向管理员开放。每个浏览器的访客记录独立，清除 Cookie 或重建服务可能失去访问。公开投稿仅支持文字与原创 UTF-8 TXT。删除主帖会删除跟帖和资料，并退回相应模拟积分。
+
+所有积分仅供演示。按北京时间签到一次得 1 分，首条给他人的有效回复审核通过得 2 分，奖励不产生作者收益。每日可模拟加 10 分。每份资料只扣一次。模拟提现在后台确认或退回，无任何收付款渠道。公开运营前应先部署持久化数据库、可恢复账号、投诉和申诉渠道及内容审核团队。若需真实收付款，应另行核对适用的支付、税务与消费者保障要求。
+
+Docker 使用 Tesseract 处理 JPG、PNG，支持简体、繁体与英文。PDF 限 40 页以内文字版，建议扫描件使用清晰截图。单文件不超过 5 MB。语音识别和系统朗读依赖浏览器支持，朗读不可用时尝试本服务的 eSpeak NG。没有系统依赖时可改用文字。实际延迟受冷启动和设备能力影响。

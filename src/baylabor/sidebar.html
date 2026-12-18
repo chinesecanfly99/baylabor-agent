@@ -10,9 +10,10 @@
   <div class="drawerScroll">
   <nav class="nav-tabs">
     <button class="ntab active" id="tab-advisor" onclick="switchTab('advisor')">🛡️ 个人权益顾问</button>
-    <button class="ntab" id="tab-paycheck" onclick="switchTab('paycheck')">💰 每月工资体检</button>
-    <button class="ntab" id="tab-tools" onclick="switchTab('tools')">🗣️ 谈判教练 &amp; Offer对比</button>
-    <button class="ntab" id="tab-knowledge" onclick="switchTab('knowledge')">📚 公共职业知识</button>
+    <button class="ntab" id="tab-paycheck" onclick="switchTab('paycheck')">签约前查合同</button>
+    <button class="ntab" id="tab-career" onclick="openJobs()"><i data-mark="wallet"></i>简历与选岗</button>
+    <button class="ntab" id="tab-tools" onclick="switchTab('tools');selectStudio(false)">🗣️ 谈判教练 &amp; Offer对比</button>
+    <button class="ntab" id="tab-knowledge" onclick="goForum()">职场论坛</button>
     <button class="ntab" id="tab-privacy" onclick="switchTab('privacy')">🔐 隐私与提醒</button>
   </nav>
     <div class="recentBar"><h2 id="hdDossiers">我的对话</h2>

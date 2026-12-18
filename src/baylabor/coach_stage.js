@@ -11,21 +11,27 @@ function createScene(canvas){
   gl.attachShader(program,obj);gl.deleteShader(obj);
  }
  shader(gl.VERTEX_SHADER,[
- 'attribute vec3 point;uniform vec3 pos,size;uniform float tilt,turn,ratio;varying vec3 normal;',
+ 'attribute vec3 point;uniform vec3 pos,size;uniform float tilt,turn,ratio,roundness,nod;varying vec3 normal;',
  'void main(){float a=cos(tilt),b=sin(tilt),c=cos(turn),s=sin(turn);',
  'mat3 spin=mat3(c,0.,-s, 0.,1.,0., s,0.,c);mat3 rot=mat3(a,b,0.,-b,a,0.,0.,0.,1.);',
- 'vec3 v=spin*(pos+rot*(size*point));normal=spin*rot*(point/size);',
+ 'vec3 shape=sign(point)*pow(abs(point),vec3(roundness));',
+ 'float f=cos(nod),g=sin(nod);mat3 head=mat3(f,g,0.,-g,f,0.,0.,0.,1.);',
+ 'vec3 v=spin*head*(pos+rot*(size*shape));',
+ 'normal=spin*head*rot*(sign(point)*pow(abs(point),vec3(2.-roundness))/size);',
  'gl_Position=vec4(v.x/ratio,v.y,-v.z*.35,1.22-v.z*.095);}'].join('\n'));
  shader(gl.FRAGMENT_SHADER,[
  'precision mediump float;varying vec3 normal;uniform vec3 paint;uniform float gloss;',
  'void main(){vec3 n=normalize(normal);vec3 light=normalize(vec3(-.48,.84,.7));',
- 'float hi=pow(max(0.,dot(n,normalize(light+vec3(0.,0.,1.)))),38.);',
+ 'float hi=pow(max(0.,dot(n,normalize(light+vec3(0.,0.,1.)))),16.);',
  'float rim=pow(1.-max(0.,n.z),3.);float bounce=max(-n.y,0.);',
- 'vec3 rgb=paint*(.69+.39*dot(n,light)) + bounce*vec3(.05,.13,.13)+hi*gloss+rim*vec3(.12,.21,.21);',
+ 'float diffuse=smoothstep(-.83,.86,dot(n,light));',
+ 'vec3 rgb=paint*mix(vec3(.61,.78,.78),vec3(1.04,1.02,.99),diffuse);',
+ 'rgb+=bounce*vec3(.018,.045,.06)+hi*gloss+rim*vec3(.055,.11,.1);',
+ 'if(gloss<0.)rgb=paint*(.94+.08*diffuse);',
  'gl_FragColor=vec4(rgb,1.);}'].join('\n'));
  gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))return null;
  gl.useProgram(program);gl.enable(gl.DEPTH_TEST);
- const u={};for(const name of ['pos','size','paint','turn','tilt','gloss','ratio'])u[name]=gl.getUniformLocation(program,name);
+ const u={};for(const name of ['pos','size','paint','turn','tilt','gloss','ratio','roundness','nod'])u[name]=gl.getUniformLocation(program,name);
  const pts=[],ids=[],N=36;
  for(let i=0;i<=22;i++)for(let j=0;j<=N;j++){
   const a=i*Math.PI/22,b=j*2*Math.PI/N;
@@ -35,8 +41,9 @@ function createScene(canvas){
  function buffer(type,values){gl.bindBuffer(type,gl.createBuffer());gl.bufferData(type,values,gl.STATIC_DRAW)}
  buffer(gl.ARRAY_BUFFER,new Float32Array(pts));buffer(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(ids));
  const loc=gl.getAttribLocation(program,'point');gl.vertexAttribPointer(loc,3,gl.FLOAT,false,0,0);gl.enableVertexAttribArray(loc);
- const pearl=[.95,1,1],mint=[.1,.82,.68],deep=[.029,.21,.24],leaf=[.04,.66,.44],glow=[.78,1.36,1.22],amber=[1,.63,.25];
- function ball(x,y,z,w,h,d,col,r=0,g=.18){
+ const pearl=[.994,1,.99],mint=[.31,.865,.765],deep=[.055,.255,.275],leaf=[.04,.714,.535],glow=[.715,1.08,.954],amber=[1,.706,.286];
+ function ball(x,y,z,w,h,d,col,r=0,g=.057,power=1){
+  gl.uniform1f(u.roundness,power);
   gl.uniform3f(u.pos,x,y,z);gl.uniform3f(u.size,w,h,d);gl.uniform3fv(u.paint,col);
   gl.uniform1f(u.tilt,r);gl.uniform1f(u.gloss,g);gl.drawElements(gl.TRIANGLES,ids.length,gl.UNSIGNED_SHORT,0);
  }
@@ -54,45 +61,54 @@ function createScene(canvas){
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.uniform1f(u.ratio,w/h);
   const t=reduced.matches?0:now/1000,breathe=Math.sin(t*2.1)*.026;
   if(drag===null)yaw*=.94;
-  gl.uniform1f(u.turn,yaw+Math.sin(t*.8)*.13+(reduced.matches?0:1.9*Math.exp(-(now-start)/180)));
-  const y=.16+breathe+(speaking?.024*Math.sin(t*8):0);
-  ball(0,-.54+breathe,0,.447,.44,.35,pearl);
-  ball(0,-.58+breathe,.34,.136,.136,.045,leaf);
-  ball(-.033,-.591+breathe,.391,.055,.018,.019,glow,-.75);
-  ball(.029,-.568+breathe,.391,.077,.018,.019,glow,1);
+  const listening=canvas.parentNode.dataset.phase==='listening';
+  const enter=reduced.matches?0:Math.exp(-(now-start)/270);
+  gl.uniform1f(u.turn,yaw+Math.sin(t*.88)*.086+1.16*enter);
+  gl.uniform1f(u.nod,0);
+  const float=breathe+(speaking?.014*Math.sin(t*7):0),y=.122+float;
+  // Short boots and a curved enamel chest badge.
   for(const side of [-1,1]){
-   ball(side*.249,-.90+breathe,.07,.195,.127,.21,deep);
-   const lift=side>0&&speaking?.13+.075*Math.sin(6*t):.02*Math.sin(2*t);
-   ball(side*.53,-.476+breathe+lift,0,.147,.264,.15,mint,side*(.55+lift*4));
-   ball(side*.738,y,0,.148,.216,.21,leaf);
-   ball(side*.842,y,.04,.059,.131,.126,mint);
+   ball(side*.217,-.867+float,.042,.21,.125,.23,mint,side*.08,.045,.78);
+   ball(side*.217,-.829+float,.068,.216,.13,.23,pearl,side*.08,.05,.78);
+   const lift=side>0&&(speaking||enter>.12)?.16+.068*Math.sin(6*t):.019*Math.sin(2*t);
+   ball(side*.516,-.574+float+lift,0,.145,.256,.143,mint,side*(-.64-lift*4),.05,.9);
+   ball(side*.48,-.48+float+lift,-.03,.154,.18,.13,leaf);
   }
-  ball(0,y,0,.789,.603,.552,pearl);
-  ball(0,y,.337,.692,.457,.271,deep,.0,.09);
-  const blink=(!reduced.matches&&t%4.6<.14)?.02:.118;
+  ball(0,-.59+float,0,.43,.34,.358,pearl,0,.04,.82);
+  ball(0,-.546+float,.318,.129,.143,.044,leaf,0,.04,.84);
+  ball(-.035,-.565+float,.37,.052,.017,.019,glow,-.75,-1);
+  ball(.027,-.542+float,.37,.08,.017,.019,glow,.84,-1);
+  gl.uniform1f(u.nod,(listening?.095:-.023)+.026*Math.sin(t*1.4)-.11*enter);
   for(const side of [-1,1]){
-   ball(side*.27,y+.026,.595,.056,blink,.031,glow);
-   ball(side*.425,y-.104,.544,.081,.026,.025,[1,.55,.4]);
-   ball(side*.26,y+.21,.589,.071,.014,.012,mint,side*-.17);
+   ball(side*.78,y-.038,0,.157,.225,.208,leaf,0,.035,.83);
+   ball(side*.843,y-.038,.017,.112,.178,.174,mint,0,.075,.85);
   }
-  if(speaking)ball(0,y-.108,.614,.086,.044+.034*Math.sin(21*t),.022,glow);
-  else for(let i=-5;i<=5;i++)ball(i*.019,y-.133+i*i*.0021,.613,.019,.017,.018,glow);
-  ball(-.046,y+.663,0,.032,.147,.032,leaf,.38);
-  ball(-.10,y+.799,0,.082,.085,.081,amber);
-  ball(.13,y+.682,.02,.197,.089,.06,leaf,.56+Math.sin(t*1.8)*.04);
+  ball(0,y,0,.828,.593,.568,pearl,0,.08,.78);
+  ball(0,y-.012,.378,.704,.46,.237,[.61,.84,.798],0,.04,.79);
+  ball(0,y-.012,.392,.685,.44,.243,deep,0,.047,.77);
+  const blink=reduced.matches?1:1-.87*Math.pow(Math.max(0,Math.cos(t*1.69)),140);
+  for(const side of [-1,1]){
+   ball(side*.277,y+.022,.631,.061,(listening?.132:.115)*blink,.025,glow,0,-1,.78);
+   if(blink>.77)ball(side*.277-.012,y+.076,.657,.025,.028,.006,[1,1,1],0,-1);
+   ball(side*.426,y-.133,.596,.077,.025,.017,[1,.678,.514],0,-1,.8);
+  }
+  const mouth=speaking?.026+.038*(1+Math.sin(19*t)):0;
+  if(speaking)ball(0,y-.12,.642,.078,mouth,.02,glow,0,-1);
+  for(let i=-6;i<=6;i++)ball(i*.016,y-.152+i*i*.00178,.64,.022,.02,.013,glow,0,-1);
+  ball(-.05,y+.625,0,.032,.139,.032,leaf,.57);
+  ball(-.153,y+.741,0,.086,.086,.086,amber,0,.11);
+  ball(.14,y+.694,.01,.23,.098,.083,leaf,.52+Math.sin(t*1.75)*.062,.062);
+  ball(.133,y+.694,.082,.16,.013,.012,mint,.52+Math.sin(t*1.75)*.062);
+
  }
  return {show:()=>{if(!alive){alive=true;start=performance.now();requestAnimationFrame(frame)}},hide:()=>alive=false};
-}
-function stopSpeaking(){
- if(utterance&&synth)synth.cancel();
- utterance=null;speaking=false;
 }
 function stageOpen(on){
  stopSpeaking();
  if(!on){scene?.hide();return}
  if(!scene){
   try{scene=createScene(byId('avatar'))}catch{}
-  if(!scene){byId('avatar').hidden=true;byId('flatBay').innerHTML=byId('buddy').innerHTML}
+  if(!scene){byId('avatar').hidden=true;byId('flatBay').innerHTML='<svg viewBox="0 0 110 106" aria-hidden="true"><use href="#bayMark"/></svg>'}
  }
  scene?.show();
 }
@@ -104,48 +120,13 @@ function populateVoices(){
  }
  if([...select.options].some(o=>o.value===old))select.value=old;
 }
-function speakReply(){
- stopSpeaking();
- if(!synth||!byId('readAloud').checked||!byId('view-tools').classList.contains('show'))return;
- const turn=byId('coachFeed').querySelector('.item-box:last-child .hr-q');if(!turn)return;
- const line=turn.cloneNode(true);line.querySelectorAll('button,strong').forEach(el=>el.remove());
- const utter=new SpeechSynthesisUtterance(line.textContent.trim());
- const voice=synth.getVoices().find(v=>v.voiceURI===byId('voiceList').value);
- if(voice)utter.voice=voice;
- utter.lang=voice?.lang||(currentLang==='en'?'en-US':currentLang);utter.rate=.98;
- utter.onstart=()=>{if(utterance===utter)speaking=true};
- utter.onerror=utter.onend=()=>{if(utterance===utter){speaking=false;utterance=null}};
- utterance=utter;synth.speak(utter);
-}
-function stageLabels(){
- text('voiceLabel',tr('朗读回复','朗讀回覆','Read aloud'));
- text('replay',tr('重播','重播','Replay'));text('silence',tr('停止','停止','Stop'));
- text('micCoach',tr('语音输入','語音輸入','Dictate'));
- text('coachTitle',tr('和小湾练一次','同小灣練一次','Rehearse with Bay'));
- text('coachSub',tr('把 HR 刚说的话告诉我，或者先试着说出你的回应。','講低人事部剛才說的話，或者先試講你的回應。','Share what HR said or try your own reply.'));
- text('offerSwitch',tr('比较两份 Offer','比較兩份 Offer','Compare offers'));
- text('coachSwitch',tr('谈判演练','談判演練','Rehearse'));
- text('avatarHint',tr('拖动小湾转身','拖動小灣轉身','Drag to turn'));
- text('coachAssist',localDossiers[activeDossierId]?.optIn?tr('AI 辅助已开','AI 輔助已開','AI on'):tr('启用本案 AI 辅助','啟用本案 AI 輔助','Enable case AI'));
- populateVoices();
-}
 function selectStudio(offer){
  byId('coachSwitch').classList.toggle('selected',!offer);
  byId('offerSwitch').classList.toggle('selected',offer);
  byId('coachTitle').closest('section').hidden=offer;byId('offerTitle').closest('section').hidden=!offer;
+ for(const id of ['tab-tools','tab-career']){
+  const selected=byId('view-tools').classList.contains('show')&&(id==='tab-career')===offer;
+  byId(id).classList.toggle('active',selected);byId(id).setAttribute('aria-current',String(selected));
+ }
  stopVoice();stageOpen(!offer);
-}
-function initStudio(){
- const read=byId('readAloud');
- read.disabled=!synth;read.checked=false;
- read.onchange=()=>{
-  if(read.checked&&!confirm(tr('将朗读最新沟通草稿。部分系统声音可能使用网络服务，请留意周围环境和隐私。','將朗讀最新溝通草稿。部分系統聲音可能使用網上服務，請留意私隱。','Read the latest HR draft aloud? Some system voices use a network service. Check your surroundings and privacy.')))read.checked=false;
-  if(read.checked)speakReply();else stopSpeaking();
- };
- if(synth)synth.addEventListener('voiceschanged',populateVoices);
- for(const k of ['replay','silence','voiceList'])byId(k).disabled=!synth;
- byId('voiceList').onchange=speakReply;
- document.addEventListener('visibilitychange',()=>{if(document.hidden){stopSpeaking();stopVoice()}});
- window.addEventListener('pagehide',stopSpeaking);
- byId('offerTitle').closest('section').hidden=true;
 }

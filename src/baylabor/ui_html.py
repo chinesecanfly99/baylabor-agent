@@ -1,4 +1,4 @@
-"""BayLabor Guard (湾劳智核) v3.6 — Worker-First Unified Personal AI Labor Rights Advisor Frontend.
+"""BayLabor Guard (湾劳智核) v3.7 — Worker-First Unified Personal AI Labor Rights Advisor Frontend.
 
 Upgrades in v3.3 (14_湾劳智核v3.3英文及香港繁體体验):
 - Complete full-flow localization across Simplified CN (`zh-CN`), natural Hong Kong Traditional (`zh-HK`),
@@ -42,7 +42,7 @@ _CONSOLE_HTML_TEMPLATE = r"""<!doctype html>
 <link rel="manifest" href="/app/manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="/app/icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/app/icon-180.png">
-<title>BayLabor Guard 湾劳智核 v3.6 — 个人 AI 劳动权益顾问</title>
+<title>BayLabor Guard 湾劳智核 v3.7 — 个人 AI 劳动权益顾问</title>
 <style>
   :root{
     --bg:#f4f7fb; --card:#ffffff; --ink:#0f172a; --muted:#475569; --soft:#64748b; --border:#e2e8f0;
@@ -209,6 +209,8 @@ _CONSOLE_HTML_TEMPLATE = r"""<!doctype html>
   }
 __WORKER_CSS__
 __SIDEBAR_CSS__
+__PRACTICE_CSS__
+__SIGNING_CSS__
 </style>
 </head>
 <body>
@@ -223,7 +225,7 @@ __SIDEBAR_HTML__
   <div class="brand">
     <svg id="homeShield" width="33" height="33" viewBox="0 0 36 36" fill="none" aria-hidden="true"><rect x="1" y="1" width="34" height="34" rx="11" fill="#12675E"/><path d="M8 10c1 13 8 18 10 18s10-6 10-18c-5 0-8-2-10-3-2 1-6 3-10 3z" stroke="#cfffe0" stroke-width="2"/><path d="m13 17 4 4 6-7" stroke="white" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
     <span id="uiBrand">BayLabor Guard 湾劳智核</span>
-    <span class="ver-pill" id="uiVerPill">v3.6 个人权益顾问</span>
+    <span class="ver-pill" id="uiVerPill">v3.7 个人权益顾问</span>
   </div>
   </div>
   <div class="ctrl-bar">
@@ -289,8 +291,8 @@ __SIDEBAR_HTML__
       </div>
       <div class="hero-actions">
         <button class="hbtn primary" id="heroBtnDep" onclick="quickStartFocus('departure')">⚖️ 查离职权益</button>
-        <button class="hbtn" id="heroBtnCon" onclick="quickStartFocus('contract')">📄 查合同</button>
-        <button class="hbtn" id="heroBtnPay" onclick="switchTab('paycheck')">💰 查工资</button>
+        <button class="hbtn" id="heroBtnCon" onclick="switchTab('paycheck')">签约查合同</button>
+        <button class="hbtn" id="heroBtnPay" onclick="switchTab('tools');selectStudio(false)">谈判演练</button>
       </div>
     </section>
 
@@ -353,7 +355,7 @@ __SIDEBAR_HTML__
       <!-- Structured Verification Cards & Export Column -->
       <section class="panel" id="panelCards">
         <div class="panel-hd">
-          <span id="hdCards">📋 主动权益排查与核验卡片</span>
+          <span id="chatDiscuss"></span><span id="hdCards">📋 主动权益排查与核验卡片</span>
           <span class="pill p-gray" id="overallStatusPill">等待提问</span>
         </div>
         <div class="cards-col" id="cardsMount"></div>
@@ -373,6 +375,8 @@ __SIDEBAR_HTML__
 <!-- ==================== VIEW 2: MONTHLY PAYCHECK TRACKER ==================== -->
 <main class="view" id="view-paycheck">
   <div class="wrap">
+__SIGNING_HTML__
+    <details id="payRecords" hidden><summary id="payEntry"></summary>
     <div class="grid2">
       <section class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
@@ -463,6 +467,7 @@ __SIDEBAR_HTML__
         <div id="paycheckHistoryMount"></div><button class="kit soft" onclick="downloadKit()"></button>
       </section>
     </div>
+    </details>
   </div>
 </main>
 
@@ -471,36 +476,23 @@ __SIDEBAR_HTML__
   <div class="wrap">
     <div class="switchStudio"><button id="coachSwitch" class="selected" onclick="selectStudio(false)"></button><button id="offerSwitch" onclick="selectStudio(true)"></button></div>
     <div class="grid2">
-      <section class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
-          <h2 style="margin:0;font-size:16px" id="coachTitle">🗣️ 动态个人谈判教练</h2>
-          <span class="pill p-blue" id="coachModeBadge">基于当前案卷事实</span>
-        </div>
-        <p style="margin:0 0 10px;font-size:12.5px;color:var(--muted)" id="coachSub">
-          结合案卷事实与上一轮回应动态演练，不预设离职发起方、不生成固定比例底线、不揣测对方心理、不作胜诉承诺；凭证冲突未清时自动暂停金额谈判。
-        </p>
-        <div id="studio">
-          <canvas id="avatar"></canvas><div id="flatBay"></div><span id="avatarHint"></span>
-          <div id="stageControls">
-            <label><input id="readAloud" type="checkbox" autocomplete="off"> <span id="voiceLabel"></span></label>
-            <select id="voiceList" aria-label="Voice"></select><button id="replay" onclick="speakReply()"></button>
-            <button id="silence" onclick="stopSpeaking()"></button>
-          </div>
-        </div>
-        <div id="coachFeed" style="min-height:175px;max-height:360px;overflow-y:auto;border:1px solid var(--border);border-radius:10px;padding:10px;background:#fafcff;margin-bottom:9px"></div>
-        <div class="comp-row">
-          <textarea id="coachInput" placeholder="输入你的回应或 HR 刚说的话..."></textarea>
-          <button class="btn btn-teal" id="btnCoachSend" onclick="sendCoachTurn()">演练 ↵</button>
-        </div>
-        <button class="soft" id="micCoach" onclick="dictate('coachInput')"></button>
-        <button class="soft" id="coachAssist" onclick="helpWithAI()"></button>
-      </section>
+__PRACTICE_HTML__
 
-      <section class="card">
-        <h2 style="margin:0 0 6px;font-size:16px" id="offerTitle">⚖️ 个人 Offer A vs B 对比</h2>
-        <p style="margin:0 0 9px;font-size:12.5px;color:var(--muted)" id="offerSub">
-          纯个人到手视角对比工资、工时、年假与自填房租通勤；原币与汇率假设同时标明；房租或通勤任一项未填时不按 0 计入结余排名，绝不把雇主总成本当个人收入。
-        </p>
+      <section class="card" id="jobs" hidden>
+        <div class="jobIntro">
+          <h2 id="offerTitle"></h2><p id="offerSub"></p>
+          <div class="minorActions"><button class="jade" id="jobUpload" onclick="byId('jobFiles').click()"></button>
+          <input type="file" id="jobFiles" hidden multiple accept=".png,.jpg,.jpeg,.pdf,.txt,.docx">
+          <button id="jobType" onclick="switchJobs()"></button></div>
+          <select id="jobFocus" aria-label="Priority" onchange="activePractice().jobFocus=this.value" hidden></select>
+          <div class="pasteLine"><textarea id="jobText" maxlength="12000" rows="3"></textarea>
+          <button class="jade" id="jobRun" onclick="analyzeJob()"></button></div>
+          <div class="minorActions"><button id="jobSample" onclick="jobExample()"></button>
+          <button id="jobAI" hidden onclick="helpWithAI()"></button></div>
+          <p id="jobSub"></p>
+        </div>
+        <div id="jobResult" aria-live="polite"></div>
+        <details id="offerDetails"><summary id="offerOptional"></summary>
         <div class="fld" style="max-width:240px">
           <label id="lblOfFx">换算汇率假设（1 HKD = ? CNY）</label>
           <input class="inp" id="ofFx" type="number" step="0.01" value="0.92">
@@ -548,8 +540,8 @@ __SIDEBAR_HTML__
             </div>
           </div>
         </div>
-        <button class="btn btn-blue" id="btnOfferRun" style="margin-top:9px" onclick="runOfferCompare()">📊 生成个人视角对比表</button>
-        <div id="offerOut" style="margin-top:9px"></div>
+        <button class="btn btn-blue" id="btnOfferRun" style="margin-top:9px" onclick="runOfferCompare()">测算生活结余</button>
+        <div id="offerOut" style="margin-top:9px"></div></details>
       </section>
     </div>
   </div>
@@ -560,7 +552,7 @@ __SIDEBAR_HTML__
   <div class="wrap">
     <section class="card">
       <button class="soft" style="float:right;margin-top:0" id="shareGuide" onclick="shareGuide()"></button><h2 style="margin:0 0 16px;font-size:21px" id="knwTitle">📚 港深公共职业权益知识页（免费公开 · 与个人案卷完全隔离）</h2>
-      <div id="knwBodyMount"><div class="grid2">
+      <section id="guideStream"></section><div id="storyDraft" hidden></div><div id="communityBody"></div><details id="guideArchive"><summary id="archiveLabel"></summary><div id="knwBodyMount"><div class="grid2">
     <div class="item-box">
       <strong>🇭🇰 香港关键法定节点（Cap.57 &amp; Cap.608）</strong>
       <ul style="margin:6px 0 0;padding-left:18px;font-size:12.5px">
@@ -581,6 +573,7 @@ __SIDEBAR_HTML__
     </div>
   </div>
   </div>
+  </details>
   <div id="publicOptions"></div>
     </section>
   </div>
@@ -687,13 +680,12 @@ const localDossiers = {};
 let pendingFile = null;
 let conflictChoices = {};
 let conflictCustomDrafts = {};
-let coachTurnIdx = 1;
 // A case owns its draft and unsent file in memory. Only explicitly selected text
 // transcripts can be saved. Never replay a transcript into a new server case.
 const byId = id => document.getElementById(id);
 const caseText = (cn,hk,en) => currentLang==="en" ? en : currentLang==="zh-HK" ? hk : cn;
 const formFields = Array.from(document.querySelectorAll(
-  "#chatInput,#taskFocusSel,#coachInput,#view-tools input[id],#view-tools select[id],"+
+  "#chatInput,#taskFocusSel,#coachInput,#view-tools input[id],#view-tools select[id]:not(#voiceList):not(#voiceRate),"+
   "#view-paycheck input[id],#view-paycheck select[id],#view-paycheck textarea[id],"+
   "#remCat,#remTitle,#remDate,#remNotes"
 )).filter(el=>el.type!=="file" && !el.readOnly);
@@ -703,10 +695,10 @@ function parkCase(){
   const d=localDossiers[activeDossierId];
   if(!d) return;
   const fields=Object.fromEntries(formFields.map(el=>[el.id,el.value]));
-  d.draft={fields,pendingFile,conflictChoices,conflictCustomDrafts,coachTurnIdx};
+  d.draft={fields,pendingFile,conflictChoices,conflictCustomDrafts};
 }
 function activateCase(d){
-  if(!caseIsActive(d)){ stopVoice(); stopSpeaking(); parkCase(); }
+  if(!caseIsActive(d)){ stopVoice(); parkCase(); byId("payRecords").open=false;byId("offerDetails").open=false;notePractice(); }
   activeDossierId=d.dossier_id;
   d.lastVisit=Date.now();
   setDrawer(false);
@@ -716,7 +708,6 @@ function activateCase(d){
   translateDefaultOfferNames();
   conflictChoices=tmp.conflictChoices || {};
   conflictCustomDrafts=tmp.conflictCustomDrafts || {};
-  coachTurnIdx=tmp.coachTurnIdx || 1;
   clearPendingFile();
   pendingFile=tmp.pendingFile || null;
   d.draft=null;
@@ -865,12 +856,6 @@ function defaultEmptyCardsHtml(){
       <span class="pill p-amber">✓ ${esc(currentLang==="en" ? "Honest Refusal on Images/Scans" : L("纯图扫描件绝不假装读图"))}</span>
     </div>
   </div>`;
-}
-
-function defaultCoachPromptHtml(){
-  return `<p style="margin:0;font-size:12.5px;color:var(--soft)">${esc(currentLang==="en"
-    ? "Type your reply or what HR just said (e.g., asking you to sign a voluntary resignation form) to rehearse calmly based on your active dossier."
-    : L("输入你准备对 HR 说的话或对方刚提出的条件（例如：「HR 让我先签个人原因自愿离职表再走补偿审批」），结合当前案卷事实开始演练。"))}</p>`;
 }
 
 function defaultPaycheckPromptHtml(){
@@ -1041,6 +1026,7 @@ async function deleteOneDossier(id){
   const d=localDossiers[id];
   if(!d || !confirm(caseText("删除这段对话和本机记录？","刪除此對話及本機記錄？","Delete this conversation and its local history?"))) return;
   if(!forgetText(d)) return;
+  resetPractice(d);
   const wasActive=caseIsActive(d);
   delete localDossiers[id];
   if(wasActive){
@@ -1074,12 +1060,13 @@ async function onCityChange(){
 async function syncDossierRegionToServer(juris, city, silentMsg){
   const d = ensureLocalDossier(activeDossierId);
   const changed = (d.jurisdiction !== "UNSET" && d.jurisdiction !== juris) || (juris === "PRC" && d.city && city && d.city !== city);
+  if(d.jurisdiction!==juris && (d.signing||d.signBusy)){d.signing=null;d.signJob=(d.signJob||0)+1;d.signBusy=false}
   d.jurisdiction = juris;
   d.city = juris === "PRC" ? city : null;
   if(changed){
     d.cards = [];
     d.canExportFormal = false;
-    d.lastMeta=null; d.coachTurns=[]; stopSpeaking();
+    d.lastMeta=null; resetPractice(d);
     d.paychecks = {};
     d.lastPaycheckObj = null;
     conflictChoices = {};
@@ -1175,12 +1162,14 @@ function switchTab(name){
   stopVoice();
   const prior=document.querySelector('.view.show')?.id.slice(5);
   const fromDrawer=drawerShown();setDrawer(false);
-  if(name==='knowledge')loadGuidePage();
+  if(name==='knowledge'){loadGuidePage();loadNews();loadCommunity()}
+  if(name==='paycheck'){byId('payRecords').open=false;paintSigning(activePractice())}
   ["advisor","paycheck","tools","knowledge","privacy"].forEach(t => {
     document.getElementById("view-"+t).classList.toggle("show", t===name);
     document.getElementById("tab-"+t).classList.toggle("active", t===name);
     byId("tab-"+t).setAttribute("aria-current",String(t===name));
   });
+  byId("tab-career").classList.remove("active");byId("tab-career").setAttribute("aria-current","false");
   syncHeaderWithDossier();
   if(!byId("guidePanel").hidden) guideContext();
   window.scrollTo(0,0);
@@ -1290,6 +1279,15 @@ async function sendWorkerConsult(opts){
   stopVoice();
   const msg = (o.message != null ? o.message : inp.value).trim();
   const focus = o.task_focus || document.getElementById("taskFocusSel").value;
+  if(!o.message && !o.use_sample && pendingFile && /简历|簡歷|履歷|resume|\bcv\b|offer/i.test(msg+' '+pendingFile.name)){
+    const file=pendingFile;const mode=/简历|簡歷|履歷|resume|\bcv\b/i.test(msg+' '+file.name)?'resume':'offer';
+    if(d.jobBusy)return;clearPendingFile();openJobs(mode);analyzeJob([file],'',true);return;
+  }
+  if(!o.message && !o.use_sample && (pendingFile||msg) && (focus==='contract'||(pendingFile&&/合同|合[約约]|contract/i.test(msg+' '+pendingFile.name)&&!msg.match(/工资单|糧單|payslip/i)))){
+    const file=pendingFile;switchTab('paycheck');if(d.signBusy)return;clearSigning();
+    if(file)clearPendingFile();else byId('contractText').value=msg;
+    if(!file)inp.value='';checkSigning(file);return;
+  }
   if(!msg && !pendingFile){
     showToastKey("need_input");
     return;
@@ -2039,6 +2037,7 @@ async function loadPaycheckDemo1011(){
   document.getElementById("pkAttendanceStatus").value = "unknown";
   document.getElementById("pkWrittenAdjStatus").value = "unknown";
   document.getElementById("pkAbsNote").value = "";
+  openPayRecords();
   await submitPaycheckCheck(true);
 }
 
@@ -2213,82 +2212,6 @@ async function deletePaycheckMonth(period){
 }
 
 /* ==================== NEGOTIATION COACH & OFFER COMPARATOR (DATA-DRIVEN!) ==================== */
-function renderCoachFeed(d){
-  const isEn = currentLang === "en";
-  const feed = document.getElementById("coachFeed");
-  const badge = document.getElementById("coachModeBadge");
-  const turns = d.coachTurns || [];
-  if(!turns.length){
-    badge.textContent = isEn
-      ? (d.jurisdiction === "UNSET" ? "Grounded in active dossier" : ("Dossier: " + d.dossier_id))
-      : L(d.jurisdiction === "UNSET" ? "基于当前案卷事实" : ("当前案卷：" + d.dossier_id));
-    feed.innerHTML = defaultCoachPromptHtml();
-    return;
-  }
-  const last = turns[turns.length - 1];
-  badge.textContent = isEn
-    ? (last.status === "paused_pending_verification" ? "Paused — Verify Facts/Conflicts First" : (last.coach_mode === "live_llm_rehearsal" ? "Live LLM Rehearsal (Guarded)" : "Rule Simulation Mode (Offline)"))
-    : L(last.coach_mode_label || last.coach_mode);
-
-  feed.innerHTML = turns.map(res => {
-    const paused = res.status === "paused_pending_verification";
-    const modeLbl = isEn
-      ? (paused ? "Paused — Unresolved Conflict / Hold" : (res.coach_mode === "live_llm_rehearsal" ? "Live LLM Rehearsal" : "Rule Simulation Mode (Offline)"))
-      : L(res.coach_mode_label || res.coach_mode);
-    let challenge = L(res.hr_challenge), draft = L(res.communication_draft), gaps = (res.evidence_gaps||[]).map(L), tips = (res.phrasing_tips||[]).map(L), bNote = L(res.boundary_note || "");
-    if(isEn && !isMostlyEnglish(res.hr_challenge)){
-      if(paused){
-        challenge = "[Verification Prerequisite] Your active dossier has unresolved wage/evidence conflicts or a cross-border legal review hold. Do not negotiate specific lump-sum totals until key numbers and applicable law are verified.";
-        draft = "Thank you for sharing the separation plan. Before discussing any final figure, could you please send my 12-month gross payroll breakdown, annual leave balance, and written draft terms so I can review everything accurately?";
-        gaps = ["Return to the Rights Advisor / Paycheck view to resolve open conflicts or gather cross-border entity documents first."];
-        tips = ["Request itemized written records before agreeing to numbers.", "Keep all communications in writing (email or text)."];
-      } else {
-        challenge = "[Simulated HR Prompt] HR may urge you to sign quickly or quote only basic salary. Stay calm and anchor the conversation on verified written records (12-month gross pay, leave balance, written draft terms).";
-        draft = "Thank you for discussing the transition arrangement. To make sure everything is accurate for both sides, I'd like 1–2 business days to review the written draft agreement along with my 12-month gross payroll statements and remaining annual leave records.";
-        tips = ["Never sign a 'voluntary resignation' form if the company initiated separation.", "Focus on 1–2 verifiable line items rather than arguing emotions."];
-        bNote = "Coach boundary: never invents fixed walkaway percentages, opponent psychology, or win-rate promises.";
-      }
-    }
-    const origCoach = (isEn && !isMostlyEnglish(res.communication_draft))
-      ? `<details class="formula-det"><summary>View the Chinese draft</summary><div style="margin-top:3px">${esc(res.communication_draft)}</div></details>` : "";
-    return `<div class="item-box" style="background:#fff">
-      <div><span class="pill ${paused?'p-rose':'p-blue'} pill-wrap">${esc(modeLbl)}</span></div>
-      <div style="font-size:12.5px;margin-top:6px"><strong>🎯 ${esc(isEn ? "Simulated HR Challenge" : L("模拟 HR 追问"))}：</strong>${esc(challenge)}</div>
-      <div class="hr-q"><strong>💬 ${esc(isEn ? "Suggested Calm Reply Draft" : L("建议沟通草稿"))}：</strong>${esc(draft)}
-        <button class="btn btn-ghost btn-sm" style="margin-left:6px" onclick="copyCoach(this)">📋 ${esc(isEn ? "Copy" : L("复制"))}</button>
-      </div>
-      <div style="font-size:12px;margin-top:6px;color:var(--muted)"><strong>📎 ${esc(isEn ? "Evidence Gaps" : L("举证缺口"))}：</strong>${esc(gaps.join(isEn ? "; " : "；"))}</div>
-      <div style="font-size:12px;margin-top:4px;color:var(--teal)"><strong>💡 ${esc(isEn ? "Phrasing Tips" : L("表达建议"))}：</strong>${esc(tips.join(isEn ? "; " : "；"))}</div>
-      ${bNote ? `<div style="font-size:11px;color:var(--soft);margin-top:4px">${esc(bNote)}</div>` : ''}
-      ${origCoach}
-    </div>`;
-  }).join("");
-  feed.scrollTop = feed.scrollHeight;
-}
-
-async function sendCoachTurn(){
-  const inp = document.getElementById("coachInput");
-  const txt = inp.value.trim();
-  if(!txt){ showToastKey("coach_need_input"); return; }
-  const d = ensureLocalDossier(activeDossierId);
-  if(d.coachBusy)return;
-  inp.value = "";
-  stopSpeaking();stopVoice();d.coachBusy=true;
-  byId('btnCoachSend').disabled=true;
-  try{
-  const r = await workerFetch("/api/v3/worker/coach", {
-    method:"POST", headers:{"Content-Type":"application/json"},
-    body: JSON.stringify({dossier_id: activeDossierId, user_reply: txt, turn_index: Math.min(8,coachTurnIdx++), ...choices(d)})
-  });
-  if(!r.ok)throw Error();
-  const res = await r.json();
-  d.coachTurns.push(res);
-  if(caseIsActive(d)){renderCoachFeed(d);speakReply()}
-  }catch{
-    if(caseIsActive(d)){if(!inp.value)inp.value=txt;showToast(tr("演练未完成，请重试","演練未完成，請重試","Could not finish. Try again."))}
-  }finally{d.coachBusy=false;if(caseIsActive(d))byId("btnCoachSend").disabled=false}
-}
-
 function renderOfferResult(){
   const lastOfferData=localDossiers[activeDossierId].offerResult;
   const out = document.getElementById("offerOut");
@@ -2369,7 +2292,7 @@ async function toggleSaveConsent(){
 async function clearAllPersonalData(){
   const items=Object.values(localDossiers);
   const localOk=items.map(forgetText).every(Boolean);
-  items.forEach(d=>delete localDossiers[d.dossier_id]);
+  items.forEach(d=>{resetPractice(d);delete localDossiers[d.dossier_id]});
   createNewDossier(freshCaseId());
   const res=await Promise.all(items.map(d=>workerFetch("/api/v3/worker/dossiers/"+encodeURIComponent(d.dossier_id),{method:"DELETE"}).catch(()=>null)));
   if(!localOk || !res.every(r=>r && r.ok)){
@@ -2454,6 +2377,12 @@ __WORKER_JS__
 __MOBILE_JS__
 __PUBLIC_CODES_JS__
 __SIDEBAR_JS__
+__PRACTICE_JS__
+__SIGNING_JS__
+__LIBRARY_JS__
+__GUIDE_JS__
+__DECISIONS_JS__
+__CAREERS_JS__
 renderPublicKnowledgeBody();
 loadLocalTexts();
 createNewDossier(activeDossierId);
@@ -2467,7 +2396,10 @@ if(location.pathname.replace(/\/$/,"")==="/guides")switchTab("knowledge");
 
 CONSOLE_HTML = _CONSOLE_HTML_TEMPLATE.replace("__UI_I18N_JS__", UI_I18N_JS)
 
-for slot, filename in (("__SIDEBAR_HTML__", "sidebar.html"), ("__SIDEBAR_CSS__", "sidebar.css"),
+for slot, filename in (("__SIGNING_HTML__", "signing.html"), ("__SIGNING_CSS__", "signing.css"),
+                       ("__SIGNING_JS__", "signing.js"), ("__LIBRARY_JS__", "library.js"), ("__GUIDE_JS__", "guide.js"), ("__DECISIONS_JS__", "decisions.js"), ("__CAREERS_JS__", "careers.js"),
+                       ("__PRACTICE_HTML__", "practice.html"), ("__PRACTICE_CSS__", "practice.css"),
+                       ("__PRACTICE_JS__", "practice.js"), ("__SIDEBAR_HTML__", "sidebar.html"), ("__SIDEBAR_CSS__", "sidebar.css"),
                        ("__PUBLIC_CODES_JS__", "public_codes.js"), ("__SIDEBAR_JS__", "sidebar.js"),
                        ("__MOBILE_JS__", "mobile.js"), ("__STAGE_JS__", "coach_stage.js"), ("__WORKER_CSS__", "experience.css"), ("__WORKER_JS__", "experience.js")):
     CONSOLE_HTML = CONSOLE_HTML.replace(slot, Path(__file__).with_name(filename).read_text(encoding="utf-8"))

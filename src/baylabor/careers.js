@@ -1,0 +1,138 @@
+function openJobs(mode){
+ const d=activePractice();if(mode&&!d.jobBusy)d.jobMode=mode;
+ switchTab('tools');selectStudio(true);drawJobs(d);
+}
+function jobTrack(){
+ return {
+ cloud:[tr('云服务 · 软件开发','雲端服務 · 軟件開發','Cloud · Software development'),tr('用可运行的项目展示接口、测试和部署。','用可執行專案展示介面、測試及部署。','Show a working service, tests and deployment.'),'https://career.huawei.com/cn/job-details?advertisementId=36395',tr('华为 · 云服务开发（应届生）','華為 · 雲服務開發（應屆生）','Huawei · Graduate cloud developer')],
+ product:[tr('电商 · 产品策划','電商 · 產品策劃','E-commerce · Product planning'),tr('用一个商家问题展示需求、方案和验证结果，核实经验年限。','以商戶問題展示需求和驗證結果，核實經驗年期。','Show how you solved a merchant problem. Check experience requirements.'),'https://careers.tencent.com/jobdesc.html?postId=2097166275703910400',tr('腾讯 · 商家客服产品策划','騰訊 · 商戶客服產品策劃','Tencent · Merchant product')],
+ data:[tr('零售与互联网 · 业务数据分析','零售與互聯網 · 業務數據分析','Retail & tech · Business intelligence'),tr('展示查询、看板和影响业务决策的过程。','展示查詢、看板和影響業務決策的過程。','Show how a dashboard informed a decision.'),'details/15-2051.01'],
+ mechanical:[tr('装备制造 · 机械设计','裝備製造 · 機械設計','Manufacturing · Mechanical design'),tr('用图纸说明公差和验证方法。','用圖紙說明公差及驗證。','Explain tolerances and validation on a drawing.'),'summary/17-2141.00'],
+ electric:[tr('工业自动化 · 电气工程','工業自動化 · 電氣工程','Automation · Electrical engineering'),tr('说明控制系统的接线、调试和排障。','說明控制系統的接線、調試及排障。','Explain wiring, testing and debugging.'),'details/17-2071.00'],
+ finance:[tr('企业财务 · 会计审计','企業財務 · 會計審計','Finance · Accounting'),tr('用模拟账目展示对账步骤，核实证书要求。','以模擬賬目展示對賬，核實資格要求。','Reconcile a sample ledger. Check credentials.'),'custom/13-2011.00'],
+ market:[tr('消费品 · 市场研究','消費品 · 市場研究','Consumer goods · Research'),tr('展示一次调研如何改变选品或投放。','展示調研如何改變選品或投放。','Show how research changed a campaign.'),'details/13-1161.00'],
+ design:[tr('品牌 · 视觉设计','品牌 · 視覺設計','Brand · Graphic design'),tr('把需求和多个草稿放进作品集。','把需求及草稿放進作品集。','Show briefs and design iterations.'),'details/27-1024.00'],
+ supply:[tr('制造与零售 · 供应链','製造與零售 · 供應鏈','Retail · Logistics'),tr('用库存或交付异常说明你怎样协调解决。','以庫存或交付異常說明協調過程。','Explain how you resolved an inventory problem.'),'details/13-1081.00'],
+ hr:[tr('人力资源 · 招聘','人力資源 · 招聘','HR · Recruiting'),tr('说明从筛选到入职的流程改进。','展示篩選至入職的流程改善。','Show how you improved onboarding.'),'result/13-1071.00'],
+ law:[tr('法律服务 · 法务助理','法律服務 · 法務助理','Legal support'),tr('整理匿名检索记录并说明筛选依据。','整理匿名檢索紀錄及篩選依據。','Prepare an anonymised research memo.'),'details/23-2011.00'],
+ teaching:[tr('教育 · 教学支持','教育 · 教學支援','Education · Teaching support'),tr('用教案说明如何评估学习效果，核实当地资质。','用教案說明如何評估學習成效，核實資格。','Explain lesson assessment and check local eligibility.'),'summary/25-2021.00']
+ };
+}
+function drawJobs(d){
+ const offer=d.jobMode==='offer',busy=!!d.jobBusy,summary=byId('jobResult');
+ text('offerTitle',offer?tr('哪份工作更适合我？','哪份工作更適合我？','Which job fits me?'):tr('这份简历，能往哪里投？','這份履歷，可以投哪裏？','Where could my skills fit?'));
+ text('offerSub',offer?tr('发来一两份录用通知，或直接说说你知道的条件。','傳來一兩份聘書，或直接講已知條件。','Share one or two offers or describe the terms.'):tr('还没有 Offer 也可以。发简历或说说做过的事，我帮你找投递方向。','未有聘書也可以。上載履歷或講講做過的事，看看適合的方向。','Share a CV or describe a project to explore roles.'));
+ text('jobUpload',offer?tr('上传 Offer','上載聘書','Upload offers'):tr('上传简历','上載履歷','Upload CV'));
+ text('jobType',offer?tr('我想看简历','看看履歷','Check CV'):tr('我有 Offer →','已有聘書 →','Compare offers →'));
+ text('jobRun',tr('看看','看看','Go'));text('jobSample',tr('看个例子','看看例子','Try an example'));
+ text('jobAI',d.optIn?tr('AI 已开','AI 已開','AI on'):tr('启用 AI','開啟 AI','Enable AI'));
+ byId('jobAI').hidden=!hasProvider||!!d.isSampleDemo;
+ byId('jobText').placeholder=offer?tr('A：国企研发，每周 45 小时；B：外企技术支持，常出差…','A：國企研發，每週 45 小時；B：外企技術支援，常出差…','A: R&D, 45 hours per week. B: support, frequent travel…'):tr('做过什么项目？用到了哪些工具？','做過甚麼項目？用了哪些工具？','What have you built or worked on?');
+ byId('jobFiles').multiple=offer;
+ text('jobSub',tr('图片、文字 PDF、DOCX、TXT · 每份 5 MB 内。请遮住姓名和联系方式。','圖片、文字 PDF、DOCX、TXT · 每份 5 MB 內。請遮住姓名及聯絡資料。','Image, text PDF, DOCX or TXT · 5 MB each. Remove personal details first.'));
+ for(const key of ['jobRun','jobText','jobUpload','jobSample','jobType','jobAI'])byId(key).disabled=busy;
+ byId('offerDetails').hidden=!offer;
+ text('offerOptional',tr('选填 · 另算房租和通勤后的结余','選填 · 另算租金及交通後結餘','Optional rent and commute calculation'));
+ text('btnOfferRun',tr('测算生活结余','估算生活結餘','Estimate remaining income'));
+ const report=offer?d.jobOffer:d.jobResume;
+ const viewing=!!(report&&!busy&&!d.jobError);
+ byId('jobs').classList.toggle('insight',viewing);
+ document.querySelector('#jobs .jobIntro').hidden=viewing;
+ byId('jobFocus').hidden=!offer;
+ byId('jobFocus').replaceChildren(...[['balanced',tr('综合考虑','綜合考慮','Balanced')],['time',tr('工作强度','工作強度','Workload')],['pay',tr('收入福利','收入福利','Pay')],['stability',tr('稳定性','穩定性','Stability')],['growth',tr('发展空间','發展空間','Growth')],['fit',tr('专业匹配','專業配對','Field fit')]].map(([k,v])=>new Option(v,k)));
+ byId('jobFocus').value=d.jobFocus||'balanced';
+ if(busy||d.jobError||!report){summary.textContent=busy?tr('正在看材料…','正在閱讀…','Reading…'):d.jobError||'';return}
+ const notice=report.partial?tr('只分析了提取到的前 12,000 字。','只分析首 12,000 字。','Only the first 12,000 characters were used.'):'';
+ summary.innerHTML='<div class="reportNav"><button onclick="editJob()">← '+tr('换一份','換一份','Back')+'</button><span>'+(report.example?tr('示例分析','例子分析','Example'):report.engine==='live'?tr('小湾 · AI 分析','小灣 · AI 分析','AI analysis'):report.engine==='fallback'?tr('AI 未返回可核实的分析 · 已用基础核对','AI 未有可核實分析 · 基本核對','AI unavailable · Basic review'):tr('小湾 · 基础核对','小灣 · 基本核對','Basic review'))+'</span></div><small>'+notice+'</small>'+(offer?offerInsights(report,d):resumeInsights(report))+forumLink('career',tr('去论坛聊选岗','到論壇聊選職','Discuss career choices'));
+}
+function editJob(){const d=activePractice();d[d.jobMode==='offer'?'jobOffer':'jobResume']=null;drawJobs(d);window.scrollTo(0,0)}
+function switchJobs(){
+ const d=activePractice();d.jobError='';d.jobDrafts??={};d.jobDrafts[d.jobMode||'resume']=byId('jobText').value;
+ d.jobMode=d.jobMode==='offer'?'resume':'offer';byId('jobText').value=d.jobDrafts[d.jobMode]||'';drawJobs(d);
+}
+function jobExample(){
+ const offer=activePractice().jobMode==='offer';
+ analyzeJob([],offer?tr('A：央企子公司，月薪 14000 元，每周 40 小时，有企业年金和员工宿舍，轮岗，机械设计和 CAD 制图。\nB：外企直签，月薪 16000 元，每周 50 小时，年假 12 天，补充医疗，偶尔出差，负责技术销售。','A：央企子公司，月薪 HKD 21000，每週 50 小時，輪崗，機械設計。\nB：外企直簽，月薪 HKD 20000，每週 40 小時，年假 12 天，偶爾出差。','A: monthly salary CNY 15000, 50 hours per week, rotation, engineering.\nB: monthly salary CNY 14000, 40 hours per week, annual leave 12 days, travel.'):tr('统计学专业，实习时用 SQL 和 Python 清洗数据，为电商团队做了复购看板和转化率分析。','統計學專業，實習時用 SQL 和 Python 清洗數據，為電商團隊做了復購看板和轉化率分析。','I used SQL and Python to build a dashboard tracking e-commerce conversion.'));
+}
+async function analyzeJob(files=[],example='',home=false){
+ const d=activePractice(),mode=d.jobMode||'resume',source=example||(home?'':byId('jobText').value.trim());
+ if(d.jobBusy)return;
+ if(!files.length&&!source){byId('jobText').focus();return}
+ if(files.length>(mode==='offer'?2:1)||files.some(f=>f.size>5242880)){showToast(byId('jobSub').textContent);return}
+ const data=new FormData();data.append('text',source);data.append('lang',currentLang);data.append('mode',mode);data.append('use_live_llm',!!(hasProvider&&d.optIn&&!d.isSampleDemo&&!example));
+ data.append('focus',d.jobFocus||'balanced');
+ if(!example&&!d.jobResume?.example)data.append('cv_tracks',Object.keys(d.jobResume?.signals||{}).join(','));
+ for(const f of files)data.append('files',f,'file.'+f.name.split('.').pop());
+ d.jobBusy=true;d.jobError='';drawJobs(d);
+ try{
+  const r=await workerFetch('/api/v3/worker/career',{method:'POST',body:data});
+  if(!r.ok)throw Error();const result=await r.json();result.example=!!example;result.lang=currentLang;
+  d[mode==='offer'?'jobOffer':'jobResume']=result;
+ }catch{d.jobError=tr('请粘贴文字或上传清晰材料，两份工作可以用 A、B 分开。','請貼文字或上載清晰文件，兩份工作可用 A、B 分開。','Try clearer material or separate offers with A and B.')}
+ finally{d.jobBusy=false;if(caseIsActive(d)){drawJobs(d);if(!byId('jobs').hidden&&!d.jobError)window.scrollTo(0,0)}}
+}
+function resumeInsights(r){
+ const tracks=jobTrack(),list=[...new Set([...r.choices.map(c=>c.track),...Object.keys(r.signals)])].slice(0,3);
+ return '<small>'+ (r.example?tr('示例','例子','Example'):r.engine==='live'?tr('AI 选岗建议','AI 選職建議','AI-assisted'):tr('按简历关键词匹配','按履歷關鍵詞配對','Skill matching'))+'</small><h3>'+
+ (list.length?tr('值得了解的投递方向','值得了解的求職方向','Directions to explore'):tr('暂时找不到足够依据','暫時未有足夠依據','Not enough evidence yet'))+'</h3>'+
+ list.map(k=>{
+  const [title,tip,url,label]=tracks[k],step=r.choices.find(c=>c.track===k)?.exercise;
+  return `<article class="jobPoint"><small>${r.signals[k].length<2?tr('仅一项线索 · 先补经历','只有一項線索 · 先補經歷','One signal · add evidence'):tr('简历中有相关线索','履歷有相關線索','Related skills')}</small><h3>${title}</h3><div class="askLine">${r.signals[k].map(esc).join(' · ')}</div><p>${esc(step||tip)}</p><a target="_blank" rel="noopener noreferrer" href="${label?url:'https://www.onetonline.org/link/'+url}">${label||tr('O*NET 美国职业任务参考','O*NET 美國職業任務參考','O*NET US occupational tasks')} ↗</a></article>`
+ }).join('')+
+ '<p class="scope">'+tr('仅参考提供的经历与岗位样本。方向库覆盖有限，请核实专业、经验、资格和在招状态。','只參考履歷和職位例子。覆蓋有限，請核實專業、經驗、資格和招聘狀態。','Based on supplied skills and role examples. Verify qualifications, experience and current openings.')+'</p><a rel="noopener noreferrer" target="_blank" href="https://www.zhihu.com/tardis/bd/ans/1968376789">'+tr('求职经验 · 把项目写成目标、行动和结果（知乎）','求職經驗 · 項目目標、行動和成果（知乎）','Presenting projects (Zhihu, Chinese)')+' ↗</a>';
+}
+function offerInsights(r,d){
+ const unknown=tr('未写明','未寫明','Not stated');
+ const rows=[
+ ['work',tr('工作强度','工作強度','Workload'),tr('普通周和忙季各几点走？上个月周末值班几次？','平日及旺季幾點走？上月週末當值多少次？','How late does the team stay in peak weeks? How often are weekends on call?')],
+ ['benefits',tr('福利待遇','福利待遇','Benefits'),tr('哪些福利从入职生效？奖金、补贴和额外年假有书面条件吗？','哪些福利入職即有？花紅、津貼及年假有書面條件嗎？','Which benefits start immediately? Are bonus and leave terms written down?')],
+ ['rate',tr('平均工作时薪','平均工作時薪','Average hourly pay'),tr('月薪 × 12 ÷（每周工时 × 52）。不含奖金，未扣休假。请核实币种和加班。','月薪 × 12 ÷（每週工時 × 52），未計花紅及休假。請核實幣種及加班。','Monthly base × 12 ÷ (weekly hours × 52). Excludes bonuses and leave adjustments. Check currency and actual hours.')],
+ ['stability',tr('岗位稳定性','職位穩定性','Stability'),tr('新增还是替补？谁签合同、谁发薪？如果项目结束，岗位怎么安排？','新增還是補缺？誰簽約出糧？項目結束後如何安排？','New role or backfill? Who employs you? What happens when the project ends?')],
+ ['growth',tr('发展空间','發展空間','Progression'),tr('上一位同事去了哪里？半年后能独立负责什么，晋升看哪些成果？','上一位同事去了哪裏？半年後可獨立做甚麼？晉升看哪些成果？','Where did the last person go? What can I own in six months and how is progression assessed?')],
+ ['fit',tr('专业对口','專業對口','Field fit'),tr('一周多少时间真正用到专业技能？请举例说明新人最近交付的工作。','每週有多少時間會用到專業技能？可否舉例說明新人最近的成果？','How much time uses specialist skills? What did a recent hire actually deliver?')]
+ ];
+ const brands={state:tr('核实集团、子公司或派遣签约，以及轮岗范围。','核實集團、子公司或派遣簽約及輪崗範圍。','Verify subsidiary, agency and rotation scope.'),foreign:tr('确认本地团队预算和总部审批状态。','確認本地團隊預算和總部批核情況。','Check local budget and headquarters approval.'),tech:tr('确认业务阶段、考核和内部转岗条件。','確認業務階段、考核和內部調職條件。','Ask about funding, reviews and transfers.')};
+ const [a,b]=r.items,hours=a.hours&&b?.hours?Number(a.hours)-Number(b.hours):0;
+ const rate=a.rate&&b?.rate&&a.currency&&a.currency===b.currency?Number(a.rate)-Number(b.rate):null;
+ const more=hours>0?'A':'B',less=hours>0?'B':'A',winner=rate>0?'A':'B';
+ const gap=b&&a.base&&b.base&&a.currency&&a.currency===b.currency?Number(a.base)-Number(b.base):null;
+ let title=tr('先核实这份工作的条件','先核實這份工作的條件','Check these terms first'),detail='';
+ if(b)title=tr('先看两边承诺了什么','先看雙方承諾了甚麼','What is actually promised?');
+ if(hours){
+  title=less+tr(' 每周少工作 ',' 每週少工作 ',' saves ')+Math.abs(hours)+tr(' 小时',' 小時',' hours per week');
+  detail=tr('按 52 周折算，一年相差 ','按 52 週折算，一年相差 ','Annual difference at 52 weeks: ')+Math.abs(hours)*52+tr(' 小时。',' 小時。',' hours.');
+ }
+ if(gap!==null&&gap!==0)detail=(gap>0?'A':'B')+tr(' 月薪多 ',' 月薪多 ',' pays ')+a.currency+' '+Math.abs(gap).toLocaleString()+tr('。','。',' more per month. ')+detail;
+ if(rate&&hours&&winner===less)title+=tr('，时薪还高 ','，時薪還高 ',' and pays more per hour by ')+Math.abs(rate).toFixed(2)+tr(' 元',' 元',' '+a.currency);
+ const metric=(key,label,unit)=>{
+  const max=Math.max(...r.items.map(i=>Number(i[key])));
+  if(!max)return '';
+  const comparable=key==='hours'||!b||!!a.currency&&a.currency===b.currency;
+  return '<div class="metric"><span>'+label+'</span><div>'+r.items.map((i,n)=>'<div><b>'+('AB'[n])+'</b><i><em style="width:'+(comparable?100*Number(i[key])/max:0)+'%"></em></i><strong>'+(i[key]?esc(key==='hours'?String(i[key]):(comparable?'':i.currency+' ')+String(i[key])):unknown)+'</strong></div>').join('')+'</div></div>';
+ };
+ const intro='<div class="decision"><small>'+tr('时间与回报','時間與回報','TIME & PAY')+'</small><h2>'+title+'</h2><p>'+detail+'</p><div class="metrics">'+metric('hours',tr('每周工时','每週工時','Hours / week'))+metric('rate',tr('估算时薪','估算時薪','Pay / hour'))+metric('base',tr('月薪','月薪','Monthly pay'))+'</div></div>';
+ const ai=r.advice;
+ const insight=ai?'<section class="aiReview"><h3>'+esc(ai.verdict)+'</h3><p>'+esc(ai.tradeoff)+'</p><div class="askLine">'+esc(ai.question)+'</div><button id="aiPractice">'+tr('拿这句去演练','拿這句練習','Practise this question')+'</button><details><summary>'+tr('原文依据','原文依據','Evidence')+'</summary>'+ai.evidence.map((x,i)=>'<p>'+('AB'[i])+' · '+esc(x)+'</p>').join('')+'</details></section>':'';
+ const refs=(r.refs||[]).map(x=>'<a rel="noreferrer" target="_blank" href="'+esc(x.url)+'">'+esc(x.title)+' ↗</a>').join('');
+ return insight+choiceReason(r,d)+intro+'<h3 class="consider">'+tr('还有哪些差异？','還有哪些差異？','Beyond the numbers')+'</h3>'+rows.map(([k,title,q])=>{
+  const notes=r.items.map((item,i)=>{
+   let v=item[k];
+   if(k==='rate')v=item.rate?[item.currency+' '+item.rate+' / h · '+item.base+' × 12 ÷ ('+item.hours+' × 52)']:[tr('需要明确月薪和每周工时','需要月薪和每週工時','Need monthly salary and weekly hours')];
+   let hint=k==='stability'?brands[item.brand]:'';
+   if(k==='fit'&&d.jobResume&&!d.jobResume.example&&!r.example){
+    const same=Object.keys(item.skills).filter(s=>d.jobResume.signals[s]);
+    hint=same.length?tr('与简历有交集 · ','與履歷有交集 · ','CV overlap · ')+same.map(s=>jobTrack()[s][0]).join(' / '):tr('暂未识别到与简历相同的专业方向','暫未識別相同專業方向','No common field identified yet');
+   }
+   return '<p><b>'+('AB'[i])+'</b>　'+esc(v.join(' · ')||unknown)+'</p>'+(hint?'<small>'+hint+'</small>':'');
+  }).join('');
+  const benefit=k==='benefits'?benefitDetail(r.items):'';
+  const summary=k==='rate'?tr('计算依据','計算依據','Calculation'):r.items.filter(z=>z[k].length).length===r.items.length?tr('查看原话','查看原話','See terms'):tr('需要追问','需要追問','Ask HR');
+  return '<details class="considerRow" '+(k==='stability'?'open':'')+'><summary>'+title+'<small>'+summary+'  ﹀</small></summary>'+notes+benefit+'<div class="askLine">'+q+'</div></details>';
+ }).join('')+'<h3 class="consider">'+tr('再核实一下','再核實一下','Check the sources')+'</h3>'+refs+'<a href="https://zhuanlan.zhihu.com/p/2030974089096077445" target="_blank" rel="noopener noreferrer">'+tr('选岗经验 · 央国企怎么选（知乎）','選職經驗 · 央國企選擇（知乎）','State employers · Zhihu')+' ↗</a>';
+}
+byId('jobFiles').onchange=e=>{const files=[...e.target.files];e.target.value='';if(files.length)analyzeJob(files)};
+byId('jobText').onpaste=e=>{if(e.clipboardData.files.length){e.preventDefault();analyzeJob([...e.clipboardData.files])}};
+byId('jobs').ondragover=e=>e.preventDefault();
+byId('jobs').ondrop=e=>{e.preventDefault();if(e.dataTransfer.files.length)analyzeJob([...e.dataTransfer.files])};
+
+byId('jobResult').onclick=e=>{if(e.target.closest('#aiPractice'))practiceText(activePractice().jobOffer.advice.question);if(e.target.closest('#askDecision'))practiceText(byId('decisionQuestion').textContent)};

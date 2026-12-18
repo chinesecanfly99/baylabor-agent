@@ -50,7 +50,9 @@ def _feature(path):
         return "test"
     if path.startswith("/api/v3/worker/"):
         return {"consult": "consult", "consult-with-file": "document", "paycheck-check": "paycheck",
-                "paycheck-check/upload": "paycheck", "coach": "coach"}.get(path[15:], "worker")
+                "paycheck-check/upload": "paycheck", "coach": "coach", "coach/turn": "coach",
+                "coach/review": "coach_review", "coach/audio": "coach_audio",
+                "career": "career", "signing/check": "signing", "signing/cases": "case_search"}.get(path[15:], "worker")
     return "legacy"
 
 
@@ -89,7 +91,7 @@ async def boundary(req, call_next):
         res = await call_next(req)
         if staff and legacy and write:
             await asyncio.to_thread(ops.audit, role, path if path in LEGACY_ACTIONS else "legacy", res.status_code)
-        if fresh and (path in ("/", "/guides") or (path.startswith("/api/") and not path.startswith("/api/public/"))):
+        if fresh and (path in ("/", "/guides", "/community") or (path.startswith("/api/") and not path.startswith("/api/public/"))):
             res.set_cookie("bl_space", uid + "." + digest("space:" + uid), httponly=True,
                            secure=secure(req), samesite="lax", max_age=86400)
         if staff or path.startswith("/account/") or path in ("/admin", "/", "/guides"):
@@ -176,7 +178,7 @@ def guide():
 
 
 @router.post("/api/public/interest/{kind}")
-def interest(kind: Literal["ad_view", "ad_click", "plan_view", "individual", "team", "share"]):
+def interest(kind: Literal["ad_view", "ad_click", "share"]):
     # Aggregate by day only. This is a demand signal, never an order or billable attribution.
     with ops.ledger(True) as db:
         if kind.startswith("ad_") and not ops.limits(db, "").sponsor:
