@@ -8,7 +8,20 @@ function coachRecorder(){
  const legacy=navigator.getUserMedia||navigator.webkitGetUserMedia||navigator.mozGetUserMedia;
  if(legacy)return settings=>new Promise((resolve,reject)=>legacy.call(navigator,settings,resolve,reject));
 }
-const usesPCM=()=>!!coachContext()&&!!coachRecorder();
+const siteSpeechAvailable=()=>!!coachContext()&&!!coachRecorder();
+const recognitionSelect=()=>byId('recognitionChoice').querySelector('select');
+const usesPCM=()=>siteSpeechAvailable()&&(!Recognition||recognitionSelect().value!=='device');
+function updateRecognitionChoice(){
+ const field=recognitionSelect();
+ if(field.lang!==currentLang){field.lang=currentLang;field.value='site'}
+ byId('recognitionChoice').hidden=!Recognition||!siteSpeechAvailable();
+ text('recognitionLabel',tr('语音识别','語音辨識','Transcription'));
+ field.options[0].text=tr('本站识别','本站辨識','This site');
+ field.options[1].text=tr('设备识别','裝置辨識','Device');
+ text('systemVoiceNote',usesPCM()?tr('本站不保存录音。通话停顿后自动发送。','本站不保存錄音。通話停頓後自動傳送。','Calls send transcripts automatically. Audio is not saved.'):Recognition?
+  tr('设备语音识别可能使用在线服务。','裝置語音辨識可能使用網上服務。','Device recognition may use online services.'):
+  tr('此窗口未提供语音输入。','這個視窗未提供語音輸入。','Voice input unavailable here.'));
+}
 function requestCoachAudio(){
  const record=coachRecorder();
  if(!record)throw new Error('no recorder');
@@ -25,7 +38,7 @@ function micStatus(c,phase){
  if(!c)return '';
  if(c.failed&&phase==='paused')return tr('通话已暂停','通話已暫停','Call paused');
  if(phase==='connecting')return tr('正在连接麦克风…','正在連接咪高峰…','Connecting microphone…');
- if(phase==='decoding')return tr('正在识别…','正在辨識…','Transcribing…');
+ if(phase==='decoding')return c.slow?tr('正在转写，首次识别可能稍慢…','正在轉寫，首次辨識可能較慢…','Still transcribing. The first turn can take longer…'):tr('正在识别…','正在辨識…','Transcribing…');
  if(phase==='listening'){
   if(c.kind==='hold')return c.cancel?tr('松开取消','放開取消','Release to cancel'):tr('松开发送 · 上滑取消','放開傳送 · 上滑取消','Release to send · slide up to cancel');
   return c.heard?tr('在听，停顿后自动发送','聽緊，停頓後自動傳送','Listening · pause to send'):tr('轮到你了，直接说就好','到你了，直接講就好','Your turn · just speak');
@@ -35,14 +48,12 @@ function micStatus(c,phase){
 function paintCall(d,busy){
  const c=phone,call=c?.kind==='call',hold=byId('holdCoach');
  hold.hidden=call;hold.disabled=!!busy||c?.phase==='decoding'&&c.kind==='hold';
- control('holdCoach','mic',c?.kind==='hold'?tr('松开发送','放開傳送','Release to send'):tr('按住说话','按住講話','Hold to talk'));
+ control('holdCoach','mic',c?.kind==='hold'&&c.phase==='decoding'?tr('转写中','轉寫中','Working'):c?.kind==='hold'?tr('松开发送','放開傳送','Release to send'):tr('按住说话','按住講話','Hold to talk'));
  hold.classList.toggle('pressed',c?.kind==='hold'&&c.phase!=='decoding');
  hold.classList.toggle('cancel',!!c?.cancel);
  const holding=c?.kind==='hold';
- byId('micPrivacy').hidden=!!c;
  byId('holdStatus').hidden=!holding;
  if(holding)text('holdStatus',micStatus(c,c.phase));
- text('micPrivacy',usesPCM()?tr('松开发送，上滑取消。通话停顿后自动发送。\n本站转写普通话，不保存录音。','放開傳送，上滑取消。通話停頓後自動傳送。\n本站轉寫粵語，不保存錄音。','Release to send, slide up to cancel. Calls send after pauses.\nEnglish audio is transcribed here and not saved.'):tr('松开发送，上滑取消。通话停顿后自动发送，设备语音识别可能联网。','放開傳送，上滑取消。通話停頓後自動傳送，裝置語音辨識可能連線。','Release to send, slide up to cancel. Calls send after pauses. Device recognition may use online services.'));
  byId('voiceAI').hidden=hasProvider||!!d.drill?.sample||!!d.isSampleDemo;
  text('voiceAI',tr('连接 AI','連接 AI','Link AI'));
  byId('captionToggle').hidden=!call;
@@ -227,12 +238,12 @@ function pcmBlock(input,rate){
 }
 async function startPCM(c){
  const hold=c.kind==='hold',controller=new AbortController();
- let input,node,gain,watchdog,done=false,frames=0,voiced=0,quiet=0,floor=.002,zero=0;
+ let input,node,gain,watchdog,waiting,done=false,frames=0,voiced=0,quiet=0,floor=.002,zero=0;
  const chunks=[];
  const rec=c.mic={stop:finish,abort(){done=true;controller.abort();detach()}};
  const owns=()=>stillListening(c,rec);
  function detach(){
-  clearTimeout(watchdog);
+  clearTimeout(watchdog);clearTimeout(waiting);c.slow=false;
   if(node)node.onaudioprocess=null;
   for(const part of [input,node,gain])part?.disconnect();
   if(c.stream)for(const track of c.stream.getAudioTracks())track.enabled=false;
@@ -250,7 +261,8 @@ async function startPCM(c){
   const raw=new Int16Array(frames);
   let offset=0;
   for(const chunk of chunks){raw.set(chunk,offset);offset+=chunk.length}
-  deadline(15000,'network');
+  deadline(28000,'network');
+  waiting=setTimeout(()=>{if(owns()){c.slow=true;repaintVoice()}},4500);
   try{
    const words=await transcribeCoachPCM(raw,controller.signal);
    if(owns())deliverSpeech(c,words);
@@ -345,7 +357,7 @@ async function importVoiceClip(file){
  stopVoice();
  const job=pendingVoiceClip=new AbortController(),epoch=voiceEpoch,id=activeDossierId;
  const owns=()=>pendingVoiceClip===job&&epoch===voiceEpoch&&id===activeDossierId&&inPractice();
- const timeout=setTimeout(()=>job.abort(),25000);
+ const timeout=setTimeout(()=>job.abort(),30000);
  let ctx,reading=true;
  try{
   micNotice(tr('正在读取录音…','正在讀取錄音…','Reading audio…'));
@@ -382,6 +394,11 @@ async function copyCoachLink(){
  }
 }
 function initMicControls(){
+ recognitionSelect().onchange=()=>{
+  if(phone?.kind==='hold')cancelHold();
+  if(phone?.kind==='call'&&!phone.paused)pauseCall();
+  updateRecognitionChoice();
+ };
  byId('voiceLink').onclick=copyCoachLink;
  byId('pickVoiceClip').onclick=()=>byId('voiceClip').click();
  byId('voiceClip').onchange=e=>{

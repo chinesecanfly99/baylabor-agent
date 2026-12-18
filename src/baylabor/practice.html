@@ -15,6 +15,9 @@
             <details id="voicePrefs"><summary aria-label="Voice" id="moreVoice"><i></i><i></i><i></i></summary>
               <div class="voiceMenu"><label><span id="voiceLabel"></span><select id="voiceList"></select></label>
                 <label><span id="rateLabel"></span><select id="voiceRate"><option value=".85">0.85 ×</option><option value="1" selected>1 ×</option><option value="1.15">1.15 ×</option><option value="1.3">1.3 ×</option></select></label>
+                <label id="recognitionChoice" hidden><span id="recognitionLabel"></span>
+                  <select aria-describedby="systemVoiceNote"><option value="site"></option><option value="device"></option></select>
+                </label>
                 <span id="systemVoiceNote"></span>
               </div>
             </details>
@@ -44,13 +47,12 @@
               <input id="coachFile" type="file" hidden accept=".jpg,.jpeg,.png,.pdf,.docx,.txt">
               <button type="button" id="attachCoach" onclick="byId('coachFile').click()"></button>
               <div id="composerButtons">
-                <button id="holdCoach" type="button" aria-describedby="micPrivacy"></button>
-                <button id="micCoach" type="button" aria-describedby="micPrivacy" onclick="talkAction()"></button>
+                <button id="holdCoach" type="button" aria-describedby="holdStatus"></button>
+                <button id="micCoach" type="button" aria-describedby="systemVoiceNote" onclick="talkAction()"></button>
               </div>
               <button type="button" id="voiceAI" onclick="coachConsent()" hidden></button>
               <button type="button" id="coachAssist" onclick="coachConsent()"></button>
             </div>
-            <div id="micPrivacy"></div>
             <div id="holdStatus" role="status" hidden></div>
             <div id="micHelp" hidden>
               <p id="micMessage" role="status"></p>

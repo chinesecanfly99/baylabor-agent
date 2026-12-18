@@ -22,6 +22,9 @@
 .voiceMenu{position:absolute;right:0;top:42px;padding:15px;border-radius:18px;background:#fff;box-shadow:0 7px 30px #0f473328;width:min(288px,100%);font-size:12px;line-height:1.5}
 .voiceMenu label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
 .voiceMenu select{border-radius:10px;border:0;padding:7px;color:var(--copy);background:var(--voice-soft);max-width:68%}
+#studio:has(#voicePrefs[open]){overflow:visible;z-index:2}
+#voicePrefs[open] .voiceMenu{max-height:60dvh;overflow:auto}
+#voicePrefs[open] .voiceMenu label{margin-bottom:6px}
 .speechStatus,.callButtons{justify-content:center;margin:0 auto 6px;padding-inline:6px;color:var(--copy);font-size:13px}
 .soundBars{display:flex;align-items:center;gap:2px;height:18px}
 .soundBars i{background:var(--voice);width:3px;height:5px;border-radius:3px}
@@ -76,17 +79,15 @@
 #practice #holdCoach *{pointer-events:none}
 #practice #holdCoach.pressed{background:var(--voice);color:#fff}
 #practice #holdCoach.cancel{background:#c14545}
-#micPrivacy,#micHelp,#dictationHint{font-size:12px;text-align:center;color:var(--copy);padding:3px 16px;line-height:1.6;max-width:480px;margin:0 auto}
+#micHelp,#dictationHint{font-size:12px;text-align:center;color:var(--copy);padding:3px 16px;line-height:1.6;max-width:480px;margin:0 auto}
 #composerVoice{margin:3px 0 0;border-top:1px solid #edf1f7;padding-top:11px;text-align:center}
 #composerButtons{width:100%;min-width:0;margin:0 auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-width:345px;align-items:stretch}
 #composerButtons #holdCoach,#composerButtons #micCoach{min-width:0;-webkit-tap-highlight-color:transparent;font-weight:600}
 #composerButtons #holdCoach{background:var(--voice-soft);border:0}
 #composerButtons #holdCoach.pressed{background:var(--voice)}
 #composerButtons #holdCoach.cancel{background:#c14545}
-#composerVoice:has(#micHelp:not([hidden])) #micPrivacy,.callButtons:not(:has(button:not([hidden]))){display:none}
-#composerVoice #micPrivacy,#holdStatus{margin:7px auto 0;line-height:1.6;padding:0 3px;min-height:2.9em;max-width:380px;display:grid;place-items:center;white-space:pre-line;text-wrap:balance}
-#composerVoice #micPrivacy{font-size:12px;color:#57667e}
-#holdStatus{font-size:13px;color:var(--voice)}
+.callButtons:not(:has(button:not([hidden]))){display:none}
+#holdStatus{margin-top:8px;text-align:center;font-size:13px;line-height:1.6;color:var(--voice)}
 #coachCall #micHelp{margin:12px auto 0}
 #coachCall #studio:has(#micHelp:not([hidden])) #avatar{height:clamp(108px,24dvh,230px)}
 #coachCall #studio:has(#micHelp:not([hidden])) .speechStatus{margin:10px auto}

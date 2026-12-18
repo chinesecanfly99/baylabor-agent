@@ -165,7 +165,7 @@ function stageLabels(){
  text('hrRole',tr('模拟 HR','模擬 HR','Play HR'));
  text('voiceLabel',tr('声音','聲音','Voice'));
  text('rateLabel',tr('语速','語速','Speed'));
- text('systemVoiceNote',tr('优先使用系统语音，部分声音需要联网。','優先使用系統語音，部分聲音需要連線。','Uses system voices first. Some require internet.'));
+ updateRecognitionChoice();
  labelButton('moreVoice',tr('声音设置','聲音設定','Voice settings'));
  labelButton('removeMaterial',tr('移除材料','移除文件','Remove file'));
  const d=activePractice();if(!d)return;
