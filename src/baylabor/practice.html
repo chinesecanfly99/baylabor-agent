@@ -4,10 +4,13 @@
           <div id="coachRoles"><button id="adviceRole" onclick="chooseRole('coach')"></button><button id="hrRole" onclick="chooseRole('hr')"></button></div>
         </div>
         <div id="practiceBrief" hidden></div>
+        <dialog id="coachCall" aria-labelledby="callTitle"></dialog>
         <div id="studio" data-phase="idle">
+          <header id="callHead"><strong id="callTitle"></strong><span id="callClock"></span></header>
           <canvas id="avatar"></canvas><div id="flatBay"></div>
           <div class="studioTop">
             <span id="coachModeBadge"></span>
+            <button hidden id="captionToggle" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="4" width="20" height="16" rx="5"/><path d="M6 12h12M6 16h7"/></svg></button>
             <button id="readAloud" type="button" aria-pressed="true" onclick="toggleCoachSound()"></button>
             <details id="voicePrefs"><summary aria-label="Voice" id="moreVoice"><i></i><i></i><i></i></summary>
               <div class="voiceMenu"><label><span id="voiceLabel"></span><select id="voiceList"></select></label>
@@ -17,18 +20,28 @@
             </details>
           </div>
           <div class="callBand">
+            <div id="callCaption" hidden><div id="callUser"></div><div id="callReply"></div></div>
             <div class="speechStatus" role="status"><span class="soundBars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span id="spokenState"></span></div>
             <div id="liveWords" hidden></div>
             <div class="callButtons">
+              <button id="holdCoach" type="button" aria-describedby="micPrivacy"></button>
               <button id="pauseCoach" type="button" hidden onclick="pauseCall()"></button>
               <button id="micCoach" type="button" onclick="talkAction()"></button>
               <button id="endPractice" type="button" hidden onclick="finishPractice()"></button>
+            </div>
+            <div id="micPrivacy"></div>
+            <div id="micHelp" hidden>
+              <p id="micMessage" role="status"></p>
+              <button type="button" id="connectVoice"></button>
+              <button type="button" id="voiceAI" onclick="coachConsent()"></button>
+              <button type="button" id="keyboardMic" onclick="keyboardMicInput()"></button>
             </div>
           </div>
         </div>
         <p id="coachSub"></p>
         <div id="coachFeed" role="log" aria-live="polite"></div>
         <div id="coachComposer">
+          <div id="dictationHint" hidden></div>
           <div id="coachAttachment" hidden><span></span><button id="removeMaterial" onclick="setMaterial(null)">×</button></div>
           <textarea id="coachInput" maxlength="4000" rows="2"></textarea>
           <div class="sendFloor">

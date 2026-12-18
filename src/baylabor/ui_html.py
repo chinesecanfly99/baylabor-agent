@@ -2415,6 +2415,7 @@ __MOBILE_JS__
 __PUBLIC_CODES_JS__
 __SIDEBAR_JS__
 __PRACTICE_JS__
+__COACH_MIC_JS__
 __SIGNING_JS__
 __CROSS_JS__
 __CASES_JS__
@@ -2449,7 +2450,8 @@ for slot, filename in (("__PALETTE_CSS__", "palette.css"),
                        ("__PERSONAL_JS__", "personal_ai.js"), ("__SIGNING_HTML__", "signing.html"), ("__SIGNING_CSS__", "signing.css"),
                        ("__SIGNING_JS__", "signing.js"), ("__LIBRARY_JS__", "library.js"), ("__GUIDE_JS__", "guide.js"), ("__DECISIONS_JS__", "decisions.js"), ("__CAREERS_JS__", "careers.js"),
                        ("__PRACTICE_HTML__", "practice.html"), ("__PRACTICE_CSS__", "practice.css"),
-                       ("__PRACTICE_JS__", "practice.js"), ("__SIDEBAR_HTML__", "sidebar.html"), ("__SIDEBAR_CSS__", "sidebar.css"),
+                       ("__PRACTICE_JS__", "practice.js"), ("__COACH_MIC_JS__", "coach_mic.js"),
+                       ("__SIDEBAR_HTML__", "sidebar.html"), ("__SIDEBAR_CSS__", "sidebar.css"),
                        ("__PUBLIC_CODES_JS__", "public_codes.js"), ("__SIDEBAR_JS__", "sidebar.js"),
                        ("__MOBILE_JS__", "mobile.js"), ("__STAGE_JS__", "coach_stage.js"), ("__WORKER_CSS__", "experience.css"), ("__WORKER_JS__", "experience.js")):
     CONSOLE_HTML = CONSOLE_HTML.replace(slot, Path(__file__).with_name(filename).read_text(encoding="utf-8"))

@@ -65,3 +65,38 @@
 #studio:before{content:"";pointer-events:none;position:absolute;inset:18px 0 auto;height:clamp(160px,26dvh,246px);background:radial-gradient(ellipse 13% 4% at 50% 89%,#165e5729,transparent 95%)}
 #studio #avatar{position:relative;width:min(100%,400px);margin:auto}
 @media(max-width:520px){#studio:before{height:clamp(155px,22dvh,190px)}}
+#practice #holdCoach,#practice #captionToggle,#practice #connectVoice{background:white;color:var(--voice);min-height:44px;border:1px solid #dce5f2}
+#practice #holdCoach{touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;font-weight:600;min-width:122px}
+#practice #holdCoach *{pointer-events:none}
+#practice #holdCoach.pressed,#practice #connectVoice{background:var(--voice);color:#fff}
+#practice #holdCoach.cancel{background:#c14545}
+#micPrivacy,#micHelp,#dictationHint{font-size:12px;text-align:center;color:var(--copy);padding:3px 16px;line-height:1.6;max-width:480px;margin:0 auto}
+#studio:has(#micHelp:not([hidden])) #micPrivacy{display:none}
+#micMessage{margin:0 auto 7px;max-width:33em;font-size:14px}
+#practice #micHelp button{margin:2px;min-height:42px}
+#callHead,#coachCall:not([open]){display:none}
+#practice #coachCall[open]{display:block;position:fixed;inset:0;background:#f5faff;margin:0;padding:0;width:100%;height:100vh;height:100dvh;max-width:none;max-height:none;border-radius:0;border:0;overflow:auto;overscroll-behavior:contain;color:var(--ink);z-index:120}
+body:has(#coachCall[open]){overflow:hidden}
+#coachCall #studio{display:flex;flex-direction:column;position:relative;align-items:center;justify-content:space-between;min-height:100%;width:100%;margin:0;border-radius:0;padding:calc(76px + env(safe-area-inset-top)) 12px calc(22px + env(safe-area-inset-bottom));box-sizing:border-box;background:radial-gradient(ellipse at 43% 42%,#d4f7eb,transparent 47%),linear-gradient(168deg,#f5fcff,#edf2ff 80%,#f6f8ff)}
+#coachCall #studio:before{display:none}
+#coachCall #callHead{display:grid;text-align:center;gap:6px}
+#callTitle{font-size:18px;letter-spacing:.02em}
+#callClock{font-variant-numeric:tabular-nums;color:var(--muted);font-size:14px}
+#coachCall .studioTop{top:calc(14px + env(safe-area-inset-top));max-width:670px;margin:auto}
+#practice #captionToggle{border-radius:50%;width:40px;min-height:40px;padding:0;border:none}
+#practice #captionToggle[aria-pressed=false]{color:var(--muted);background:transparent}
+#coachCall #studio #avatar,#coachCall #flatBay:not(:empty){height:clamp(140px,35dvh,350px);margin:auto;flex-shrink:0}
+#coachCall #flatBay svg{width:100%}
+#coachCall .callBand{width:min(100%,580px);text-align:center}
+#callCaption{max-height:22dvh;overflow:auto;overflow-wrap:anywhere;padding-inline:16px;line-height:1.6}
+#callUser{color:#50657c;font-size:15px}
+#callReply{color:var(--ink);margin-top:8px;font-size:clamp(18px,4.7vw,23px);font-weight:550}
+#coachCall .speechStatus{font-size:15px;margin:22px auto;color:#355371}
+#coachCall .soundBars{transform:scaleY(calc(1 + var(--level,0)*1.15));transition:transform .12s}
+#coachCall .callButtons{gap:10px;flex-wrap:nowrap}
+#coachCall #studio .callButtons button{min-height:54px;min-width:54px;font-size:15px;border-radius:32px;padding:12px 17px;box-shadow:0 5px 22px #21396410}
+#coachCall #pauseCoach{background:#fff}
+#coachCall #studio #endPractice{background:#d34450;color:white}
+#coachCall #studio #micCoach:disabled{opacity:.55}
+@media(max-width:365px){#coachCall #studio .callButtons button{padding:10px;font-size:14px}}
+@media(max-height:565px){#coachCall #studio{padding-top:50px;padding-bottom:8px}#coachCall #studio #avatar{height:25dvh}#coachCall .speechStatus{margin:8px auto}}

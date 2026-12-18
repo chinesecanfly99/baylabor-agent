@@ -59,6 +59,7 @@ def _feature(path):
         return {"consult": "consult", "consult-with-file": "document", "paycheck-check": "paycheck",
                 "paycheck-check/upload": "paycheck", "coach": "coach", "coach/turn": "coach",
                 "coach/review": "coach_review", "coach/audio": "coach_audio",
+                "coach/transcribe": "coach_transcribe",
                 "career": "career", "signing/check": "signing", "signing/compare": "signing",
                 "signing/cases": "case_search"}.get(path[15:], "worker")
     return "legacy"

@@ -22,6 +22,7 @@ from PIL import Image, ImageOps
 from pydantic import BaseModel, Field, ValidationError
 
 from . import llm_router, operations
+from .coach_speech import speech_router
 from .contract_redliner import parse_uploaded_file_bytes
 from .guardrails import evaluate_guardrails
 from .privacy_vault import EphemeralPrivacyVault
@@ -30,6 +31,7 @@ from .worker_coach import verification_required
 from .worker_guidance import ACTIONS, DOMAIN, FORBIDDEN
 
 router = APIRouter(prefix="/api/v3/worker/coach")
+router.include_router(speech_router)
 LANG = Literal["zh-CN", "zh-HK", "en"]
 _LANGS = ["zh-CN", "zh-HK", "en"]
 _media = BoundedSemaphore(1)
@@ -62,6 +64,7 @@ class Practice(BaseModel):
 
 class Turn(Practice):
     message: str = Field(default="", max_length=4000)
+    interaction: Literal["text", "hold", "call"] = "text"
 
 
 class Speech(BaseModel):
@@ -276,6 +279,8 @@ async def respond(req, message="", source="", kind="", clipped=False, review=Fal
     excerpt = vault.sanitize_and_mask(source)[:1800]
     result = safe
     state = "verify" if hold else "rules"
+    voice = not review and getattr(req, "interaction", "text") in ("call", "hold")
+    spoken = ""
     if req.use_live_llm and not hold and not dossier.get("is_sample_demo") and not req.dossier_id.startswith("demo_"):
         state = "fallback"
         task = (
@@ -289,6 +294,18 @@ async def respond(req, message="", source="", kind="", clipped=False, review=Fal
             "tip: one specific change to the worker's approach. evidence: a relevant document to check. "
             "Keep say and question to one spoken sentence each (at most 35 Chinese characters or 20 words). Never invent facts about the employer."
         )
+        schema = dict.fromkeys(safe, "sentence")
+        if voice:
+            schema["reply"] = "spoken response"
+            task += (
+                " This is a spoken conversation. In reply, answer the latest utterance naturally in one breath. "
+                "Use history to resolve short follow-ups; do not repeat your previous response. "
+                "If speech recognition is ambiguous or the speaker trailed off, ask one short clarifying question. "
+                "No headings or stage directions. At most 45 Chinese characters or 25 English words. "
+            )
+            task += ("Stay in character as HR; react to their request, never coach them in reply."
+                     if req.role == "hr" else
+                     "Speak as their coach to them, briefly acknowledge their concern and suggest one next move.")
         language = {"en": "English", "zh-CN": "Simplified Chinese", "zh-HK": "Hong Kong Traditional Chinese"}[lang]
         system = (
             f"You coach an employee in a workplace negotiation. Answer in {language}. {task} "
@@ -299,7 +316,7 @@ async def respond(req, message="", source="", kind="", clipped=False, review=Fal
             "For unknown dates ask HR to confirm the schedule, without inserting a sample date. "
             "Each field must be one complete, short, plain-text sentence between 5 and 100 characters. "
             "Return only one JSON object with these keys and replace every value with a response: "
-            + json.dumps(dict.fromkeys(safe, "sentence"))
+            + json.dumps(schema)
         )
         data = dict(region=dossier.get("jurisdiction", "UNSET"), style=req.role,
                     history=[x.model_dump() for x in req.history], user=message[:2000], excerpt=excerpt)
@@ -317,8 +334,9 @@ async def respond(req, message="", source="", kind="", clipped=False, review=Fal
             response, mode = await asyncio.wait_for(asyncio.to_thread(
                 llm_router.call_chat_json, system, payload, "flagship" if review else "fast", limit
             ), timeout=limit + .2)
-            if mode == "live" and _valid(response, safe, lang, vault):
-                result, state = response, "live"
+            if mode == "live" and _valid(response, schema, lang, vault):
+                spoken = response.get("reply", "")
+                result, state = {key: response[key] for key in safe}, "live"
         except (TimeoutError, ValueError, TypeError, OSError):
             pass
     # If a conflict surfaced while the provider was running, use only verification guidance.
@@ -327,6 +345,8 @@ async def respond(req, message="", source="", kind="", clipped=False, review=Fal
         result = rules(req, message, source, True, review)
     if review:
         line = result["gap"] + " " + result["better_phrase"]
+    elif spoken and not hold:
+        line = spoken
     elif req.role == "hr" and not hold:
         line = result["question"]
     else:

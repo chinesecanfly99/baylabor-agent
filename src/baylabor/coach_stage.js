@@ -146,13 +146,29 @@ function stageOpen(on){
  }
  scene?.show();
 }
-function populateVoices(){
- const select=byId('voiceList'),old=select.value;
- select.replaceChildren(new Option(tr('系统默认音色','系統預設聲音','Default voice'),''));
- for(const v of synth?.getVoices()||[]){
-  if(v.lang.toLowerCase().startsWith(currentLang==='en'?'en':'zh')||currentLang==='zh-HK'&&v.lang.startsWith('yue'))select.add(new Option(v.name,v.voiceURI));
+// WebKit can list the same installed voice as default, compact and enhanced.
+function coachVoices(lang){
+ const voices=[],names=new Set(),uris=new Set(),target=lang==='en'?'en-us':lang.toLowerCase();
+ const locale=v=>(v.lang||'').toLowerCase().replaceAll('_','-');
+ const score=v=>Number(locale(v)===target)*8+Number(!!v.localService)*4+Number(!!v.default)*2+Number(/enhanced|premium|增强|增強/i.test(v.name));
+ let all=[];
+ try{all=Array.from(synth?.getVoices?.()||[])}catch{}
+ for(const v of all.filter(v=>locale(v).startsWith(lang==='en'?'en':'zh')||lang==='zh-HK'&&locale(v).startsWith('yue')).sort((a,b)=>score(b)-score(a))){
+  const label=(v.name||'').normalize('NFKC').replace(/\s*\((?:enhanced|premium|compact|default|增强版?|增強版?|优质|優質|系统默认|系統預設)\)\s*$/i,'').trim();
+  const name=label.toLowerCase().replace(/[\s·_-]/g,'').replace(/^(婷婷|tingting)$/,'tingting');
+  if(!name||names.has(name)||v.voiceURI&&uris.has(v.voiceURI))continue;
+  names.add(name);uris.add(v.voiceURI);
+  voices.push({id:name,label:name==='tingting'&&lang!=='en'?'婷婷':label,voice:v});
  }
- if([...select.options].some(o=>o.value===old))select.value=old;
+ return voices;
+}
+function populateVoices(){
+ const select=byId('voiceList'),old=select.value,choices=coachVoices(currentLang);
+ select.replaceChildren();
+ if(!choices.length)select.add(new Option(tr('系统默认','系統預設','System default'),''));
+ for(const v of choices)select.add(new Option(v.label,v.id));
+ if(choices.some(o=>o.id===old))select.value=old;
+ select.disabled=choices.length<=1;
 }
 function selectStudio(offer){
  byId('coachSwitch').classList.toggle('selected',!offer);
