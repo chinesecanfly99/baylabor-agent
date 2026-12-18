@@ -109,7 +109,7 @@ def listing(response: Response, thread:str=Query("",pattern="^(?:[a-f0-9]{24})?$
             present={p["id"] for p in data}
             data.extend(p for p in context if p["id"] not in present)
         settings=mod.policy(db)
-        return {"posts":data,"enabled":enabled(),"before":more,
+        return {"posts":data,"enabled":enabled(),"before":more,"instant":settings.instant,
                 "semantic":bool(settings.instant and settings.ai and settings.budget and mod.ready())}
 
 
@@ -174,7 +174,7 @@ def submit(req: Request, story: Story):
 
 def reward_reply(db,uid):
     post=db.execute("SELECT * FROM community WHERE id=?",(uid,)).fetchone()
-    if not post["parent"] or len("".join(c for c in post["situation"] if c.isalnum()))<6:
+    if not post["parent"] or mod.social(post["situation"]) or len("".join(c for c in post["situation"] if c.isalnum()))<6:
         return
     author=db.execute("SELECT owner FROM community WHERE id=?",(post["parent"],)).fetchone()
     if post["parent"] not in EDITORIAL_IDS and (not author or author[0]==post["owner"]):

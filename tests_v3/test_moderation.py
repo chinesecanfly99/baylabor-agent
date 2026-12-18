@@ -65,6 +65,20 @@ def test_local_filter_and_duplicates(space):
     assert "先保留邮件" not in str(admin.get("/api/ops/summary").json())
 
 
+def test_quick_comments_and_non_rewarded_greetings(space):
+    a,b,admin,_=space
+    assert b.get(PUBLIC).json()["instant"]
+    for text in ("你好！","测试一下评论","我来测试一下","Hello everyone!","謝謝分享"):
+        assert reply(a,text).json()["state"]=="visible"
+    assert a.get("/api/v3/worker/community-wallet").json()["bonus"]==0
+    assert reply(a,"请问劳动合同到期公司不续签怎么办？").json()["state"]=="visible"
+    assert reply(a,"你好，请私信我").json()["state"]=="pending"
+    assert len(b.get(PUBLIC).json()["posts"])==6
+    assert admin.post(POLICY,json=dict(instant=False)).status_code==200
+    assert not b.get(PUBLIC).json()["instant"]
+    assert reply(a,"大家好").json()["state"]=="pending"
+
+
 def test_report_mute_appeal_and_restore(space):
     a,b,admin,viewer=space
     uid=reply(a,"建议先保留邮件").json()["id"]

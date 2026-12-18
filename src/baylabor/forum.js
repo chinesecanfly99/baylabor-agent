@@ -7,7 +7,7 @@ const icons={hot:'M4 5h16v12H9l-5 4V5M8 9h8m-8 4h5',saved:'M6 4h12v17l-6-4-6 4z'
 const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"><path d="'+icons[k]+'"/></svg>';
 let posts=[],mine=[],wallet={},enabled=false,lastNews={},selected=Object.keys(topics).includes(url.searchParams.get('topic'))?url.searchParams.get('topic'):'all',page='hot',opened=new Set(),saved=new Set(),hold=false;
 const modal=el('modal'),panel=el('panel'),base='/api/v3/worker/',app='https://baylabor.netlify.app/';
-let toastTimer,semanticAvailable=false;
+let toastTimer,semanticAvailable=false,instantAvailable=false;
 const forumErrors={
  muted:tr('当前身份暂时无法发言，可在我的发布中申诉被隐藏的内容。','暫時無法發言，可在我的發佈中申訴被隱藏的內容。','Posting is restricted. You can still appeal hidden content.'),
  repeated:tr('今天已发送过相同评论，请勿重复提交。','今天已發送過相同回覆。','You already sent this comment today.'),
@@ -290,14 +290,14 @@ async function refresh(){
  try{
   const [a,b,c]=await Promise.all([api('/api/public/community'),api('stories'),api('community-wallet')]);
   loaded=true;unavailable=false;
-  posts=a.posts;beforePost=a.before||'';mine=b.posts;enabled=a.enabled;semanticAvailable=!!a.semantic;wallet=c;
+  posts=a.posts;beforePost=a.before||'';mine=b.posts;enabled=a.enabled;instantAvailable=!!a.instant;semanticAvailable=!!a.semantic;wallet=c;
   el('ask').innerHTML=icon('more')+' '+(enabled?tr('发个问题','發個問題','Ask a question'):tr('写个草稿','撰寫草稿','Draft a question'));
  }catch{unavailable=true;notice(tr('网络暂不可用，显示精选话题','暫時未能連線，顯示精選話題','Offline · editorial topics'))}
  finally{hold=false;render()}
 }
 function writePost(parent='',t=selected,editing=null){
  const replyingTo=parent&&[...starters(),...posts].find(x=>x.id===parent)?.subject;
- const hint=tr('请去掉姓名、公司、电话和案号。只分享有权公开的内容。','請移除姓名、公司、電話及案號。','Remove names, employers and case numbers. Only share your own work.');
+ const hint=tr('新话题和资料由管理员审核后公开。想回复已有讨论，请在原帖下点「写评论」。请隐去身份信息。','新話題和資料由管理員審核後公開。回覆討論請在原帖下點「寫回覆」。請隱去身份。','New topics and attachments need moderator approval. To reply, use Reply on the original post. Remove identifiers.');
  const field=(id,name,n,h=2)=>'<label>'+name+'<textarea id="'+id+'" rows="'+h+'" maxlength="'+n+'"></textarea></label>';
  dialog(parent?tr('说说你的看法','說說你的看法','Reply'):tr('发起讨论','發起討論','Start a discussion'),`${replyingTo?'<div class="replyTo">'+safe(replyingTo)+'</div>':parent?'':'<small>'+hint+'</small>'}<form id="draft">
  ${parent?'':'<select id="topic">'+Object.entries(topics).slice(1).map(([k,v])=>'<option value="'+k+'" '+(t===k?'selected':'')+'>'+v+'</option>').join('')+'</select>'+field('subject',tr('你想问什么？','你想問甚麼？','Your question'),70,1)}
@@ -310,7 +310,9 @@ function writePost(parent='',t=selected,editing=null){
  <label>${tr('体验积分 · 0 为免费，上限 30','體驗積分 · 0 為免費，上限 30','Trial points · 0 for free, max 30')}<input type="number" id="price" min="0" max="30" value="0"></label>
  <label><input id="original" type="checkbox"> ${tr('原创且有权分享，已删除隐私和商业秘密。积分无现金价值。','原創且可分享，已刪除私隱和商業秘密。積分無現金價值。','I own this work and removed confidential information. Points have no cash value.')}</label></details>
  <small id="draftHint">${tr('点「存草稿」会将文字和资料正文保存在此浏览器。共用设备请勿保存。','按「存草稿」會把文字與資料正文儲存在此瀏覽器。共用裝置請勿儲存。','Saving stores your draft and resource text in this browser. Avoid shared devices.')}</small>
- <div id="quickNotice" hidden><small>${tr('发送即同意公开。请隐去姓名、公司和联系方式。草稿仅存本机。','發送即同意公開。請隱去姓名、公司和聯絡方式。草稿僅存本機。','Sending means you agree to publish. Remove names and contact details. Drafts stay on this device.')}</small>
+ <div id="quickNotice" hidden><small>${enabled&&instantAvailable?
+  tr('常见短评自动审核，需核实的内容转人工。发送即同意公开，请隐去身份信息。','常見短評自動審核，需核實的內容轉人工。發送即同意公開，請隱去身份資料。','Common replies are checked automatically. Others go to a moderator. Sending means you agree to publish. Remove identifiers.'):
+  tr('当前需人工审核。发送即同意审核后公开，请隐去身份信息。','現時需人工審核。發送即同意審核後公開，請隱去身份資料。','Replies need manual approval. Sending means you agree to publication after review. Remove identifiers.')}</small>
  ${semanticAvailable?'<label><input type="checkbox" id="allowAI"> '+tr('允许平台将这条评论交给 DeepSeek 辅助审核（可选）','允許平台將此回覆交給 DeepSeek 輔助審核（可選）','Allow DeepSeek to help review this comment (optional)')+'</label>':''}</div>
  <div class="row draftActions"><button id="saveDraft" type="button">${tr('存草稿','存草稿','Save draft')}</button><button type="button" onclick="copyDraft()">${tr('复制草稿','複製草稿','Copy draft')}</button><button type="submit" class="primary">${tr('预览','預覽','Preview')}</button></div></form><div id="preview" hidden></div>`);
  const form=el('draft'),preview=el('preview');
@@ -357,7 +359,7 @@ function writePost(parent='',t=selected,editing=null){
     notice(tr('评论已公开','回覆已公開','Reply published'));
    }else{
     mySection=parent?'replies':'posts';openPage('mine');
-    notice(result.state==='hidden'?tr('评论未公开，可以申请复核。','回覆未公開，可申請覆核。','Not published. You may appeal.'):tr('已提交，可在我的发布查看进度。','已提交，可在我的發佈查看進度。','Submitted. See your posts for updates.'));
+    notice(result.state==='hidden'?tr('评论未公开，可以申请复核。','回覆未公開，可申請覆核。','Not published. You may appeal.'):tr('已提交，等待管理员审核。','已提交，等待管理員審核。','Submitted for moderator review.'));
    }
    if(!clean)notice(tr('已提交，未能移除本机草稿','已提交，未能移除本機草稿','Submitted. Could not remove local draft.'));
   }catch(err){if(form.isConnected)notice(err.message)}
@@ -423,7 +425,7 @@ function walletPage(){
  const w=wallet;
  dialog(tr('交流积分 · 模拟体验','交流積分 · 模擬體驗','Community points · Demo'),`<p>${tr('不收真钱，不能兑换现金。访客积分仅用于当前浏览器，服务重建可能清空记录。','不收費，不能兌現。訪客和示範紀錄可能重設。','No real money or cash value. Guest and demo records may reset.')}</p>
  <div class="notice">${tr('奖励积分','獎勵積分','Rewards')} <b>${w.bonus||0}</b>　${tr('模拟充值','模擬充值','Test credits')} <b>${w.credit||0}</b></div>
- <p>${tr('按北京时间，每日签到 +1。每天首次通过审核且回复他人满 6 个字可得 2 积分。同网络每天最多奖励 3 人。','按北京時間，每日簽到 +1。每日首次審核通過且回覆他人滿 6 字可得 2 分。同網絡每日最多 3 人。','Beijing time. Check in for 1 point. First approved reply to another person with 6 letters or digits earns 2 points, up to 3 people per network daily.')}</p>
+ <p>${tr('按北京时间，每日签到 +1。每天首次通过审核且回复他人满 6 个字可得 2 积分，问候和测试除外。同网络每天最多奖励 3 人。','按北京時間，每日簽到 +1。每日首次審核通過且回覆他人滿 6 字可得 2 分，問候和測試除外。同網絡每日最多 3 人。','Beijing time. Check in for 1 point. First approved reply to another person with 6 letters or digits earns 2 points, up to 3 people per network daily. Greetings and tests are excluded.')}</p>
  <div class="row"><button class="primary" id="checkin" onclick="pointAction('checkin')" ${w.checked?'disabled':''}>${w.checked?tr('已签到','已簽到','Checked in'):tr('今日签到 +1','今日簽到 +1','Check in +1')}</button>
  <button onclick="pointAction('trial')" ${w.trial?'disabled':''}>${tr('模拟充值 +10','模擬充值 +10','Test top-up +10')}</button></div>
  <h3>${tr('作者体验收益','作者體驗收益','Simulated earnings')} · ${w.earned||0}</h3>
