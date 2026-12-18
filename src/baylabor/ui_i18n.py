@@ -457,8 +457,8 @@ function statusLabelI18n(st){
 // 5. Full Static & UI Control Dictionary (ALL 5 Views!)
 const I18N = {
   "zh-CN": {
-    docTitle:"BayLabor Guard 湾劳智核 v3.5 — 个人 AI 劳动权益顾问",
-    uiBrand:"BayLabor Guard 湾劳智核", uiVerPill:"v3.5 个人权益顾问",
+    docTitle:"BayLabor Guard 湾劳智核 v3.6 — 个人 AI 劳动权益顾问",
+    uiBrand:"BayLabor Guard 湾劳智核", uiVerPill:"v3.6 个人权益顾问",
     "tab-advisor":"🛡️ 个人权益顾问", "tab-paycheck":"💰 每月工资体检", "tab-tools":"🗣️ 谈判教练 & Offer对比",
     "tab-knowledge":"📚 公共职业知识", "tab-privacy":"🔐 隐私与提醒",
     lblRegion:"地区", lblLang:"语言", optRegUnset:"未选择", optRegHk:"🇭🇰 香港", optRegPrc:"🇨🇳 内地",
@@ -522,8 +522,8 @@ const I18N = {
     lblRemNotes:"备注（选填）", phRemNotes:"仅个人备忘", btnAddRem:"➕ 添加提醒"
   },
   "zh-HK": {
-    docTitle:"BayLabor Guard 灣勞智核 v3.5 — 個人 AI 勞動權益顧問",
-    uiBrand:"BayLabor Guard 灣勞智核", uiVerPill:"v3.5 個人權益顧問",
+    docTitle:"BayLabor Guard 灣勞智核 v3.6 — 個人 AI 勞動權益顧問",
+    uiBrand:"BayLabor Guard 灣勞智核", uiVerPill:"v3.6 個人權益顧問",
     "tab-advisor":"🛡️ 個人權益顧問", "tab-paycheck":"💰 每月工資體檢", "tab-tools":"🗣️ 談判教練 & Offer對比",
     "tab-knowledge":"📚 公共職業知識", "tab-privacy":"🔐 私隱與提醒",
     lblRegion:"地區", lblLang:"語言", optRegUnset:"未選擇", optRegHk:"🇭🇰 香港", optRegPrc:"🇨🇳 內地",
@@ -587,8 +587,8 @@ const I18N = {
     lblRemNotes:"備註（選填）", phRemNotes:"僅個人備忘", btnAddRem:"➕ 新增提醒"
   },
   "en": {
-    docTitle:"BayLabor Guard v3.5 — Personal AI Labor Rights Advisor",
-    uiBrand:"BayLabor Guard", uiVerPill:"v3.5 Worker Advisor",
+    docTitle:"BayLabor Guard v3.6 — Personal AI Labor Rights Advisor",
+    uiBrand:"BayLabor Guard", uiVerPill:"v3.6 Worker Advisor",
     "tab-advisor":"🛡️ Rights Advisor", "tab-paycheck":"💰 Monthly Paycheck", "tab-tools":"🗣️ Coach & Offer",
     "tab-knowledge":"📚 Public Guides", "tab-privacy":"🔐 Privacy & Alerts",
     lblRegion:"Region", lblLang:"Lang", optRegUnset:"Select", optRegHk:"🇭🇰 Hong Kong", optRegPrc:"🇨🇳 Mainland",
@@ -1237,7 +1237,7 @@ function enLocalizeError(detail){
 
 function localizedToastText(key, arg){
   const map = {
-    new_dossier:        {"zh-CN":"已新建独立个人案卷：" + arg, "zh-HK":"已新建獨立個人案卷：" + arg, "en":"Created new isolated dossier: " + arg},
+    new_dossier:        {"zh-CN":"已开始新对话","zh-HK":"已開始新對話","en":"New chat started"},
     del_dossier:        {"zh-CN":"已删除案卷并清理关联页面状态", "zh-HK":"已刪除案卷並清理關聯頁面狀態", "en":"Deleted dossier and cleared associated UI state"},
     region_switched:    {"zh-CN":"已切换地区，旧地区事实已隔离并使旧测算失效", "zh-HK":"已切換地區，舊地區事實已隔離並使舊測算失效", "en":"Region switched; prior region facts quarantined and stale totals invalidated"},
     lang_switched:      {"zh-CN":"已切换为简体中文（不改变案卷地区与已填内容）", "zh-HK":"已切換為香港繁體（不改變案卷地區及已填內容）", "en":"Switched UI to English (dossier region, data & drafts preserved)"},

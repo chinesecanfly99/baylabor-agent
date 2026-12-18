@@ -1,0 +1,71 @@
+<aside id="panelDossiers" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="drawerBrand" aria-hidden="true" inert>
+  <header class="drawerHead">
+    <div class="brand"><svg width="32" height="32" viewBox="0 0 36 36" aria-hidden="true"><use href="#homeShield"/></svg><span id="drawerBrand"></span></div>
+    <button type="button" class="font-btn" id="quickMenu" aria-haspopup="dialog" aria-label="分享与安装">
+      <svg width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M12 15V3m-5 5 5-5 5 5M5 11H3v8a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-8h-2"/></svg>
+    </button>
+    <button class="roundAction" id="drawerClose" onclick="setDrawer(false)" data-mark="close"></button>
+  </header>
+  <label class="searchBox"><i data-mark="search"></i><input type="search" id="caseFind" autocomplete="off" oninput="renderDossierList();byId('panelDossiers').querySelector('.drawerScroll').scrollTop=0"></label>
+  <div class="drawerScroll">
+  <nav class="nav-tabs">
+    <button class="ntab active" id="tab-advisor" onclick="switchTab('advisor')">🛡️ 个人权益顾问</button>
+    <button class="ntab" id="tab-paycheck" onclick="switchTab('paycheck')">💰 每月工资体检</button>
+    <button class="ntab" id="tab-tools" onclick="switchTab('tools')">🗣️ 谈判教练 &amp; Offer对比</button>
+    <button class="ntab" id="tab-knowledge" onclick="switchTab('knowledge')">📚 公共职业知识</button>
+    <button class="ntab" id="tab-privacy" onclick="switchTab('privacy')">🔐 隐私与提醒</button>
+  </nav>
+    <div class="recentBar"><h2 id="hdDossiers">我的对话</h2>
+      <button class="drawerNew" onclick="startChat()"><i data-mark="compose"></i><span id="btnNewDossier"></span></button>
+    </div>
+    <div class="dos-list" id="dossierList"></div>
+  </div>
+  <div id="caseActions">
+    <button id="caseRename" onclick="renameActiveCase()"></button>
+    <label><input id="caseKeep" type="checkbox" autocomplete="off" onchange="setTextPreference()"><span id="caseKeepLabel"></span></label>
+    <div id="caseLocalNote" hidden></div><span id="dosFootNote" hidden></span>
+  </div>
+  <footer class="drawerFoot">
+    <button id="myProfile" onclick="openPersonal('account')"><span class="bayPhoto"><svg viewBox="0 0 110 106" aria-hidden="true"><use href="#bayMark"/></svg></span><span><b id="profileLabel"></b><small id="profileDetail"></small></span></button>
+    <button class="roundAction" id="mobileCode" data-mark="qr" onclick="openPersonal('qr')"></button>
+    <button class="roundAction" id="myAlerts" onclick="openPersonal('alerts')"><i data-mark="bell"></i><small id="alertCount" hidden></small></button>
+    <button class="roundAction" id="mySettings" data-mark="settings" onclick="openPersonal('settings')"></button>
+  </footer>
+</aside>
+<div id="drawerShield" aria-hidden="true"></div>
+<dialog id="personalSheet" aria-labelledby="sheetTitle">
+  <div class="sheetInner">
+    <header class="drawerHead"><h2 id="sheetTitle"></h2><button id="sheetClose" class="roundAction" onclick="closePersonal()" data-mark="close"></button></header>
+    <section id="sheet-settings" hidden>
+      <div class="settingsGroup">
+        <label><span id="languageLabel"></span><select id="settingLang" onchange="applyUiLang(this.value,true)"><option value="zh-CN">简体中文</option><option value="zh-HK">香港繁體</option><option value="en">English</option></select></label>
+        <div><span id="sizeLabel"></span><button class="font-btn" id="settingFont" onclick="toggleLargeFont()"></button></div>
+        <label><span id="motionLabel"></span><input class="prefSwitch" id="gentleMotion" type="checkbox"></label>
+        <label><span id="buddyLabel"></span><input class="prefSwitch" id="buddyPref" type="checkbox"></label>
+      </div>
+      <button class="drawerLink settingLink" onclick="openPersonal('account')"><i data-mark="account"></i><span id="accessLabel"></span></button>
+      <button class="drawerLink settingLink" onclick="jumpTo('privacy')"><i data-mark="lock"></i><span id="storageLabel"></span></button>
+      <button class="drawerLink settingLink" onclick="closePersonal();setDrawer(false);openShare(byId('view-knowledge').classList.contains('show'))"><i data-mark="share"></i><span id="installLabel"></span></button>
+      <p id="prefHint" class="sheetNote"></p>
+    </section>
+    <section id="sheet-account" hidden>
+      <div class="profileHero"><svg viewBox="0 0 110 106" aria-hidden="true"><use href="#bayMark"/></svg><b id="guestName"></b></div>
+      <p id="loginInfo" class="sheetNote"></p>
+      <div id="signInOptions"></div>
+      <button class="sheetPrimary" id="continueGuest" onclick="closePersonal();setDrawer(false)"></button>
+      <button class="sheetPlain" id="accountPrivacy" onclick="jumpTo('privacy')"></button>
+    </section>
+    <section id="sheet-alerts" hidden>
+      <div id="alertList"></div>
+      <p id="alertsNote" class="sheetNote"></p>
+      <button class="sheetPrimary" id="addAlert" onclick="jumpTo('privacy',true)"></button>
+    </section>
+    <section id="sheet-qr" hidden>
+      <div id="qrPanel"></div>
+      <select id="qrTarget" onchange="paintQr()"></select>
+      <p id="qrDescription" class="sheetNote"></p>
+      <input id="qrURL" readonly aria-label="URL" onclick="this.select()">
+      <button class="sheetPrimary" id="copyQr" onclick="copyPageCode()"></button>
+    </section>
+  </div>
+</dialog>

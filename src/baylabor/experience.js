@@ -5,10 +5,6 @@ let listening=null, guideVisible=true, guideJob='', adEnabled=false, shown=new S
 const text=(id,value)=>{byId(id).textContent=value};
 function choices(d){return {ui_lang:currentLang,use_live_llm:!!d.optIn,defer_guidance:true,guidance_goal:d.goal||"next"}}
 function addChoices(fd,d){for(const [k,v] of Object.entries(choices(d)))fd.set(k,String(v))}
-function toggleHistory(){
- document.body.classList.toggle('history-open');
- if(document.body.classList.contains('history-open'))byId('caseFind').focus();
-}
 function togglePrefs(){
  const p=byId('preferences');p.hidden=!p.hidden;
  byId('moreOptions').setAttribute('aria-expanded',String(!p.hidden));
@@ -36,10 +32,7 @@ function refreshExperience(d){
  ['advisor','paycheck','tools','knowledge','privacy'].forEach((k,i)=>text('tab-'+k,tr(...nav[i])));
  text('uiBrand',tr('湾劳智核','灣勞智核','BayLabor'));
  text('caseView',document.body.classList.contains('case-chat')?tr('显示示例','顯示示例','Show examples'):tr('精简视图','精簡檢視','Focus'));
- text('caseHistoryJump',tr('我的对话','我的對話','History')+'  '+Object.keys(localDossiers).length);
- text('newQuick',tr('＋ 新对话','＋ 新對話','＋ New chat'));
- text('hdDossiers',tr('我的对话','我的對話','My conversations'));
- text('btnNewDossier',tr('＋ 新建','＋ 新增','＋ New'));
+ refreshSidebar();
  text('hdCards',tr('核对结果','核對結果','Check results'));
  text('shareGuide',tr('分享指南 ↗','分享指引 ↗','Share guide ↗'));
  text('knwTitle',tr('职场指南','職場指南','Workplace guides'));
@@ -51,7 +44,6 @@ function refreshExperience(d){
  mobileTexts();
  byId('useAI').disabled=!hasProvider;
  byId('coachAssist').hidden=!hasProvider;
- text('accountLink',tr('登录 ↗','登入 ↗','Sign in ↗'));
  if(!hasProvider){
   byId('useAI').disabled=true;
   text('moreOptions',tr('核对偏好','核對偏好','Options'));
@@ -202,7 +194,7 @@ function dock(){
  const b=byId('buddy');b.style.left=b.style.top='';
  const home=byId('buddyHome');
  const atHome=document.body.classList.contains('blank-case')&&byId('view-advisor').classList.contains('show')&&!document.body.classList.contains('case-chat');
- if(atHome){home.append(b)}else if(b.parentNode!==document.body)document.body.append(b);
+ if(atHome){home.append(b)}else if(b.parentNode!==byId('mainSurface'))byId('mainSurface').append(b);
  b.classList.toggle('rest',!atHome);
 }
 function hop(e){
@@ -219,7 +211,7 @@ function hop(e){
  if(x<4||innerWidth<620||r.width>innerWidth*.65||near?.closest('input,button,a,select,label,textarea')){dock();return}
  const bottomGap=onEdgeSite&&x>innerWidth-245?124:62;
  b.classList.add('rest');b.style.left=x+'px';b.style.top=Math.min(innerHeight-bottomGap,Math.max(70,y))+'px';
- if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+ if(!lowMotion()){
   b.animate([{transform:'translate('+(before.x-x)+'px,'+(before.y-b.offsetTop)+'px)'},{transform:'translateY(-14px) rotate(9deg)',offset:.7},{transform:'none'}],{duration:390,easing:'ease-out'});
  }
 }
@@ -238,14 +230,13 @@ function initExperience(){
      if(next==="logout"){await fetch('/account/logout',{method:'POST',headers:{'X-BayLabor-Signout':'1'}});location.replace('/')}
      else location.assign('/account/start/'+next);
    };
-   document.querySelector(".ctrl-bar").append(field);
+   byId("signInOptions").append(field);
  }
 
  const hero=document.querySelector('.hero'),actions=document.querySelector('.hero-actions');
  byId('panelChat').before(hero);byId('panelChat').after(actions);
  byId('buddyHome').append(byId('buddy'));
  const more=document.createElement('details');more.id='examples';more.innerHTML='<summary id="demoToggle"></summary>';actions.after(more);more.append(byId('demoChips'));
- byId('caseFind').before(Object.assign(document.createElement('button'),{className:'quiet closeHistory',textContent:'✕',onclick:toggleHistory}));
  byId('preferences').prepend(byId('taskFocusSel'));
  byId('useAI').onchange=e=>{const d=localDossiers[activeDossierId];d.optIn=e.target.checked;refreshExperience(d)};
  byId('objective').onchange=e=>localDossiers[activeDossierId].goal=e.target.value;
@@ -258,10 +249,10 @@ function initExperience(){
    return;
   }
   if(e.target.classList.contains('copyDraft'))copyPlainText(e.target.previousElementSibling.textContent);
-  if(document.body.classList.contains('history-open')&&!e.target.closest('#panelDossiers,#caseHistoryJump'))document.body.classList.remove('history-open');
+  if(e.target.closest('#panelDossiers,dialog,#drawerShield')||drawerShown())return;
   hop(e);
  });
- document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.body.classList.remove('history-open');if(!byId('guidePanel').hidden)toggleGuide();stopVoice()}});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]')){setDrawer(false);if(!byId('guidePanel').hidden)toggleGuide();stopVoice()}});
  window.addEventListener('resize',dock);window.addEventListener('scroll',dock,{passive:true});
  dock();
 }

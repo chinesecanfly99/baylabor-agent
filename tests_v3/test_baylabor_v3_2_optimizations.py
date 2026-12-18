@@ -249,8 +249,8 @@ def test_v32_05_multi_candidate_conflict_and_human_withdrawal_labels(client):
 
 def test_v32_06_english_spelled_years_and_english_summary_and_release_health(client):
     h = client.get("/health").json()
-    assert h["version"] == "3.5.0"
-    assert "v3.5" in h["service"]
+    assert h["version"] == "3.6.0"
+    assert "v3.6" in h["service"]
     did = "v32_" + uuid4().hex[:10]
     try:
         r = client.post(

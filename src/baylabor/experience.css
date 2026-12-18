@@ -37,9 +37,6 @@ body:not(.blank-case) .hero>div:not(#buddyHome),body:not(.blank-case) #buddyHome
 .quiet,.soft{padding:8px 11px;background:none;border:0;color:#486660;font-size:13px;border-radius:9px}.quiet:hover,.soft:hover,#caseHistoryJump:hover,#newQuick:hover{background:#e8f3ed}
 .soft{color:var(--teal);background:#f0f7f4;margin:5px 7px 5px 0;font-weight:600}
 #panelChat,#panelCards{width:100%;border:0;background:none;border-radius:0;box-shadow:none;overflow:visible}
-#panelDossiers{display:none;position:fixed;top:0;left:0;width:min(350px,94vw);height:100dvh;overflow:auto;z-index:110;padding:22px;border-radius:0 22px 22px 0;box-shadow:0 10px 0 100vw #152d2a45}
-body.history-open #panelDossiers{display:block}#panelDossiers .panel-hd{padding-right:42px;background:white;font-size:16px}
-.closeHistory{position:absolute;top:28px;right:15px}.dos-item{padding:14px}.dos-list{max-height:60vh}.dos-title{font-size:14px}
 #panelChat .composer{background:none;border:none;padding:0}
 #panelChat .comp-row{background:#fff;box-shadow:0 12px 44px #113d3310,0 3px 7px #12343306;border:1px solid #cddfd7;border-radius:26px;gap:8px;padding:17px;display:flex;flex-wrap:wrap;align-items:center}
 #panelChat .comp-row:focus-within{border-color:#6db3a3;box-shadow:0 12px 40px #0544330f,0 0 0 3px #71cab01c}
@@ -101,7 +98,6 @@ body:not(.blank-case) #examples,body.case-chat #examples,#view-tools.show~#buddy
 .switchStudio button.selected{background:#fff;color:#0c6e5e;box-shadow:0 2px 6px #113e3514;font-weight:bold}
 #avatarHint{position:absolute;top:12px;left:16px;font-size:12px;color:#407566}
 #flatBay svg{width:175px;display:block;margin:auto}
-#panelDossiers .panel-bd{padding-top:18px}
 #panelCards .panel-hd{font-size:16px}
 body:not(.blank-case) #view-advisor .advisor-grid{gap:8px}
 #view-advisor .hero-actions{order:initial}
@@ -148,12 +144,9 @@ html{scroll-padding-block:15px 80px}
  #publicDialog{margin:auto auto 0;width:100vw;max-width:100vw;border-radius:25px 25px 0 0}
  .shareInner{padding:19px 20px max(24px,env(safe-area-inset-bottom))}
  .shareCover svg{max-width:16dvh}
- #panelDossiers{padding:20px 12px calc(40px + env(safe-area-inset-bottom))}
 }
 @media(max-width:430px){
  #regionSel{max-width:80px}
- .topbar:has(#citySel:not([style*="none"])) .brand #uiBrand{display:none}
- .topbar:has(#citySel:not([style*="none"])) .ctrl-bar{max-width:calc(100% - 36px)}
 }
 @media(max-width:364px){.brand #uiBrand{display:none}.nav-tabs{gap:12px}.topbar{justify-content:space-between}}
 /* Leave the lower right corner free for the host's attribution. */

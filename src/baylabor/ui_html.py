@@ -1,4 +1,4 @@
-"""BayLabor Guard (湾劳智核) v3.5 — Worker-First Unified Personal AI Labor Rights Advisor Frontend.
+"""BayLabor Guard (湾劳智核) v3.6 — Worker-First Unified Personal AI Labor Rights Advisor Frontend.
 
 Upgrades in v3.3 (14_湾劳智核v3.3英文及香港繁體体验):
 - Complete full-flow localization across Simplified CN (`zh-CN`), natural Hong Kong Traditional (`zh-HK`),
@@ -42,7 +42,7 @@ _CONSOLE_HTML_TEMPLATE = r"""<!doctype html>
 <link rel="manifest" href="/app/manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="/app/icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/app/icon-180.png">
-<title>BayLabor Guard 湾劳智核 v3.5 — 个人 AI 劳动权益顾问</title>
+<title>BayLabor Guard 湾劳智核 v3.6 — 个人 AI 劳动权益顾问</title>
 <style>
   :root{
     --bg:#f4f7fb; --card:#ffffff; --ink:#0f172a; --muted:#475569; --soft:#64748b; --border:#e2e8f0;
@@ -208,24 +208,27 @@ _CONSOLE_HTML_TEMPLATE = r"""<!doctype html>
     .status-strip{gap:5px}
   }
 __WORKER_CSS__
+__SIDEBAR_CSS__
 </style>
 </head>
 <body>
+__SIDEBAR_HTML__
+<div id="mainSurface">
 <header class="topbar">
+  <div class="leftKit">
+    <div class="jumpKit">
+      <button type="button" id="caseHistoryJump" aria-controls="panelDossiers" aria-expanded="false" data-mark="sidebar" onclick="toggleHistory()"></button>
+      <button type="button" id="newQuick" data-mark="compose" onclick="startChat()"></button>
+    </div>
   <div class="brand">
-    <svg width="33" height="33" viewBox="0 0 36 36" fill="none" aria-hidden="true"><rect x="1" y="1" width="34" height="34" rx="11" fill="#12675E"/><path d="M8 10c1 13 8 18 10 18s10-6 10-18c-5 0-8-2-10-3-2 1-6 3-10 3z" stroke="#cfffe0" stroke-width="2"/><path d="m13 17 4 4 6-7" stroke="white" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <svg id="homeShield" width="33" height="33" viewBox="0 0 36 36" fill="none" aria-hidden="true"><rect x="1" y="1" width="34" height="34" rx="11" fill="#12675E"/><path d="M8 10c1 13 8 18 10 18s10-6 10-18c-5 0-8-2-10-3-2 1-6 3-10 3z" stroke="#cfffe0" stroke-width="2"/><path d="m13 17 4 4 6-7" stroke="white" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
     <span id="uiBrand">BayLabor Guard 湾劳智核</span>
-    <span class="ver-pill" id="uiVerPill">v3.5 个人权益顾问</span>
+    <span class="ver-pill" id="uiVerPill">v3.6 个人权益顾问</span>
   </div>
-  <nav class="nav-tabs">
-    <button class="ntab active" id="tab-advisor" onclick="switchTab('advisor')">🛡️ 个人权益顾问</button>
-    <button class="ntab" id="tab-paycheck" onclick="switchTab('paycheck')">💰 每月工资体检</button>
-    <button class="ntab" id="tab-tools" onclick="switchTab('tools')">🗣️ 谈判教练 &amp; Offer对比</button>
-    <button class="ntab" id="tab-knowledge" onclick="switchTab('knowledge')">📚 公共职业知识</button>
-    <button class="ntab" id="tab-privacy" onclick="switchTab('privacy')">🔐 隐私与提醒</button>
-  </nav>
+  </div>
   <div class="ctrl-bar">
-    <div class="ctrl-grp">
+    <div class="ctrl-grp locationChoice">
+      <select id="compactArea" class="top-sel" onchange="pickArea(this.value)"></select>
       <span class="ctrl-lbl" id="lblRegion">地区</span>
       <select class="top-sel" id="regionSel" onchange="onRegionChange()">
         <option value="UNSET" id="optRegUnset">未选择</option>
@@ -240,7 +243,7 @@ __WORKER_CSS__
         <option value="杭州">杭州</option>
       </select>
     </div>
-    <div class="ctrl-grp">
+    <div class="ctrl-grp langChoice"><span id="langShort" aria-hidden="true"></span>
       <span class="ctrl-lbl" id="lblLang">语言</span>
       <select class="top-sel" id="langSel" onchange="applyUiLang(this.value)">
         <option value="zh-CN">简体</option>
@@ -248,11 +251,8 @@ __WORKER_CSS__
         <option value="en">English</option>
       </select>
     </div>
-    <button class="font-btn" id="btnLargeFont" onclick="toggleLargeFont()">A+ 大字</button>
-    <a id="accountLink" class="font-btn" href="https://baylabor-guard-oc-ss-1139.onrender.com/" hidden>登录 ↗</a>
-    <button type="button" class="font-btn" id="quickMenu" aria-haspopup="dialog" aria-label="分享与安装">
-      <svg width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M12 15V3m-5 5 5-5 5 5M5 11H3v8a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-8h-2"/></svg>
-    </button>
+
+    <button class="font-btn" id="btnLargeFont" type="button" onclick="toggleLargeFont()">A+ 大字</button>
   </div>
 </header>
 <dialog id="publicDialog" aria-labelledby="shareTitle">
@@ -295,10 +295,8 @@ __WORKER_CSS__
     </section>
 
     <div class="status-strip">
-      <button class="quiet" id="newQuick" onclick="createNewDossier()"></button>
       <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
         <button class="btn btn-ghost btn-sm" id="caseView" onclick="toggleCaseView()">轻对话</button>
-        <button class="btn btn-ghost btn-sm" id="caseHistoryJump" onclick="toggleHistory()">切换对话</button>
         <span class="pill p-teal" id="stripDossier">当前案卷：wrk_main_1</span>
         <span class="pill p-blue" id="stripRegion">地区：未选择</span>
         <span class="pill p-gray" id="stripPolicy">规则版本：待选定地区</span>
@@ -309,26 +307,6 @@ __WORKER_CSS__
     </div>
 
     <div class="advisor-grid">
-      <!-- Dossier Rail (order:3 on mobile) -->
-      <aside class="panel" id="panelDossiers">
-        <div class="panel-hd">
-          <span id="hdDossiers">🗂️ 个人案卷</span>
-          <button class="btn btn-teal btn-sm" id="btnNewDossier" onclick="createNewDossier()">➕ 新案卷</button>
-        </div>
-        <div class="panel-bd">
-          <input type="search" id="caseFind" class="inp" style="margin-bottom:8px;min-width:0" oninput="renderDossierList()">
-          <div class="dos-list" id="dossierList"></div>
-          <div id="caseActions">
-            <button class="btn btn-ghost btn-sm" id="caseRename" onclick="renameActiveCase()">重命名</button>
-            <label style="font-size:12px"><input id="caseKeep" type="checkbox" autocomplete="off" onchange="setTextPreference()"> <span id="caseKeepLabel"></span></label>
-          </div>
-          <div id="caseLocalNote"></div>
-          <div style="margin-top:8px;padding-top:7px;border-top:1px dashed var(--border);font-size:11px;color:var(--soft)" id="dosFootNote">
-            文本、上传、追问、确认与导出均绑定同一案卷；切换地区会自动隔离旧事实并使旧测算失效。
-          </div>
-        </div>
-      </aside>
-
       <!-- Chat + Upload Column (order:1 on mobile) -->
       <section class="panel" id="panelChat">
         <div class="panel-hd">
@@ -679,7 +657,8 @@ __WORKER_CSS__
 <button id="guideAI" class="quiet" onclick="helpWithAI()"></button>
 </aside>
 <button id="showBuddy" class="quiet" onclick="returnBuddy()" hidden></button>
-<div class="toast" id="toast"></div>
+</div>
+<div class="toast" id="toast" role="status"></div>
 
 <script>
 let currentLang = "zh-CN";
@@ -729,7 +708,8 @@ function parkCase(){
 function activateCase(d){
   if(!caseIsActive(d)){ stopVoice(); stopSpeaking(); parkCase(); }
   activeDossierId=d.dossier_id;
-  document.body.classList.remove("history-open");
+  d.lastVisit=Date.now();
+  setDrawer(false);
   const tmp=d.draft || {};
   const fields=tmp.fields || initialFieldValues;
   for(const el of formFields) el.value=fields[el.id] ?? initialFieldValues[el.id];
@@ -756,7 +736,7 @@ function storeText(d){
         currentLang==="zh-HK" ? hkReply(m.responseData,m.rawText) : m.rawText)
     }));
     localStorage.setItem(transcriptPrefix+d.localKey,JSON.stringify({
-      title:dossierDisplayTitle(d),messages
+      title:dossierDisplayTitle(d),messages,lastVisit:d.lastVisit||Date.now()
     }));
   } catch(e){ d.keepText=false; storageNotice(); }
 }
@@ -783,6 +763,7 @@ function loadLocalTexts(){
         if(!x || !Array.isArray(x.messages) || typeof x.title!=="string") continue;
         const d=ensureLocalDossier(freshCaseId());
         d.localKey=k.slice(transcriptPrefix.length);
+        d.lastVisit=Number.isFinite(x.lastVisit)?x.lastVisit:0;
         d.keepText=true;d.readback=true;d.title=x.title.slice(0,80);
         d.messages=x.messages.filter(m=>m && typeof m.text==="string" && ["user","assistant"].includes(m.role))
           .map(m=>({role:m.role,rawText:m.text,savedText:m.text}));
@@ -821,7 +802,7 @@ function updateCaseLabels(){
   byId("caseKeepLabel").textContent=caseText("本机保留本案对话文字","在此裝置保留本案對話文字","Keep this chat on this device");
   byId("caseLocalNote").textContent=caseText("对话文字单独保存。关页后仅可回看，核算需重新提交资料。","對話文字另行儲存。關頁後只供重溫，核算須重新提交資料。","Saved text is for review only after reloading. Resubmit facts for a new calculation.");
   byId("caseRename").textContent=caseText("重命名","重新命名","Rename");
-  byId("caseHistoryJump").textContent=caseText("切换对话","切換對話","Chats")+" ("+Object.keys(localDossiers).length+")";
+  refreshSidebar();
   byId("caseLocalNote").hidden=!d.keepText;
   byId("caseBanner").hidden=!d.readback;
   byId("caseBanner").textContent=caseText("下方旧对话仅供回看。新问题使用独立案卷，核算前请重新提供事实。","以下舊對話只供重溫。新問題使用獨立個案，核算前請重新提供資料。","Saved messages are for review. New messages use a fresh case. Please provide the facts again.");
@@ -931,7 +912,8 @@ function dossierDisplayTitle(d){
   if(d.titleKey === "demo_con_prc") return currentLang==="en" ? "Demo: Pre-Sign Contract Check" : L("个人合同体检示例");
   if(d.titleKey === "demo_conflict") return currentLang==="en" ? "Demo: Evidence Conflict Pause" : L("凭证冲突拦截示例");
   if(d.titleKey === "demo_pay_sz") return currentLang==="en" ? "Demo: Shenzhen Oct-Nov Paycheck" : L("深圳10-11月工资体检示例");
-  return currentLang==="en" ? "Personal Labor Rights Dossier" : L("个人劳动权益案卷");
+  const ordinal=Object.keys(localDossiers).indexOf(d.dossier_id)+1;
+  return caseText("新对话","新對話","New chat")+" "+ordinal;
 }
 
 function renderDossierList(){
@@ -944,19 +926,7 @@ function renderDossierList(){
         d.messages.some(m=>String(m.rawText||"").toLowerCase().includes(needle));
   });
   if(!ids.length){mount.textContent=caseText("没有匹配的对话","沒有符合的對話","No matching conversations");return;}
-  const turnLbl = currentLang==="en" ? " turns" : L(" 轮");
-  const delTitle = currentLang==="en" ? "Delete this dossier" : L("删除此案卷");
-  mount.innerHTML = ids.map(id => {
-    const d = localDossiers[id];
-    const rTag = d.jurisdiction === "HK" ? (currentLang==="en" ? "🇭🇰 HK" : "🇭🇰 香港")
-      : (d.jurisdiction === "PRC" ? ("🇨🇳 " + cityLabel(d.city || "深圳")) : (currentLang==="en" ? "Region unset" : L("待选地区")));
-    const sTag = (d.keepText ? "☆ " : "") + (d.isSampleDemo ? "🧪 " : "");
-    return `<div class="dos-item ${id===activeDossierId?'active':''}" onclick="selectDossier('${esc(id)}')">
-      <div class="dos-title">${sTag}${esc(dossierDisplayTitle(d))}</div>
-      <div class="dos-meta"><span>${esc(rTag)} · v${d.dossierVersion||1}</span><span>${d.messages.length}${esc(turnLbl)}</span></div>
-      ${Object.keys(localDossiers).length>1 || d.keepText ? `<button class="dos-del" title="${esc(delTitle)}" onclick="event.stopPropagation();deleteOneDossier('${esc(id)}')">×</button>` : ''}
-    </div>`;
-  }).join("");
+  drawRecent(mount,ids);
 }
 
 function syncHeaderWithDossier(){
@@ -971,6 +941,7 @@ function syncHeaderWithDossier(){
   } else {
     cSel.style.display = "none";
   }
+  syncArea();
   const rLabel = regionDisplay(d.jurisdiction, d.city);
   document.getElementById("stripDossier").textContent = (currentLang==="en" ? "Dossier: " : L("案卷：")) + d.dossier_id + " (v" + (d.dossierVersion||1) + ")";
   document.getElementById("stripRegion").textContent = (currentLang==="en" ? "Region: " : L("地区：")) + rLabel;
@@ -1029,7 +1000,7 @@ function createNewDossier(customId, titleKeyOrText, isCustomTitle){
   activateCase(d);
   if(!customId){
     if(matchMedia("(max-width:1024px)").matches) byId("panelChat").scrollIntoView({block:"start"});
-    showToastKey("new_dossier", nid);
+    showToastKey("new_dossier");
   }
   return d;
 }
@@ -1038,6 +1009,7 @@ async function selectDossier(id){
   const d=localDossiers[id];
   if(!d) return;
   if(caseIsActive(d)){
+    setDrawer(false);
     if(matchMedia("(max-width:1024px)").matches) byId("panelChat").scrollIntoView({block:"start"});
     return;
   }
@@ -1194,20 +1166,25 @@ function toggleLargeFont(){
   const on = document.body.classList.contains("large-font");
   const btn = document.getElementById("btnLargeFont");
   btn.classList.toggle("on", on);
+  btn.setAttribute("aria-pressed",String(on));
+  refreshSidebar();
   btn.textContent = on ? I18N[currentLang].btnLargeFontOn : I18N[currentLang].btnLargeFontOff;
 }
 
 function switchTab(name){
   stopVoice();
-  document.body.classList.remove('history-open');
+  const prior=document.querySelector('.view.show')?.id.slice(5);
+  const fromDrawer=drawerShown();setDrawer(false);
   if(name==='knowledge')loadGuidePage();
   ["advisor","paycheck","tools","knowledge","privacy"].forEach(t => {
     document.getElementById("view-"+t).classList.toggle("show", t===name);
     document.getElementById("tab-"+t).classList.toggle("active", t===name);
+    byId("tab-"+t).setAttribute("aria-current",String(t===name));
   });
   syncHeaderWithDossier();
   if(!byId("guidePanel").hidden) guideContext();
   window.scrollTo(0,0);
+  if(!fromDrawer)animateTab(prior,name);
   stageOpen(name==='tools'&&byId('coachSwitch').classList.contains('selected'));
   dock();
 }
@@ -2440,6 +2417,7 @@ function reminderCategoryLabel(cat){
 }
 
 function renderReminders(d){
+  refreshAlerts();
   const isEn = currentLang === "en";
   const mount = document.getElementById("reminderListMount");
   const list = d.reminders || [];
@@ -2474,11 +2452,13 @@ function copyPlainText(txt){
 __STAGE_JS__
 __WORKER_JS__
 __MOBILE_JS__
+__PUBLIC_CODES_JS__
+__SIDEBAR_JS__
 renderPublicKnowledgeBody();
 loadLocalTexts();
 createNewDossier(activeDossierId);
 applyUiLang("zh-CN",true);
-initExperience();initStudio();refreshExperience(localDossiers[activeDossierId]);startMobile();
+initExperience();initStudio();initSidebar();refreshExperience(localDossiers[activeDossierId]);startMobile();
 if(location.pathname.replace(/\/$/,"")==="/guides")switchTab("knowledge");
 </script>
 </body>
@@ -2487,5 +2467,7 @@ if(location.pathname.replace(/\/$/,"")==="/guides")switchTab("knowledge");
 
 CONSOLE_HTML = _CONSOLE_HTML_TEMPLATE.replace("__UI_I18N_JS__", UI_I18N_JS)
 
-for slot, filename in (("__MOBILE_JS__", "mobile.js"), ("__STAGE_JS__", "coach_stage.js"), ("__WORKER_CSS__", "experience.css"), ("__WORKER_JS__", "experience.js")):
+for slot, filename in (("__SIDEBAR_HTML__", "sidebar.html"), ("__SIDEBAR_CSS__", "sidebar.css"),
+                       ("__PUBLIC_CODES_JS__", "public_codes.js"), ("__SIDEBAR_JS__", "sidebar.js"),
+                       ("__MOBILE_JS__", "mobile.js"), ("__STAGE_JS__", "coach_stage.js"), ("__WORKER_CSS__", "experience.css"), ("__WORKER_JS__", "experience.js")):
     CONSOLE_HTML = CONSOLE_HTML.replace(slot, Path(__file__).with_name(filename).read_text(encoding="utf-8"))

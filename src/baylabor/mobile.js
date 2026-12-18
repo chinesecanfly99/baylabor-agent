@@ -81,7 +81,7 @@ async function connectWorker(){
      if(meta.ready!==true)throw Error('unavailable');
      hasProvider=meta.model===true;
      lastReady=Date.now();
-     if(meta.auth)byId('accountLink').hidden=false;
+     edgeAuth=meta.auth===true;refreshSidebar();
      refreshExperience(localDossiers[activeDossierId]);
      byId('connectNotice').hidden=true;
      return;
@@ -109,7 +109,7 @@ async function workerFetch(url,options={}){
 }
 function startMobile(){
  document.body.classList.toggle('in-wechat',isWeChat);
- byId('quickMenu').onclick=()=>openShare(byId('view-knowledge').classList.contains('show'));
+ byId('quickMenu').onclick=()=>{setDrawer(false);openShare(byId('view-knowledge').classList.contains('show'))};
  byId('publicDialog').addEventListener('click',e=>{if(e.target===byId('publicDialog'))closeShare()});
  byId('installNow').onclick=async()=>{
   if(!pendingInstall)return;
@@ -124,6 +124,7 @@ function startMobile(){
   navigator.serviceWorker.register('/sw.js',{scope:'/',updateViaCache:'none'}).catch(()=>{});
  }
  if(location.hash==='#paycheck')switchTab('paycheck');
- if(location.hash==='#coach')switchTab('tools');
+ if(location.hash==='#coach'||location.hash==='#offer'){switchTab('tools');selectStudio(location.hash==='#offer')}
+ if(location.hash==='#reminders')jumpTo('privacy',true);
  mobileTexts();refreshNetwork();
 }
