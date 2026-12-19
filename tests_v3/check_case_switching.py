@@ -252,13 +252,32 @@ def main():
         mobile.tap('.drawerNew')
         mobile.tap('#caseHistoryJump')
         check('custom_title_kept',titles.all_text_contents()==['New chat 1','Named thread'])
+        def shelf_colors(tab, nav):
+            return tab.evaluate("""nav => ['body','main','#shelf','#shelfSymbol','#shelfAction',
+                    '#shelfTabs [aria-pressed=true] span', nav+' button.on'].map(selector=>{
+                const style=getComputedStyle(document.querySelector(selector))
+                return [style.backgroundColor,style.backgroundImage,style.color]
+            })""",nav)
+
+        p.set_viewport_size({'width':1440,'height':970})
+        p.goto('https://test.invalid/community')
+        p.locator('#rail button').nth(1).click()
+        desktop_saved = shelf_colors(p, '#rail')
+        p.locator('#rail button').nth(2).click()
+        check('desktop_saved_and_posts_colors', desktop_saved == shelf_colors(p, '#rail'))
         mobile.goto('https://test.invalid/community')
         mobile.locator('.act button:nth-child(2)').first.tap()
         mobile.locator('#bottom button').nth(1).tap()
         check('saved_view',mobile.locator('.savedItem').count()==1 and not mobile.is_visible('#banner'))
+        mobile_saved = shelf_colors(mobile, '#bottom')
+        if os.getenv("BAY_FORUM_SHOTS"):
+            mobile.screenshot(path=str(Path(os.environ["BAY_FORUM_SHOTS"])/"saved.png"))
         mobile.fill('#shelfSearch','unmatched-needle')
         check('saved_search',mobile.locator('.savedItem').count()==0)
         mobile.locator('#bottom button').nth(2).tap()
+        check('mobile_saved_and_posts_colors', mobile_saved == shelf_colors(mobile, '#bottom'))
+        if os.getenv("BAY_FORUM_SHOTS"):
+            mobile.screenshot(path=str(Path(os.environ["BAY_FORUM_SHOTS"])/"posts.png"))
         mobile.tap('#shelfAction')
         mobile.fill('#subject','LOCAL TEST DRAFT')
         mobile.fill('#situation','Private test situation')

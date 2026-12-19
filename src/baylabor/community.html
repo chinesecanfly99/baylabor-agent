@@ -78,9 +78,6 @@ dialog details{margin:14px 0}dialog a{display:block;margin:10px 0}
 .privateView #banner,.privateView #tabs,.privateView #topics,.privateView aside{display:none}
 .privateView .frame{max-width:965px;grid-template-columns:185px minmax(0,1fr)}
 #shelf{padding:25px 23px 0;border-bottom:1px solid var(--line);--accent:var(--link);--wash:var(--selected);background:linear-gradient(120deg,#e8efff,#f7f8ff 85%)}
-body:has(#shelf.saved:not([hidden])) :is(#rail,#bottom) button.on{color:var(--success)}
-body:has(#shelf.saved:not([hidden])) #rail button.on{background:var(--success-soft)}
-#shelf.saved{--accent:#11695d;--wash:#d8f3e6;background:linear-gradient(120deg,#e1f7ed,#f3fcf7 75%,#f8fffb)}
 .shelfTop,#shelfSymbol,#shelfAction,#shelfSearchBox,#shelfTabs,#shelfTabs button,.ownMeta,.ownActions,.ownActions button{display:flex;align-items:center}
 .shelfTop{gap:10px}
 #shelfSymbol{color:var(--accent);background:var(--wash);justify-content:center;border-radius:14px;width:41px;height:41px}
@@ -89,8 +86,8 @@ body:has(#shelf.saved:not([hidden])) #rail button.on{background:var(--success-so
 #shelfAction{margin-left:auto;color:white;background:var(--accent);font-size:14px;gap:6px;padding:10px 16px}
 #shelfAction svg{width:18px;height:18px}
 #shelfHint{font-size:14px;color:var(--muted);margin:13px 0 15px}
-#shelfSearchBox{gap:9px;border:1px solid #cfe5dc;border-radius:15px;padding:0 13px;background:white;margin-bottom:9px}
-#shelfSearchBox:focus-within{border-color:#1b8a70}
+#shelfSearchBox{gap:9px;border:1px solid var(--line);border-radius:15px;padding:0 13px;background:white;margin-bottom:9px}
+#shelfSearchBox:focus-within{border-color:var(--focus)}
 #shelfSearchBox svg{width:19px;height:19px;color:#7e837f}
 #shelfSearch{background:none;outline:0;border:0;min-width:0;flex:1;font-size:16px;padding:10px 0}
 #shelfSearch::placeholder{font-size:14px;color:var(--soft)}
@@ -102,8 +99,7 @@ body:has(#shelf.saved:not([hidden])) #rail button.on{background:var(--success-so
 .emptyShelf{text-align:center;padding:75px 23px 105px}
 .emptyShelf strong{font-size:19px;display:block}
 .emptyShelf p{font-size:14px;color:var(--soft);max-width:290px;margin:10px auto 18px}
-.emptyShelf button,.ownActions button:first-child{background:#e9f6f2;color:#075f51;font-weight:580;padding:10px 16px;font-size:14px;gap:5px}
-#shelf.mine~#feed :is(.ownActions button:first-child,.emptyShelf button){background:var(--tint);color:var(--link)}
+.emptyShelf button,.ownActions button:first-child{background:var(--tint);color:var(--link);font-weight:580;padding:10px 16px;font-size:14px;gap:5px}
 .savedItem,.ownRow{border-bottom:1px solid var(--line);padding:19px 23px;overflow-wrap:anywhere}
 .savedItem{display:flex;align-items:start;gap:9px}
 .savedRead{padding:0;min-width:0;flex:1;text-align:left;border-radius:5px;overflow-wrap:anywhere}
