@@ -40,17 +40,16 @@ function refreshExperience(d){
  text('hdCards',tr('核对结果','核對結果','Check results'));
  text('shareGuide',tr('分享 ↗','分享 ↗','Share ↗'));
  text('knwTitle',tr('职场论坛','職場論壇','Workplace community'));
- text('btnAttach',tr('上传文件','上載文件','Attach'));
+ control('btnAttach','attach',tr('上传文件','上載文件','Attach'),false);
  paintAttachment();
  paintDictation();
- text('moreOptions',d.optIn?tr('AI 辅助已开','AI 輔助已開','AI on'):tr('AI 辅助','AI 輔助','AI options'));
+ control('moreOptions','adjust',d.optIn?tr('核对偏好，AI 已开','核對偏好，AI 已開','Options, AI on'):tr('核对偏好','核對偏好','Options'),false);
  text('aiText',tr('每轮最多 6 次模型规划调用。脱敏后的问题、材料摘录、演练和核查摘要会发给模型服务商，可能产生费用。请先删除个人标识。','每輪最多 6 次模型規劃呼叫。遮蔽後的問題、履歷和文件節錄、近期演練及核對摘要可能傳送給模型供應商。請先移除個人資料。','Up to 6 planning calls per turn may send masked questions, CV and document excerpts, recent practice and check summaries to the model provider. Remove personal details first.'));
  mobileTexts();
  byId('useAI').disabled=!hasProvider;
  byId('coachAssist').hidden=!hasProvider;
  if(!hasProvider){
   byId('useAI').disabled=true;
-  text('moreOptions',tr('核对偏好','核對偏好','Options'));
   text('aiText',tr('当前为基础核对。可在「隐私与提醒」连接个人模型。','目前為基本核對。可在「私隱與提醒」連接個人模型。','Basic mode. Connect your model under Privacy.'));
   byId('coachAssist').hidden=true;
  }
@@ -156,11 +155,15 @@ function paintDictation(){
  bar.hidden=!c;
  button.setAttribute('aria-pressed',String(!!c));
  paintAttachment();
- text('voice',!c?tr('语音','語音','Dictate'):recording?tr('停止','停止','Stop'):tr('取消','取消','Cancel'));
+ control('voice',!c?'mic':recording?'end':'close',!c?tr('语音听写','語音聽寫','Dictate'):recording?tr('结束听写','結束聽寫','Finish dictation'):tr('取消','取消','Cancel'),false);
+ button.dataset.phase=c?.phase||'idle';
+ text('draftPreview',c?.preview||'');byId('draftPreview').hidden=!c?.preview;
  if(!c){text('draftStatus','');return}
  byId('discardVoice').hidden=!recording;
- text('discardVoice',tr('取消','取消','Cancel'));
- text('draftStatus',recording?tr('正在听写，停顿后填入草稿','正在聽寫，停頓後填入草稿','Listening · pause to fill the draft'):micStatus(c,c.phase));
+ control('discardVoice','close',tr('放弃听写','放棄聽寫','Discard dictation'),false);
+ const status=c.heard?tr('可以继续说，点方块结束','可以繼續講，按方塊結束','Keep speaking or tap the square to finish'):tr('正在听，文字只填入草稿','正在聽，文字只填入草稿','Listening · draft only');
+ text('draftStatus',recording?status:micStatus(c,c.phase));
+ text('draftPrivacy',c.pcm?tr('本站转写，不保存录音','本站轉寫，不保存錄音','Site transcription · recording not saved'):tr('使用设备语音服务','使用裝置語音服務','Using device recognition'));
 }
 function stopDictation(){
  const c=listening;listening=null;
@@ -180,11 +183,7 @@ function dictate(){
   showToast(tr('这里无法录音，请用键盘麦克风听写。','這裡無法錄音，請用鍵盤咪高峰聽寫。','Use your keyboard microphone to dictate here.'));
   byId('chatInput').focus();return;
  }
- const notice=pcm?
-  tr('本站将转写这段语音，不保存录音。文字只填入草稿，确认后再发送。请避免说出个人资料。','本站會轉寫這段語音，不保存錄音。文字只填入草稿，確認後再傳送。請避免讀出個人資料。','This site transcribes audio into your draft without saving the recording. Avoid personal details. Review before sending.'):
-  tr('浏览器可能通过外部语音服务转写。请勿说出个人资料。文字只填入草稿，确认后再发送。','瀏覽器可能透過外部語音服務轉寫。請勿讀出個人資料。文字只會加入草稿。','Your browser may send audio to a speech service. Avoid personal details. Review the draft before sending.');
- if(!confirm(notice))return;
- const c=listening={id:activeDossierId,kind:'draft',phase:'connecting'};
+ const c=listening={id:activeDossierId,kind:'draft',pcm,phase:'connecting'};
  paintDictation();
  if(pcm)startPCM(c);else startNativeMic(c);
 }

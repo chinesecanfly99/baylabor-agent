@@ -756,6 +756,7 @@ function workerOffer(dep, hk){
             : "The offer of "+money(a)+" "+detail+". Ask whether it includes final wages, unused leave and bonuses.";
 }
 function hkReply(data,raw){
+  if(data?.caseRecap)return data.caseRecap;
   const dep = (data?.cards || []).find(c=>c.card_type==="departure_rights")?.data;
   const demo = data?.is_sample_demo ? "【示例資料】只供示範。\n\n" : "";
   const contract=(data?.cards||[]).find(c=>c.card_type==="contract_check")?.data;
@@ -775,7 +776,7 @@ function hkReply(data,raw){
     const n = (data.pending_conflicts || data.cards?.[0]?.data?.conflicts || []).length;
     return demo+"有 "+n+" 項資料不一致，已暫停估算、談判練習及匯出正式報告。請按糧單或銀行紀錄核對各個數值，再確認採用哪一項。你也可以先下載補交資料清單。";
   }
-  if(dep && workerOffer(dep,true)){
+  if(dep && workerOffer(dep,true) && !data?.caseNotes){
     const changed = dep.fact_change_diff ? "已按最新資料重新核對。":"";
     const wage = dep.facts_with_provenance?.monthly_wage;
     const source = wage?.source==="confirmed_by_user" ? "本次採用你選定的月薪 "+enFmtMoney(dep.currency,wage.value)+"。" : "";
@@ -1004,6 +1005,12 @@ function enHighestMissing(dep){
 }
 
 function enTranslateQuestion(q, dep){
+  if(/「N2」/.test(q)) return "Does N2 mean 2N or N+2? You can also paste the original offer.";
+  if(/目前是协商阶段/.test(q)) return "Are you still negotiating or have you received a dismissal notice?";
+  if(/已记下月薪/.test(q)) return "Was your 12-month average gross pay the same as the monthly rate you gave me? If different, please share the average.";
+  if(/您当年大约还有几天/.test(q)) return "How many days of statutory paid annual leave remain this year?";
+  if(/请补充您的准确入职日期（/.test(q)) return "What was your hire date?";
+  if(/请补充您的准确最后工作日（/.test(q)) return "What was your last day at work?";
   if(/话术|更委婉|合同其余/.test(q)) return "Would you like help wording a question for HR, or do you have more of the contract to check?";
   if(/受雇月数|累计受雇/.test(q)) return "How many months have you worked for this employer? Please also check your pay records.";
   if(/非全薪病假|浮动佣金/.test(q)) return "Did your pay include allowances, commissions or unpaid leave in the last 12 months?";
@@ -1031,6 +1038,7 @@ function enTranslateQuestion(q, dep){
 }
 
 function enBuildAssistantReply(data){
+  if(data?.caseRecap)return data.caseRecap;
   if(!data) return "";
   // If backend already returned a full English reply (e.g., from Codex's backend), use it directly!
   if(data.assistant_reply && isMostlyEnglish(data.assistant_reply)) return data.assistant_reply;
@@ -1073,6 +1081,7 @@ function enBuildAssistantReply(data){
   const depCard = (data.cards || []).find(c => c.card_type === "departure_rights");
   if(depCard && depCard.data){
     const dep = depCard.data;
+    if(data.caseNotes)parts.push(data.caseNotes);
     if(dep.fact_change_diff){
       parts.push("🔄 **Updated with your latest information.**");
     }
@@ -1094,7 +1103,8 @@ function enBuildAssistantReply(data){
     } else {
       parts.push(`**Current Status (${statusLabelI18n(dep.overall_status)})**: ${enWhatWeCanJudge(dep)}`);
     }
-    parts.push(`🎯 **Check first**: ${enHighestMissing(dep)}`);
+    const question=data.caseNotes&&data.prioritized_questions?.[0];
+    parts.push("🎯 **Check first**  "+(question?enTranslateQuestion(question,dep):enHighestMissing(dep)));
     return parts.join("\n\n");
   }
   const conCard = (data.cards || []).find(c => c.card_type === "contract_check");

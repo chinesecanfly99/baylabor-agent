@@ -338,6 +338,12 @@ async def respond(req, message="", source="", kind="", clipped=False, review=Fal
                        "HR attitude: "+req.drill.style+". Adapt to the last request. Do not claim the employer "
                        "agreed. In a review name a missed issue from these excerpts, if any. Never credit a "
                        "simulated HR promise as a real outcome.")
+        elif dossier.get("jurisdiction") == "PRC" and dossier.get("last_departure_check"):
+            from .departure_context import planning_context
+
+            data["prior_case"] = planning_context(dossier.get("facts", {}))
+            system += (" Use prior_case only as unverified context for this worker's current case. "
+                       "A provided field is known. Do not ask again or infer an undisclosed amount.")
         # Limit both response waiting time and provider socket time. Never retry a paid request.
         payload = vault.wrap_untrusted(vault.sanitize_and_mask(json.dumps(data, ensure_ascii=False)))
         limit = 7 if review else 3

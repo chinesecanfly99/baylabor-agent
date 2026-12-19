@@ -369,11 +369,15 @@ def _extract_worker_numbers(text: str) -> dict[str, Any]:
             out["avg_wage_12m"] = v
 
     # 4. Stated monthly wage — verb and currency are SEPARATE optional groups (fixes A3 "月薪是 HKD 22,000"!)
-    m_wage = re.search(
-        r"(?:合同月薪|月薪|基本工资|基本工資|底薪|月工资|月工資|每月工资|薪资|薪資|基本薪金|monthly\s+(?:salary|wage|pay)|salary)\s*(?:实际是|實際是|其实是|其實是|更正为|更正為|改为|改為|应为|應為|[:：=]|约为|大约为|大约|约|大约是|是|为|is actually|should be|is|was|of|at)?\s*(?:HKD|HK\$|RMB|CNY|¥|￥|\$|港幣|港币|港元|人民幣|人民币)?\s*([一二两兩三四五六七八九十\d,]+(?:\.\d+)?)\s*(万|萬)?",
+    wage_matches = re.finditer(
+        r"(?:合同月薪|月薪(?:工[资資]|薪[资資])?|每月(?:的)?工[资資]|月工[资資]薪水|基本工资|基本工資|底薪|月工资|月工資|每月工资|薪资|薪資|基本薪金|monthly\s+(?:salary|wage|pay)|salary)\s*(?:实际是|實際是|其实是|其實是|更正为|更正為|改为|改為|应为|應為|[:：=]|约为|大约为|大约|约|大约是|是|为|is actually|should be|is|was|of|at)?\s*(?:HKD|HK\$|RMB|CNY|¥|￥|\$|港幣|港币|港元|人民幣|人民币)?\s*([一二两兩三四五六七八九十\d,]+(?:\.\d+)?)\s*(万|萬)?",
         text,
         re.IGNORECASE,
     )
+    # "平均月薪" and "average monthly salary" must not overwrite a stated monthly rate.
+    m_wage = next((m for m in wage_matches
+                   if not (m_avg and m_avg.start() <= m.start() < m_avg.end())
+                   and not re.search(r"(?:平均|average)\s*$", text[:m.start()], re.I)), None)
     if m_wage and not re.match(r"\s*(?:per\s+year|a\s+year|annually|/year|p\.a\.)", text[m_wage.end():], re.I) and not re.search(
             r"\b(?:annual|yearly|annualised|annualized)\s+(?:base\s+)?$", text[max(0,m_wage.start()-24):m_wage.start()],re.I):
         v = _parse_cn_or_digit_money(m_wage.group(1), bool(m_wage.group(2)))
@@ -551,6 +555,8 @@ def _compute_prc_departure_rights(
     offer_amt = facts.get("company_offer_amount")
     leave_days = facts.get("unused_annual_leave_days")
     dismissal_nature = facts.get("dismissal_nature")
+    initiator = facts.get("departure_initiator")
+    unclear_offer = facts.get("separation_offer") == "N2"
     dismissal_retracted = bool(facts.get("_dismissal_retracted"))
     contract_st = facts.get("written_contract_status")
 
@@ -616,12 +622,13 @@ def _compute_prc_departure_rights(
     proactive_discoveries: list[dict[str, Any]] = []
     unknown_facts: list[str] = []
 
-    if not hire_str or not term_str:
-        unknown_facts.append("准确入职日期与最后工作日（用于精确计算工龄进位及 1 年劳动仲裁时效）")
+    missing_dates = "与".join(label for label, value in (("入职日期", hire_str), ("最后工作日", term_str)) if not value)
+    if missing_dates:
+        unknown_facts.append(f"准确{missing_dates}（用于精确计算工龄进位及 1 年劳动仲裁时效）")
     if not city:
         unknown_facts.append("具体工作城市（用于核对当地社平工资 3 倍封顶与最低工资标准）")
     if not dismissal_nature or dismissal_nature in ("mutual_agreement_proposed", "unverified_hypothetical"):
-        unknown_facts.append("本次离职的发起方、是否已收到书面解除通知或已签署协议，以及是否涉及单方无故辞退")
+        unknown_facts.append(("本次离职的发起方、" if not initiator else "")+"是否已收到书面解除通知或已签署协议，以及是否涉及单方无故辞退")
     elif dismissal_nature == "unilateral_illegal" and facts_sources.get("dismissal_nature") == "user_input":
         unknown_facts.append("公司单方无合法依据解除的书面通知、聊天记录或合法谈话证据（目前仅依据本人陈述）")
     if not wage_is_12m:
@@ -761,6 +768,9 @@ def _compute_prc_departure_rights(
         )
     )
 
+    if initiator and dismissal_nature=="mutual_agreement_proposed":
+        dismissal_detail="已记录提出方。请核实协商是否已经签署，以及最终的条款。"
+
     proactive_discoveries.extend([
         {
             "key": "dismissal_legality",
@@ -857,7 +867,7 @@ def _compute_prc_departure_rights(
         else (
             f"过去 12 个月完整应发平均工资（含奖金津贴不含报销，直接决定每一倍 N/2N 的基数是否高于 {ref_wage_str}）"
             if not wage_is_12m
-            else "准确入职/离职日期与书面解除凭证（决定工龄进位、1 年仲裁时效及法律定性）"
+            else (f"准确{missing_dates}与书面解除凭证" if missing_dates else "书面解除凭证和结算明细")
         )
     )
 
@@ -865,12 +875,26 @@ def _compute_prc_departure_rights(
     prioritized_questions: list[str] = []
     if not dismissal_nature or dismissal_nature == "mutual_agreement_proposed":
         prioritized_questions.append("这是公司先提出的协商方案、还是已发出书面解除通知？报价里是否明确包含未休年假与当月未结工资？")
-    if not wage_is_12m:
+    if initiator and (not dismissal_nature or dismissal_nature=="mutual_agreement_proposed"):
+        highest_missing="目前是协商阶段，还是已经收到单方解除通知？"
+        prioritized_questions[:]=[highest_missing]
+    if unclear_offer:
+        question="你说的「N2」是 2N 还是 N+2？可以直接回复原写法，或贴出公司方案。"
+        unknown_facts.insert(0,question)
+        if re.search(r"n\s*2",story,re.I):
+            highest_missing=question
+            prioritized_questions.insert(0,question)
+    if not wage_is_12m and stated_wage:
+        average_question = f"已记下月薪 {ref_wage_str}。过去 12 个月的税前应发平均工资和它相同吗？若不同，请补充平均数。"
+        if not prioritized_questions:
+            highest_missing = average_question
+        prioritized_questions.append(average_question)
+    elif not wage_is_12m:
         prioritized_questions.append(f"过去 12 个月您的税前「应发平均月薪」（含奖金/固定津贴，不含报销）是否高于 {ref_wage_str}？另外当年还有几天未休法定年假？")
     elif leave_days is None:
-        prioritized_questions.append("您当年大约还有几天未休法定带薪年休假？以及准确的入职日期与预计最后工作日是哪天？")
-    elif not hire_str or not term_str:
-        prioritized_questions.append("请补充您的准确入职日期和最后工作日（YYYY-MM-DD），以便核对精确工龄进位与 1 年劳动仲裁时效。")
+        prioritized_questions.append("您当年大约还有几天未休法定带薪年休假？")
+    elif missing_dates:
+        prioritized_questions.append(f"请补充您的准确{missing_dates}（YYYY-MM-DD），以便核对工龄。")
     elif dismissal_nature == "unilateral_illegal" and facts_sources.get("dismissal_nature") == "user_input":
         prioritized_questions.append("关于单方辞退，您目前是否已留存书面解除通知、微信/邮件记录或合法谈话录音？")
 
@@ -1359,6 +1383,9 @@ _FACT_HUMAN_LABELS = {
     "termination_date": "最后工作日/离职日期",
     "tenure_years": "工作年限",
     "tenure_months": "工作总月数",
+    "departure_initiator": "离职发起方",
+    "separation_offer": "公司方案写法",
+    "reported_reason": "陈述的岗位变动原因",
     "monthly_wage": "月薪基数",
     "avg_wage_12m": "过去 12 个月平均应发月薪",
     "company_offer_amount": "公司离职报价",
@@ -2075,6 +2102,11 @@ def run_worker_consultation(req: WorkerConsultRequest) -> dict[str, Any]:
     base_flat = {k: v["value"] for k, v in facts_map.items() if isinstance(v, dict) and v.get("value") is not None}
     masked_eff_msg = vault.sanitize_and_mask(eff_msg)
     newly_parsed = _extract_worker_numbers(eff_msg)
+    if active_juris == "PRC":
+        from .departure_context import supplement_facts
+
+        previous_check = dossier.get("last_departure_check") or {}
+        newly_parsed.update(supplement_facts(masked_eff_msg, base_flat, newly_parsed, previous_check))
 
     # A new personal correction can invalidate a prior choice just like a new
     # document. Never treat replay of a pending message as a second correction.
@@ -2105,6 +2137,9 @@ def run_worker_consultation(req: WorkerConsultRequest) -> dict[str, Any]:
         merged_overrides.pop("dismissal_nature", None)
         confirmation_records.pop("dismissal_nature", None)
         base_flat["_dismissal_retracted"] = True
+        for mapping in (base_flat, facts_map, narrative_facts):
+            for key in ("departure_initiator", "separation_offer", "reported_reason"):
+                mapping.pop(key, None)
         newly_added_labels.append("更正/撤回此前辞退陈述（原解除定性与 2N 估算已作废）")
 
     # Handle replacing multi-sequence HK 468 comparison with a single corrected sequence (B12 & J15 fix!)

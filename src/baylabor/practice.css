@@ -95,36 +95,14 @@
 #micHelp #clipInfo{font-size:12px;line-height:1.6;padding:6px 8px}
 #micHelp button{background:white}
 #micMessage{overflow-wrap:anywhere}
-@media(max-width:650px){
- #practice .sendFloor,#composerButtons{gap:5px}
- #practice .sendFloor button{font-size:13px;padding:8px 1px;gap:3px}
- #practice .sendFloor button svg{width:16px;height:16px}
-}
-@media(max-width:494px){
- #practice .sendFloor{grid-template-columns:1.07fr 2.07fr 1.07fr}
- #practice .sendFloor button svg{display:none}
- #practice .sendFloor button{font-size:13px}
-}
-@media(max-width:380px){
- #practice .sendFloor,#composerButtons{gap:3px}
- #practice .sendFloor button{font-size:12px}
- #practice #coachComposer{padding:8px}
-}
-@media(max-width:340px){
- #practice .sendFloor button{font-size:11.5px}
-}
-@media(max-width:494px){
- html:lang(en) #practice .sendFloor #attachCoach span{display:none}
- html:lang(en) #practice .sendFloor #attachCoach:after{content:'Attach'}
-}
-@media(max-width:400px){
- html:lang(en) #practice #composerButtons button span{display:none}
- html:lang(en) #composerButtons #holdCoach:after{content:'Hold'}
- html:lang(en) #composerButtons #holdCoach.pressed:after{content:'Release'}
- html:lang(en) #composerButtons #holdCoach.cancel:after{content:'Cancel'}
- html:lang(en) #composerButtons #holdCoach[aria-busy="true"]:after{content:'Working'}
- html:lang(en) #composerButtons #micCoach:after{content:'Call'}
-}
+#practice .sendFloor{gap:8px;grid-template-columns:1fr 2fr 1fr}
+#practice .sendFloor button,#practice #composerButtons button{align-self:center;justify-self:center;min-width:44px;min-height:44px;width:100%;max-width:76px;padding:0;border-radius:16px;display:inline-flex;align-items:center;justify-content:center}
+#practice .sendFloor button[hidden]{display:none}
+#practice .sendFloor button svg{width:23px;height:23px;pointer-events:none}
+#practice #coachAssist[aria-pressed=true]{color:#146249;background:#ddf5eb}
+#practice #gestureHint{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.5}
+#practice #holdCoach.pressed svg{transform:scale(1.1)}
+@media(max-width:380px){#practice .sendFloor,#composerButtons{gap:5px}#practice #coachComposer{padding:8px}}
 #micMessage{margin:0 auto 7px;max-width:33em;font-size:14px}
 #practice #micHelp button{margin:2px;min-height:42px}
 #callHead,#coachCall:not([open]){display:none}

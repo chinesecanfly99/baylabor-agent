@@ -1,5 +1,8 @@
 // One microphone owner. End each listening turn before playing audio to avoid feedback.
 const voiceIcons={
+ adjust:'M3 7h4m4 0h10M3 17h10m4 0h4M7 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M13 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
+ close:'M6 6l12 12M18 6 6 18',
+ ai:'M10 3c.9 6 1.7 7.1 8 8-6.3.9-7.1 2-8 9-.9-7-1.7-8.1-8-9 6.3-.9 7.1-2 8-8ZM19 2v5m-2.5-2.5h5M19 16v5m-2.5-2.5h5',
  call:'M6.2 3.3c.6-.3 1.5-.2 1.9.5l2 4a1.6 1.6 0 0 1-.3 1.8l-1.4 1.5a15.3 15.3 0 0 0 4.6 4.6l1.5-1.4a1.6 1.6 0 0 1 1.8-.3l4 2c.7.4.8 1.3.5 1.9l-1 2.1c-.6 1.2-2.4 1.3-3.8.9A19 19 0 0 1 3.1 8c-.4-1.4-.3-3.2.9-3.8z',
  hangup:'M3.5 15.5a2 2 0 0 1-1-3.4 15 15 0 0 1 19 0 2 2 0 0 1-1 3.4l-3 .8c-1 .2-1.7-.5-1.7-1.4v-1.6a13 13 0 0 0-7.6 0v1.6c0 .9-.7 1.6-1.7 1.4z',
  sound:'M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8M19 5q7 7 0 14',
@@ -44,7 +47,7 @@ function repaintVoice(){
  byId('readAloud').setAttribute('aria-pressed',String(voiceOn));
  const call=phone?.kind==='call';
  const speak=call&&['connecting','decoding','thinking'].includes(phase)?tr('请稍候','請稍候','One moment'):playingLine&&call?tr('我来说','我來講','My turn'):phone?.failed?tr('重试','重試','Retry'):phone?.paused?tr('继续说','繼續講','Resume'):call?tr('说完了','講完了','Send now'):tr('语音对话','語音對話','Voice call');
- control('micCoach',!call?'call':!phone.paused&&!playingLine?'wave':'mic',speak);
+ control('micCoach',!call?'call':!phone.paused&&!playingLine?'wave':'mic',speak,call);
  byId('micCoach').disabled=!!busy||!!phone&&!phone.paused&&(!call||!playingLine&&phase!=='listening');
  const pause=byId('pauseCoach');pause.hidden=!call||phone.paused;
  control('pauseCoach','pause',tr('暂停','暫停','Pause'),false);
@@ -180,8 +183,10 @@ function stageLabels(){
  labelButton('moreVoice',tr('声音设置','聲音設定','Voice settings'));
  labelButton('removeMaterial',tr('移除材料','移除文件','Remove file'));
  const d=activePractice();if(!d)return;
- text('coachAssist',d.optIn?tr('AI 已开','AI 已開','AI on'):tr('启用 AI','啟用 AI','Use AI'));
- control('attachCoach','attach',tr('图片或文档','圖片或文件','Image or file'));
+ control('coachAssist','ai',d.optIn?tr('AI 已开','AI 已開','AI on'):tr('启用 AI','啟用 AI','Use AI'),false);
+ byId('coachAssist').setAttribute('aria-pressed',String(!!d.optIn));
+ text('gestureHint',tr('按住麦克风说话，松开发送。点电话连续对话。','按住咪高峰講話，放開傳送。按電話連續對話。','Hold the mic to speak and release to send. Tap the phone for a call.'));
+ control('attachCoach','attach',tr('图片或文档','圖片或文件','Image or file'),false);
  control('btnCoachSend','send',tr('发送','傳送','Send'));
  byId('coachInput').placeholder=tr('贴上 HR 的原话，或说说你想争取什么…','貼上 HR 原話，或講低你想爭取甚麼…','Paste what HR said or tell me your goal…');
  text('materialHelp',tr('截图、照片、文字 PDF、DOCX、TXT · 5 MB 内 · 请先遮住个人信息','截圖、相片、文字 PDF、DOCX、TXT · 5 MB 內 · 請遮蓋個人資料','PNG, JPG, text PDF, DOCX, TXT · up to 5 MB · remove personal details'));

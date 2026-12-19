@@ -33,7 +33,8 @@ Object.defineProperty(window,'speechSynthesis',{value:{
 def exercise(p, api):
     errors, posts = [], []
     p.on("pageerror", lambda e: errors.append(str(e)))
-    p.on("dialog", lambda dialog: dialog.accept())
+    dialogs=[]
+    p.on("dialog",lambda dialog:(dialogs.append(dialog.type),dialog.accept()))
     p.add_init_script(DEVICE)
 
     def route(r):
@@ -62,17 +63,25 @@ def exercise(p, api):
         p.tap("#voice")
         assert p.evaluate("window.mic?.lang") == expected, (errors, p.evaluate("[!!listening,usesPCM(),!!Recognition]"))
         p.evaluate("mic.emit('overtime')")
-        assert p.input_value("#chatInput") == "draft overtime"
+        assert p.input_value("#chatInput")=="draft" and p.is_visible("#draftPreview")
+        p.evaluate("""() => {
+          const first=[{transcript:'overtime'}],next=[{transcript:'today'}];
+          first.isFinal=next.isFinal=true;
+          mic.onresult({results:[first,next]});
+          mic.onend();
+        }""")
+        expected_words = "draft overtime today" if language=="en" else "draft overtimetoday"
+        assert p.input_value("#chatInput")==expected_words
         assert p.is_hidden("#draftVoice") and p.evaluate("mic.aborted")
         p.tap("#voice")
         p.tap("#discardVoice")
         p.evaluate("mic.emit('cancelled')")
-        assert p.input_value("#chatInput") == "draft overtime"
+        assert p.input_value("#chatInput")==expected_words and not dialogs
     p.tap("#voice")
     p.tap("#newQuick")
     p.evaluate("mic.emit('late')")
     assert p.input_value("#chatInput") == "" and not posts
-    print("Dictation: three languages, cancel, late result isolation and no auto-send")
+    print("Dictation: three languages, continuation, no dialog, cancellation and no auto-send")
 
     p.set_input_files("#workerFileInput", {"name": "private.png", "mimeType": "image/png",
                                            "buffer": b"SYNTHETIC_IMAGE"})

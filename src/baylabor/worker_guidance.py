@@ -44,6 +44,14 @@ ACTIONS = {
         ("先确认谁提出了离职", "书面通知、谈话记录与邮件日期", "为避免理解有误，请书面确认由哪一方提出解除、提出的原因和拟生效日期。"),
         ("先確認由誰提出終止僱傭", "書面通知、會面紀錄及電郵日期", "為免誤解，請書面確認由哪一方提出終止僱傭、原因及擬生效日期。"),
         ("Establish who initiated the separation", "Written notice and dated messages about the decision", "Could you confirm in writing who proposed ending the employment, the reason and the intended effective date?")],
+    "written_terms": [
+        ("确认解除方式和时间", "协商方案或解除通知原文", "请问现在是协商阶段，还是公司已决定解除？能否提供书面说明、理由和生效日期？"),
+        ("確認終止方式及日期", "協商方案或終止通知原文", "請問目前是協商階段，還是公司已決定終止僱傭？可否提供書面說明、理由及生效日期？"),
+        ("Check the status and timing", "Proposal or written notice", "Are we discussing a proposal or has a decision been made? Could you share the reason and effective date in writing?")],
+    "offer_terms": [
+        ("核对公司方案的原话", "公司发来的方案或聊天记录", "能否书面列出补偿方案的计算公式、工资基数及各项金额？"),
+        ("核對公司方案的原文", "公司提供的方案或對話紀錄", "可否書面列明補償方案的計算公式、薪金基數及各項金額？"),
+        ("Clarify the offer in writing", "Offer or messages", "Could you list the formula, pay basis and itemised amounts in the proposed settlement?")],
     "settlement": [
         ("先拆开核对离职方案", "书面方案、工资流水和未休年假记录", "请提供书面结算明细，分开列出工资、未休年假及其他项目，并注明各项计算依据。"),
         ("逐項核對離職方案", "書面方案、出糧紀錄及未放年假結餘", "麻煩提供書面結算明細，分開列明薪金、未放年假及其他項目，並註明計算依據。"),
@@ -83,6 +91,10 @@ def choose_action(kind, data, known, message):
         return "hours"
     if re.search("扣款|少发|少發|扣薪|deduct|underpa", message, re.I):
         return "deduction"
+    if data.get("facts_with_provenance",{}).get("separation_offer",{}).get("value")=="N2" and re.search(r"n\s*2",message,re.I):
+        return "offer_terms"
+    if "departure_initiator" in known and "dismissal_nature" not in known:
+        return "written_terms"
     return "settlement" if "dismissal_nature" in known else "notice"
 
 
@@ -119,11 +131,14 @@ def supplement(res, req, paycheck=False):
     if (state.get("human_review_hold") or state.get("active_conflicts") or state.get("pending_task")
             or data.get("field_conflicts") or any(x.get("field_conflicts") for x in state.get("monthly_paychecks", {}).values())):
         return res
-    if not paycheck and not req.file_text and not DOMAIN.search(message) and not (
-            state.get("facts") and re.search(r"继续|繼續|补充|補充|改成|确认|確認|这样|這樣|follow.up|instead|what next|\d", message, re.I)):
+    followup = bool(state.get("facts")) and (
+        re.search(r"继续|繼續|补充|補充|改成|确认|確認|这样|這樣|follow.up|instead|what next|\d", message, re.I)
+        or (kind == "departure_rights" and re.search("提出|解除", message))
+    )
+    if not paycheck and not req.file_text and not DOMAIN.search(message) and not followup:
         return res
-    known = sorted(set(state.get("facts", {})) & {"monthly_wage", "service_years", "hire_date", "termination_date",
-                   "dismissal_nature", "offered_amount", "unused_leave_days", "notice_given"})
+    known = sorted(set(state.get("facts", {})) & {"monthly_wage", "avg_wage_12m", "tenure_years", "tenure_months", "departure_initiator", "hire_date", "termination_date",
+                   "dismissal_nature", "company_offer_amount", "unused_annual_leave_days", "notice_given"})
     key = choose_action(kind, data, known, message)
     if kind=="orientation" or (kind=="departure_rights" and req.use_live_llm and not known):
         key="orientation"
@@ -161,6 +176,7 @@ def supplement(res, req, paycheck=False):
         "Choose exactly one next tool from contract, paycheck, coach, offer, resume, evidence. "
         "Use contract for ambiguous clauses, paycheck for pay records, offer for job tradeoffs, resume for job search, "
         "coach to practice a reply, evidence for collecting proof. If region is unknown, offer only region-neutral steps. "
+        "Treat facts_present as already supplied. Do not ask for them again. "
         "First answer the actual workplace concern in plain language. Don't assume dismissal or unpaid wages. "
         "reason: explain why the specified evidence matters for this check and what to compare. "
         "For goal evidence focus on the missing record; for negotiation focus on a neutral written clarification. "

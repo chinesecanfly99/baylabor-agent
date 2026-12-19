@@ -43,12 +43,19 @@ body:not(.blank-case) .hero>div:not(#buddyHome),body:not(.blank-case) #buddyHome
 body.blank-case #panelChat #chatInput{min-height:96px}
 #chatInput::placeholder{color:var(--soft)}
 #btnAttach,#voice,#moreOptions{display:inline-flex;align-items:center;justify-content:center;gap:7px;background:var(--control);border:0;border-radius:14px;font-weight:500;color:var(--copy);font-size:13px;padding:9px 13px;min-height:41px}
-#btnAttach:before,#voice:before,#moreOptions:before,.hero-actions button:before{content:"";width:17px;height:17px;background:currentColor;mask:var(--ico) center/contain no-repeat}
-#btnAttach:before,#voice:before,#moreOptions:before{color:var(--accent)}
-#voice[aria-pressed=true]{background-color:var(--voice-soft);color:var(--voice)}
-#voice[aria-pressed=true]:before{background-color:currentColor}
+.hero-actions button:before{content:"";width:17px;height:17px;background:currentColor;mask:var(--ico) center/contain no-repeat}
+#panelChat .comp-row :is(#btnAttach,#voice,#moreOptions){box-sizing:border-box;flex:0 0 44px;height:44px;min-height:44px;padding:0;border-radius:50%;color:var(--copy);touch-action:manipulation}
+#panelChat .comp-row button svg{width:22px;height:22px;pointer-events:none}
+#panelChat .comp-row #voice{background:var(--voice-soft);color:var(--voice)}
+#panelChat .comp-row #voice[aria-pressed=true]{background:#b63148;color:white}
+#panelChat .comp-row #voice[data-phase=listening] svg{fill:currentColor}
+#panelChat .comp-row #moreOptions[aria-expanded=true]{color:var(--action);background:#e6eeff}
+#draftVoice{flex-wrap:wrap}
+#draftVoice #draftPrivacy{display:block;color:var(--muted);font-size:12px}
+#draftPreview{flex-basis:100%;order:3;color:var(--ink);text-align:left;max-height:6em;overflow:auto;overflow-wrap:anywhere}
 #draftVoice:not([hidden]){display:flex;justify-content:center;align-items:center;gap:8px;margin-top:8px;font-size:13px;line-height:1.5;color:var(--voice);text-align:center}
-#discardVoice{border:0;background:transparent;color:var(--ink);padding:9px 8px;flex-shrink:0;cursor:pointer}
+#discardVoice{width:44px;height:44px;border-radius:50%;border:0;background:var(--control);color:var(--ink);padding:10px;flex-shrink:0;cursor:pointer}
+#discardVoice svg{display:block;width:100%;height:100%}
 #imageCheck:not([hidden]){display:grid;gap:8px;background:var(--control);border-radius:16px;padding:12px;margin-bottom:8px;text-align:left;color:var(--copy);font-size:13px;line-height:1.6}
 #imageDraft{width:100%;box-sizing:border-box;padding:10px;background:white;border:1px solid #dbe3ee;border-radius:12px;resize:vertical;font-size:16px;line-height:1.55;color:var(--ink)}
 #btnSend{border-radius:16px;margin-left:auto;font-size:15px;padding:12px 22px;background:var(--action);color:white;box-shadow:0 3px 9px #245bdc26;border:0}
@@ -95,7 +102,7 @@ body:not(.blank-case) .hero-actions{display:none}
 #panelCards .rcard,.card{padding:13px}.msg{font-size:14px;padding:11px 13px}.chat-feed,body.case-chat .chat-feed{max-height:43dvh}
 #guidePanel{bottom:58px;right:4vw}#avatar{height:184px}#stageControls>*{font-size:12px;max-width:130px}
 }
-@media(max-width:399px){#btnAttach:before,#voice:before,#moreOptions:before{display:none}.hero-actions button.hbtn{font-size:12px;padding:9px 8px}#btnLargeFont{font-size:11px}}
+@media(max-width:399px){.hero-actions button.hbtn{font-size:12px;padding:9px 8px}#btnLargeFont{font-size:11px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 #buddyHome{display:grid;place-items:center;position:relative}
@@ -113,9 +120,6 @@ body:not(.blank-case) #examples,body.case-chat #examples,#view-tools.show~#buddy
 body:not(.blank-case) #view-advisor .advisor-grid{gap:8px}
 #view-advisor .hero-actions{order:initial}
 #coachModeBadge{max-width:100%;white-space:normal;overflow-wrap:anywhere}
-#btnAttach{--accent:var(--action);--ico:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20d%3D%22M21%2011.5%2012%2020a6%206%200%201%201-8.5-8.5L13%202.5a4%204%200%201%201%205.6%205.6L9.5%2017a2%202%200%201%201-2.8-2.8L15%206%22/%3E%3C/svg%3E")}
-#voice{--accent:var(--voice);--ico:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20d%3D%22M9%205a3%203%200%201%201%206%200v7a3%203%200%201%201-6%200z%20M5%2011a7%207%200%200%200%2014%200%20M12%2018v4%22/%3E%3C/svg%3E")}
-#moreOptions{--accent:#6d4a99;--ico:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20d%3D%22M10%205q1%208%208%208-7%201-8%208-1-7-8-8%207%200%208-8z%20M19%202v6M16%205h6%22/%3E%3C/svg%3E")}
 #heroBtnDep{--accent:#b87520;--ico:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20d%3D%22M3%206h18v14H3z%20M9%206V3h6v3%20M3%2011q9%204%2018%200%20M12%2011v4%22/%3E%3C/svg%3E")}
 #heroBtnCon{--accent:var(--action);--ico:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20d%3D%22M5%202h10l4%204v16H5z%20M14%202v5h5M9%2011h6m-6%204h5%22/%3E%3C/svg%3E")}
 #heroBtnPay{--accent:var(--voice);--ico:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20d%3D%22M4%205h16v15H4a2%202%200%200%201-2-2V6q0-2%202-2L16%202%20M21%2010h-6q-3%202%200%205h6z%22/%3E%3C/svg%3E")}

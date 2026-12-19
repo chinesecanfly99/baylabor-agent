@@ -41,7 +41,7 @@ function micStatus(c,phase){
  if(phase==='decoding')return c.slow?tr('正在转写，首次识别可能稍慢…','正在轉寫，首次辨識可能較慢…','Still transcribing. The first turn can take longer…'):tr('正在识别…','正在辨識…','Transcribing…');
  if(phase==='listening'){
   if(c.kind==='hold')return c.cancel?tr('松开取消','放開取消','Release to cancel'):tr('松开发送 · 上滑取消','放開傳送 · 上滑取消','Release to send · slide up to cancel');
-  return c.heard?tr('在听，停顿后自动发送','聽緊，停頓後自動傳送','Listening · pause to send'):tr('轮到你了，直接说就好','到你了，直接講就好','Your turn · just speak');
+  return c.heard?tr('可以接着说，或点「说完了」','可以繼續講，或按「講完了」','Keep speaking or tap Send now'):tr('轮到你了，直接说就好','到你了，直接講就好','Your turn · just speak');
  }
  return '';
 }
@@ -49,14 +49,15 @@ function paintCall(d,busy){
  const c=phone,call=c?.kind==='call',hold=byId('holdCoach');
  hold.hidden=call;hold.disabled=!!busy||c?.phase==='decoding'&&c.kind==='hold';
  hold.setAttribute('aria-busy',String(c?.kind==='hold'&&c.phase==='decoding'));
- control('holdCoach','mic',c?.kind==='hold'&&c.phase==='decoding'?tr('转写中','轉寫中','Working'):c?.kind==='hold'?tr('松开发送','放開傳送','Release to send'):tr('按住说话','按住講話','Hold to talk'));
+ control('holdCoach','mic',c?.kind==='hold'&&c.phase==='decoding'?tr('转写中','轉寫中','Working'):c?.kind==='hold'?tr('松开发送','放開傳送','Release to send'):tr('按住说话','按住講話','Hold to talk'),false);
  hold.classList.toggle('pressed',c?.kind==='hold'&&c.phase!=='decoding');
  hold.classList.toggle('cancel',!!c?.cancel);
  const holding=c?.kind==='hold';
+ byId('gestureHint').hidden=!!c;
  byId('holdStatus').hidden=!holding;
  if(holding)text('holdStatus',micStatus(c,c.phase));
  byId('voiceAI').hidden=hasProvider||!!d.drill?.sample||!!d.isSampleDemo;
- text('voiceAI',tr('连接 AI','連接 AI','Link AI'));
+ control('voiceAI','ai',tr('连接 AI','連接 AI','Link AI'),false);
  byId('captionToggle').hidden=!call;
  const caption=byId('callCaption'),wasHidden=caption.hidden;
  caption.hidden=!call||!c.captions;
@@ -211,45 +212,67 @@ function startMic(c){
  else if(Recognition)startNativeMic(c);
  else micFailure(c,'unsupported');
 }
+// Share end-of-turn rules between on-device recognition and the site decoder.
+// A speech recognizer's "final" only ends a phrase, not necessarily the user's turn.
+function turnPause(c,word,seconds){
+ const t=word.trim().replace(/[。！？.!?\s]+$/u,'');
+ const draft=c.kind==='draft';
+ if(/(?:然后|然後|因为|因為|但是|还有|還有|所以|如果|比如|这个|這個|月薪|工资|工資|工作了|公司说|公司說|我想|就是|呃|嗯|[，,、：:]|\b(?:and|but|because|my|the|if|uh|um|so|salary is))$/i.test(t))return draft?3.2:2.65;
+ if(/^(好的?|可以|是的|没有|沒有|不是|对|對|明白|继续|繼續|yes|no|okay|thanks)$/i.test(t))return draft?1.25:.85;
+ return (draft?1.9:1.38)+(seconds<.85?.4:0)+Math.min(.6,(c.pauses||0)*.2);
+}
+function previewSpeech(c,words){
+ c.preview=words;
+ if(c.kind==='draft'){
+  const el=byId('draftPreview');
+  el.textContent=words;el.hidden=!words;el.scrollTop=el.scrollHeight;
+ }else{
+  text('liveWords',words);byId('liveWords').hidden=!words||c.kind==='call'&&!c.captions;
+ }
+}
 function startNativeMic(c){
  const hold=c.kind==='hold';
- let speech,timer,word='',released=false;
+ let speech,timer,quiet,word='',released=false,started=0,ended=false;
  try{speech=new Recognition()}catch{micFailure(c,'unsupported');return}
  const rec=c.mic={
-  abort(){clearTimeout(timer);speech.abort()},
+  abort(){clearTimeout(timer);clearTimeout(quiet);speech.abort()},
   stop(){
    if(released)return;
-   released=true;clearTimeout(timer);
+   released=true;clearTimeout(timer);clearTimeout(quiet);
    c.phase='decoding';showCapture(c);
-   timer=setTimeout(finish,1800);
+   if(ended){finish();return}
+   timer=setTimeout(finish,650);
    try{speech.stop()}catch{finish()}
   }
  };
  const owns=()=>stillListening(c,rec);
  function finish(){if(owns())deliverSpeech(c,word)}
  speech.lang=currentLang==='en'?'en-US':currentLang;
- speech.interimResults=true;speech.continuous=hold;
+ speech.interimResults=true;speech.continuous=true;
  speech.onstart=()=>{
   if(!owns()||released)return;
-  clearTimeout(timer);c.phase='listening';c.connected=true;showCapture(c);
+  clearTimeout(timer);c.phase='listening';c.connected=true;started=performance.now();showCapture(c);
   timer=setTimeout(()=>{if(owns()){if(hold)cancelHold();else rec.stop()}},45000);
  };
  speech.onresult=e=>{
   if(!owns())return;
   const all=Array.from(e.results);
-  word=all.map(r=>r[0].transcript).join(' ').trim();
-  if(c.kind!=='draft'){
-   text('liveWords',word);byId('liveWords').hidden=!word||!hold&&!c.captions;
+  word=all.map(r=>r[0].transcript.trim()).join(currentLang==='en'?' ':'').trim();
+  c.heard=!!word;previewSpeech(c,word);
+  clearTimeout(quiet);
+  if(released){if(all.at(-1)?.isFinal)finish();return}
+  if(!hold&&word&&all.at(-1)?.isFinal){
+   quiet=setTimeout(()=>{if(owns())finish()},1000*turnPause(c,word,(performance.now()-started)/1000));
   }
-  if(!hold&&word&&all.at(-1).isFinal)finish();
  };
  speech.onerror=e=>{
   if(!owns())return;
-  if(e.error==='no-speech'&&!hold){deliverSpeech(c,'');return}
+  if(e.error==='no-speech'&&!hold){finish();return}
   micFailure(c,({'not-allowed':'permission','audio-capture':'device','network':'network','service-not-allowed':'unsupported'})[e.error]||'unsupported');
  };
  speech.onend=()=>{
   if(!owns())return;
+  ended=true;
   if(hold&&!released){
    clearTimeout(timer);timer=setTimeout(()=>{if(owns())cancelHold()},30000);
    if(!word)micFailure(c,'silent');
@@ -286,19 +309,46 @@ async function startPCM(c){
   clearTimeout(watchdog);
   watchdog=setTimeout(()=>{if(owns())micFailure(c,cause)},ms);
  }
- async function finish(){
+ // Decode phrase boundaries while listening for a continuation. Only one request
+ // can be in flight. Hold-to-talk never uploads anything before release.
+ let inflight=false,segmentVoice=0,started=false,elapsed=0,parts=0,transcript='';
+ c.preview='';c.pauses=0;
+ function settle(){
+  if(!owns()||inflight)return;
+  if(done){
+   if(segmentVoice>=.10&&frames>=3200){decodePart();return}
+   deliverSpeech(c,transcript);return;
+  }
+  if(!hold&&started&&quiet>=turnPause(c,transcript,voiced)&&segmentVoice<.10)finish();
+ }
+ function finish(){
   if(!owns()||done)return;
   done=true;detach();
-  if(voiced<.12||frames<3200){deliverSpeech(c,'');return}
+  if(!started||voiced<.12){deliverSpeech(c,'');return}
   c.phase='decoding';showCapture(c);
-  const raw=new Int16Array(frames);
-  let offset=0;
-  for(const chunk of chunks){raw.set(chunk,offset);offset+=chunk.length}
   deadline(28000,'network');
-  waiting=setTimeout(()=>{if(owns()){c.slow=true;showCapture(c)}},4500);
+  waiting=setTimeout(()=>{if(owns()){c.slow=true;showCapture(c)}},3600);
+  settle();
+ }
+ async function decodePart(){
+  if(inflight||!owns())return;
+  const size=Math.min(frames,Math.max(3200,frames-Math.floor(Math.max(0,quiet-.14)*16000)));
+  const raw=new Int16Array(size);
+  let offset=0;
+  for(const chunk of chunks){
+   const take=Math.min(chunk.length,size-offset);
+   raw.set(chunk.subarray(0,take),offset);offset+=take;
+   if(offset===size)break;
+  }
+  chunks.length=0;frames=0;segmentVoice=0;inflight=true;parts++;
   try{
    const words=await transcribeCoachPCM(raw,controller.signal);
-   if(owns())deliverSpeech(c,words);
+   if(!owns())return;
+   // A missing clause could reverse the meaning. Never auto-send a partial turn.
+   if(!words){micFailure(c,'silent');return}
+   transcript+=[transcript&&currentLang==='en'?' ':'',words].join('');
+   previewSpeech(c,transcript);
+   inflight=false;settle();
   }catch(err){if(owns())micFailure(c,err.message==='busy'?'busy':'network')}
  }
  function capture(event){
@@ -313,29 +363,37 @@ async function startPCM(c){
   for(const v of samples)energy+=v*v;
   const rms=Math.sqrt(energy/samples.length);
   zero=rms===0?zero+dt:0;
-  if(!c.heard&&zero>5){micFailure(c,'silent');return}
+  if(!started&&zero>5){micFailure(c,'silent');return}
   if(c.kind!=='draft')byId('studio').style.setProperty('--level',String(Math.min(1,rms*17)));
-  // Keep a short pre-roll, adapt to quiet room noise, and tolerate short pauses.
-  const speech=rms>Math.max(.006,floor*3);
+  // Hysteresis keeps softer syllables after a louder onset. The pre-roll covers
+  // the consonant before that onset without buffering entire idle intervals.
+  const speech=rms>Math.max(started&&quiet<.16?.0045:.006,floor*(started?2.2:3));
   if(!speech)floor=.94*floor+.06*Math.min(rms,.012);
   const chunk=pcmBlock(samples,rate);
-  if(frames+chunk.length>720000){
+  if(started||hold)elapsed+=dt;
+  if(frames+chunk.length>720000||elapsed>=45){
    if(hold){cancelHold(tr('按住说话限 45 秒，这次没有发送。','按住講話限 45 秒，未有傳送。','Hold for up to 45 seconds. Nothing was sent.'));return}
    finish();return;
   }
   chunks.push(chunk);frames+=chunk.length;
-  if(speech){voiced+=dt;quiet=0}else quiet+=dt;
-  if(!c.heard&&voiced>=.12){
-   c.heard=true;if(!hold)deadline(48000,'silent');
+  if(speech){
+   if(started&&quiet>.65)c.pauses++;
+   voiced+=dt;segmentVoice+=dt;quiet=0;
+  }else quiet+=dt;
+  if(!started&&voiced>=.12){
+   started=true;c.heard=true;if(!hold)deadline(48000,'silent');
    showCapture(c);
   }
-  if(!c.heard&&quiet>.24)voiced=0;
+  if(!started&&quiet>.24)voiced=segmentVoice=0;
   if(hold)return;
-  if(!c.heard){
-   while(frames>7200)frames-=chunks.shift().length;
-  }else if(quiet>=(c.kind==='draft'?1.65:voiced<.7?1.25:.92)){
-   finish();
+  if(!started||segmentVoice===0){
+   while(frames>6400&&chunks.length>1)frames-=chunks.shift().length;
   }
+  if(!started)return;
+  if(!inflight&&segmentVoice>=.10&&frames>=3200&&
+     (quiet>=turnPause(c,transcript,voiced)||
+      (parts<6&&quiet>=(segmentVoice<.5?.55:parts?.46:.32))))decodePart();
+  settle();
  }
  deadline(18000,'waiting');
  try{
@@ -354,7 +412,7 @@ async function startPCM(c){
   if(!owns())return;
   for(const track of c.stream.getAudioTracks())track.enabled=true;
   input=ctx.createMediaStreamSource(c.stream);
-  node=ctx.createScriptProcessor(2048,1,1);gain=ctx.createGain();gain.gain.value=0;
+  node=ctx.createScriptProcessor(1024,1,1);gain=ctx.createGain();gain.gain.value=0;
   node.onaudioprocess=capture;
   input.connect(node);node.connect(gain);gain.connect(ctx.destination);
   deadline(6500,'waiting');

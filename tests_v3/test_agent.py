@@ -606,3 +606,110 @@ def test_simulated_stream_propagates_provider_failure_to_same_request(client, mo
     frame = json.loads(res.text.splitlines()[-1])
     assert frame["ai_status"] == "expired"
     assert frame["data"]["agent_report"]["mode"] == "fallback"
+
+
+def test_departure_spoken_followups_recap_corrections_and_isolation(client):
+    state = {}
+
+    def say(text):
+        nonlocal state
+        result = client.post(
+            URL,
+            json={
+                "dossier_id": "short-replies",
+                "jurisdiction": "PRC",
+                "city": "深圳",
+                "message": text,
+                "agent": state,
+                "ui_lang": "zh-CN",
+                "save_to_archive": False,
+                "defer_guidance": True,
+            },
+        ).json()
+        state = result["agent_report"]["state"]
+        assert state["kind"] == "departure"
+        dep = next(card["data"] for card in result["cards"] if card["card_type"] == "departure_rights")
+        facts = {k: v["value"] for k, v in dep["facts_with_provenance"].items()}
+        return result, facts
+
+    first, facts = say("我被ai代替了 我在深圳工作1年怎么办 公司给我n2")
+    assert facts["reported_reason"] == "automation" and facts["tenure_months"] == 12
+    assert facts["separation_offer"] == "N2" and "company_offer_amount" not in facts
+    assert "2N 还是 N+2" in first["prioritized_questions"][0]
+    second, facts = say("我月薪工资10000rmb 公司提出")
+    assert facts["monthly_wage"] == 10000 and "avg_wage_12m" not in facts
+    assert facts["departure_initiator"] == "employer"
+    assert second["action_plan"]["topic"] == "written_terms"
+    third, facts = say("单方违法解除")
+    for answer in second, third:
+        followup = (
+            str(answer["prioritized_questions"]) + answer["assistant_reply"] + str(answer["action_plan"])
+        )
+        assert all(x not in followup for x in ("由谁提出", "谁先提出", "发起方", "2N 还是 N+2"))
+    notes = third["agent_report"]["case_summary"]
+    assert all(
+        x in notes for x in ("深圳", "AI", "工龄 1 年", "月薪 CNY 10,000", "公司先提出", "待核实", "N2")
+    )
+    assert third["prioritized_questions"][0].startswith("已记下月薪")
+    recap, _ = say("之前我说了什么")
+    assert (
+        recap["assistant_reply"] == notes
+        and not recap.get("prioritized_questions")
+        and not recap.get("action_plan")
+    )
+    same, facts = say("一样")
+    assert facts["avg_wage_12m"] == 10000 and "平均工资" not in str(same["prioritized_questions"])
+    _, facts = say("是2N")
+    assert facts["separation_offer"] == "2N"
+    _, facts = say("更正，月薪是12000元")
+    assert facts["monthly_wage"] == 12000 and facts["avg_wage_12m"] == 10000
+    _, facts = say("过去12个月应发平均月薪13000")
+    assert facts["avg_wage_12m"] == 13000 and facts["monthly_wage"] == 12000
+    other = run(client, "深圳工作2年，离职补偿怎么算", {}, jurisdiction="PRC", dossier_id="other-exit")
+    assert "12,000" not in str(other) and "公司先提出" not in other.get("case_summary", "")
+
+
+@pytest.mark.parametrize(
+    "phrase",
+    [
+        "如果公司提出",
+        "公司提出涨薪",
+        "不是我提出",
+        "公司提的吗",
+        "我想争取2N",
+        "我没被AI代替",
+        "公司没有给我2N",
+    ],
+)
+def test_departure_does_not_infer_unstated_facts(phrase):
+    from baylabor.departure_context import supplement_facts
+
+    assert not supplement_facts(phrase, {"separation_offer": "N2"}, {})
+
+
+def test_departure_planner_receives_minimal_prior_case(client, monkeypatch):
+    seen = []
+
+    def simulated(prompt, payload, tier, timeout):
+        data = json.loads(payload.split(">", 1)[1].split("</", 1)[0])
+        seen.append(data)
+        return {"tool": data["allowed"][0]}, "live"
+
+    monkeypatch.setattr(agent.llm_router, "call_chat_json", simulated)
+    first = run(client, "深圳工作一年要离职，月薪工资12345rmb 公司提出", {}, jurisdiction="PRC")
+    run(client, "单方违法解除", first["state"], live=True, jurisdiction="PRC")
+    assert seen and seen[0]["case_facts"]["departure_initiator"] == "employer"
+    assert seen[0]["case_facts"]["monthly_wage"] == "provided"
+    assert "12345" not in json.dumps(seen)
+    seen.clear()
+    run(client, "我要离职", {}, live=True, dossier_id="unrelated-job", jurisdiction="PRC")
+    assert seen and not seen[0]["case_facts"]
+
+
+def test_short_reply_requires_matching_context():
+    from baylabor.departure_context import supplement_facts
+
+    previous = {"monthly_wage": 11000}
+    assert not supplement_facts("一样", previous, {})
+    assert not supplement_facts("一样", previous, {}, {"prioritized_questions": ["公司有没有提出离职？"]})
+    assert supplement_facts("均薪和月薪一样", previous, {}) == {"avg_wage_12m": 11000}

@@ -352,7 +352,8 @@ __SIDEBAR_HTML__
             <button class="btn btn-teal" id="btnSend" onclick="sendWorkerConsult()">发送 ↵</button>
           </div>
           <div id="draftVoice" hidden>
-            <span id="draftStatus" role="status"></span>
+            <div><span id="draftStatus" role="status"></span><small id="draftPrivacy"></small></div>
+            <div id="draftPreview" hidden></div>
             <button type="button" id="discardVoice" onclick="stopDictation()"></button>
           </div>
           <div id="preferences" hidden>
@@ -1306,7 +1307,7 @@ function renderChatFeed(d){
     }
 
     const seenQs = new Set();
-    const qs = m.rawQuestions || [];
+    const qs = (m.rawQuestions || []).filter(q=>!m.responseData?.caseNotes||!bodyText.includes(currentLang==="en"?enTranslateQuestion(q,null):L(q)));
     let qHtml = "";
     if(qs.length){
       qHtml = `<div class="demo-row">` + qs.map(q => {
@@ -1457,6 +1458,10 @@ async function sendWorkerConsult(opts){
       d.messages.push({role:"assistant",agent:report,rawText:report.draft||report.practice?.speech||""});
       d.cards=[];d.lastMeta=null;d.canExportFormal=false;
       storeText(d);syncAllViewsForDossier(d);return;
+    }
+    if(report.case_summary){
+      data.caseNotes=report.case_summary;
+      if(data.assistant_reply===report.case_summary)data.caseRecap=report.case_summary;
     }
     delete data.agent_report;
   }

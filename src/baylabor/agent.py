@@ -19,6 +19,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from . import agent_evidence as evidence
 from . import agent_meeting, careers, coach_dialogue, llm_router, operations
 from .agent_memory import Objective, Tool
+from .departure_context import case_summary, planning_context
 from .privacy_vault import EphemeralPrivacyVault
 from .worker_advisor import _detect_stage_and_focus
 from .worker_archive import get_dossier_if_exists
@@ -55,7 +56,7 @@ ask for a material gap, finish when done. For lookup or draft optionally add "to
 Use skill history to prefer reliable tools but never infer case facts from past runs.
 Review the last result at every step. In review phase check for omissions and unsupported assumptions.
 Return ask with optional "gap" from missing if more evidence is needed, or finish only when complete.
-Prioritize stated preferences. If a tool fails, try an alternative or a permitted retry. Never take
+Prioritize stated preferences. If a tool fails, try an alternative or a permitted retry. Use case_facts as prior worker reports. Do not ask for known information again. Distinguish stated monthly pay from a verified average and an initiator from legal classification. Never take
 external actions. Only use tools actually listed in allowed now, then may anticipate future tools."""
 
 
@@ -103,6 +104,17 @@ def guessed_kind(req, ctx, previous):
         r"离职补偿|離職補償|裁[员員]|[辞辭]退|[解被][雇僱]|让我离职|severance|dismiss|redundan|settlement offer",
         msg,
         re.IGNORECASE,
+    ):
+        return "departure"
+    if (
+        ctx.kind == "departure"
+        and not req.file_text
+        and re.search(
+            r"平均(?:月薪|工[资資]|应发|應發)|[应應][发發](?:工资|工資|平均)|均薪|average (?:gross |monthly )?(?:wage|pay|salary)",
+            msg,
+            re.IGNORECASE,
+        )
+        and not re.search("查工资单|工资体检|按月核对|paycheck|pay slip", msg, re.IGNORECASE)
     ):
         return "departure"
     if re.search(r"工资[条单]|工資[單條]|糧單|应发|實發|pay\s*slip|paycheck|pay stub", title, re.IGNORECASE):
@@ -223,6 +235,11 @@ class Mission:
         previous = get_dossier_if_exists(req.dossier_id) or {}
         self.hold = verification_required(previous)
         self.intent = guessed_kind(req, self.ctx, previous)
+        self.exit_context = {}
+        if (self.intent == "departure" or self.ctx.kind == "departure" and self.intent == "worker") and (
+            req.jurisdiction in ("UNSET", previous.get("jurisdiction")) and not self.hold
+        ):
+            self.exit_context = planning_context(previous.get("facts", {}))
         self.kind = self.intent
         self.region = req.jurisdiction
         self.lang = req.ui_lang or "zh-CN"
@@ -451,6 +468,7 @@ class Mission:
             and not self.done
             and not self.attempts
             and self.req.task_focus == "auto"
+            and not (self.intent == "departure" and self.exit_context)
             and not (
                 self.req.confirmed_overrides or self.req.withdraw_confirmations or self.req.resume_pending
             )
@@ -508,6 +526,7 @@ class Mission:
                 "scope_locked": bool(self.scope),
                 "constraints": {"short": self.ctx.short, "no_money": self.ctx.no_money},
                 "previous_turns": self.ctx.memory.turns,
+                "case_facts": self.exit_context,
                 "desired_outcome": self.req.guidance_goal,
                 "checked": {
                     "cash": bool(self.record.get("cash")),
@@ -630,6 +649,12 @@ class Mission:
         ):
             return False
         about_bonus = topic == "bonus" and re.search(r"薪|花紅|月数|月數|months|bonus", text, re.IGNORECASE)
+        if self.exit_context.get("departure_initiator") and re.search(
+            "[谁誰]先?提[出的議议]|哪一?方先?提出|由[谁誰][发發]起|who (?:first )?(?:proposed|initiated)",
+            text,
+            re.IGNORECASE,
+        ):
+            return False
         if self.items and not about_bonus and not evidence.TOPICS[topic].search(text):
             return False
         return not self.ctx.short or len(note["draft"]) <= (150 if self.lang == "en" else 70)
@@ -734,6 +759,35 @@ class Mission:
             )
             self.result = await asyncio.to_thread(guided_consult, args)
             status = self.result["status"]
+            if (
+                tool == "departure"
+                and status in ("ok", "need_more")
+                and self.result.get("jurisdiction") == "PRC"
+                and not self.result.get("injection_blocked")
+            ):
+                dep = next(
+                    (x["data"] for x in self.result.get("cards", []) if x["card_type"] == "departure_rights"),
+                    {},
+                )
+                facts = dep.get("facts_with_provenance", {})
+                self.exit_context = planning_context(facts)
+                summary = case_summary(facts, dep.get("city"), self.lang)
+                if summary:
+                    self.record["case_summary"] = summary
+                    # Detailed changes remain in the change card. Start with the current facts.
+                    reply = self.result["assistant_reply"]
+                    if reply.startswith("🔄") and "\n\n" in reply:
+                        reply = reply.split("\n\n", 1)[1]
+                    if re.search(
+                        r"(?:我|之前|刚才|剛才).{0,12}(?:说了什么|说过什么|講過咩|提供了什么)|(?:你|还|仲)(?:記得|记得).{0,16}(?:吗|嗎|么|什么|咩|[？?])|回顾一下|总结一下|what did i (?:say|tell)",
+                        self.msg,
+                        re.IGNORECASE,
+                    ):
+                        self.result["assistant_reply"] = summary
+                        self.result["prioritized_questions"] = []
+                        self.result.pop("action_plan", None)
+                    else:
+                        self.result["assistant_reply"] = summary + "\n\n" + reply
             if status not in ("ok", "complete"):
                 self.record["missing"] = ["worker"]
             return status

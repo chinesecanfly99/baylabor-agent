@@ -53,7 +53,12 @@ python -m venv .venv
 .\.venv\Scripts\python.exe tests_v3\check_agent.py
 .\.venv\Scripts\python.exe tests_v3\check_case_switching.py
 .\.venv\Scripts\python.exe tests_v3\check_voice_sessions.py
+.\.venv\Scripts\python.exe tests_v3\check_voice_pauses.py
 ```
+
+首页点麦克风开始听写，短暂停顿时会先转写并显示草稿。接着说会追加到同一条，点停止可提前结束，点叉号放弃。谈判演练可以按住说话、上滑取消，或点电话图标连续通话。通话根据停顿时长和句尾调整等待时间，听到「然后」等未完句会多等一会儿。系统仍可能要求麦克风授权。本站识别需要部署语音模型，首次加载和网络会影响延迟。
+
+同一内地离职会话内可补充、更正事实或问「之前我说了什么」。月薪、过去 12 个月平均工资、发起方和解除性质分开记录。模型规划只接收已有字段标记和限定类别，不会从这份摘要收到历史金额或原文。请在切换事件时新建会话。
 
 默认 pytest 覆盖 tests_v2 和 tests_v3。浏览器检查使用 Edge，部分前端测试需要 Node.js。离线测试用模拟模型注入错误，检查改计划、限额、假引文、数值纠错、注入拦截、恢复和会话隔离。语音事件测试使用模拟设备。
 

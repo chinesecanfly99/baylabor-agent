@@ -250,6 +250,24 @@ def main(secret):
               return true;
             }""")
             print("Passed: streamed progress, UTF-8 fragments, incomplete and foreign results")
+            q = page(390, "zh-CN")
+            send(q, "我被ai代替了 我在深圳工作1年怎么办 公司给我n2")
+            send(q, "我月薪工资10000rmb 公司提出")
+            send(q, "单方违法解除")
+            answer = q.locator(".msg-a").last.inner_text()
+            assert all(
+                x in answer for x in ("本案已记录", "深圳", "工龄 1 年", "公司先提出", "10,000", "待核实")
+            ), answer
+            assert "谁提出" not in answer and "发起方" not in answer
+            assert answer.count("过去 12 个月的税前应发平均工资") == 1, answer
+            snap(q, "remember-case")
+            result = send(q, "一样")
+            assert "应发均薪 CNY 10,000" in result["case_summary"]
+            send(q, "之前我说了什么")
+            assert "已记录" in q.locator(".msg-a").last.inner_text()
+            assert not q.locator(".msg-a").last.locator(".actionPlan,.qchip").count()
+            q.close()
+            print("Passed: mobile departure memory, brief answers, recap without repeated questions")
             for width in (1366, 375):
                 for lang in ("zh-CN", "zh-HK", "en"):
                     q = page(width, lang)
