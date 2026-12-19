@@ -1,4 +1,4 @@
-const forumOrigin='https://baylabor-guard-oc-ss-1139.onrender.com/community';
+const forumOrigin='/community';
 function forumUrl(key){if(!['career','coach','contract','pay','all','other'].includes(key))key='all';return forumOrigin+'?topic='+key+'&lang='+currentLang}
 function forumLink(key,title){return '<a class="toForum" href="'+forumUrl(key)+'" target="_blank" rel="noopener noreferrer">'+title+' ↗</a>'}
 function goForum(topic='all'){setDrawer(false);stopVoice();window.open(forumUrl(topic),'_blank','noopener,noreferrer')}

@@ -8,9 +8,11 @@ Strictly separates:
 """
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field
+
+from .agent_memory import Objective, Kind, Memory, Topic
 
 
 WorkerJurisdiction = Literal["UNSET", "HK", "PRC"]
@@ -61,7 +63,25 @@ class PaycheckEntryInput(AdviceOptions):
     use_sample: bool = False
 
 
+class AgentContext(BaseModel):
+    """Only the current conversation supplies resumable, untrusted evidence."""
+    model_config = {"extra": "forbid"}
+    kind: Kind = "auto"
+    objective: Objective = "review"
+    memory: Memory = Field(default_factory=Memory)
+    docs: dict[Literal["listing", "chat", "offer", "contract"], Annotated[str, Field(min_length=1, max_length=12000)]] = Field(default_factory=dict, max_length=4)
+    reported: list[Literal["listing", "chat", "offer", "contract"]] = Field(default_factory=list, max_length=4)
+    region: WorkerJurisdiction = "UNSET"
+    focus: Topic = "auto"
+    pending_sources: list[Literal["listing", "chat", "offer", "contract"]] = Field(default_factory=list, max_length=4)
+    common_pay: str = Field("", max_length=240)
+    no_money: bool = False
+    short: bool = False
+    notes: str = Field("", max_length=12000)
+
+
 class WorkerConsultRequest(AdviceOptions):
+    agent: AgentContext | None = None
     dossier_id: str = Field(default="wrk_default", min_length=1, max_length=80)
     message: str = Field(..., min_length=1, max_length=12000)
     jurisdiction: WorkerJurisdiction = "UNSET"

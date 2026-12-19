@@ -109,7 +109,7 @@ def cash(docs, region):
                 base=float(base), target=float(target), fixed=float(floor), gap=float(target-floor))
 
 
-def compare(data):
+def compare(data, *, include_cash=True):
     docs = {k:data.docs[k].strip() for k in ORDER if k in data.docs}
     if any(not 4<=len(s)<=12000 for s in docs.values()) or len(set(docs.values())) != len(docs):
         raise HTTPException(422,"distinct_materials")
@@ -160,7 +160,7 @@ def compare(data):
         items.append(dict(topic=topic, state=state, refs=refs))
     priorities=["basis","party","condition","absent","range","review","single","same"]
     items.sort(key=lambda x:(x["topic"]!=data.focus,priorities.index(x["state"])))
-    return dict(region=region,items=items,cash=cash(docs,region),sources=list(docs))
+    return dict(region=region,items=items,cash=cash(docs,region) if include_cash else None,sources=list(docs))
 
 
 async def investigate(report, lang):

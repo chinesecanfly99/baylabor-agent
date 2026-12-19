@@ -84,6 +84,7 @@ from .thread_store import delete_thread_state
 from .ui_html import CONSOLE_HTML
 from .war_room import run_three_agent_war_room
 from . import admin, accounts, personal_ai
+from .agent import run_agent
 from .case_kit import build_kit
 from .worker_guidance import guided_consult, guided_paycheck, follow_up
 from .worker_archive import (
@@ -131,7 +132,7 @@ from .worker_schemas import (
 
 
 app = FastAPI(
-    title=f"BayLabor Guard (湾劳智核) v{__version__.rsplit('.', 1)[0]} — Worker-First Personal AI Labor Rights Advisor",
+    title=f"BayLabor Agent (湾劳智核) v{__version__.rsplit('.', 1)[0]} — Worker-First Personal AI Labor Rights Advisor",
     description="个人 AI 劳动权益顾问（香港 Cap.57/608 + 中国内地 5 城）｜公司有 HR，你也应该有。",
     version=__version__,
 )
@@ -318,7 +319,7 @@ async def health() -> dict[str, Any]:
     llm_pub = get_public_llm_config()
     return {
         "status": "ok",
-        "service": f"BayLabor Guard v{__version__.rsplit('.', 1)[0]} (Worker-First Personal AI Advisor)",
+        "service": f"BayLabor Agent v{__version__.rsplit('.', 1)[0]} (Worker-First Personal AI Advisor)",
         "version": __version__,
         "jurisdictions": ["HK (Cap. 57 / Cap. 608)", "PRC (BJ/SH/GZ/SZ/HZ)"],
         "supported_prc_cities": list(SUPPORTED_PRC_CITIES),
@@ -939,6 +940,8 @@ def api_follow_up(req: FollowUpRequest):
 
 @app.post("/api/v3/worker/consult")
 async def api_v3_worker_consult(req: WorkerConsultRequest) -> dict[str, Any]:
+    if req.agent is not None:
+        return await run_agent(req)
     return await asyncio.to_thread(guided_consult, req)
 
 
@@ -955,6 +958,7 @@ async def api_v3_worker_consult_with_file(
     defer_guidance: bool = Form(False),
     use_live_llm: bool = Form(False),
     guidance_goal: str = Form("next"),
+    agent_context: str | None = Form(None, max_length=60000),
     file: UploadFile = File(...),
 ) -> dict[str, Any]:
     filename = file.filename or "upload.txt"
@@ -1004,6 +1008,13 @@ async def api_v3_worker_consult_with_file(
         use_live_llm=use_live_llm,
         guidance_goal=guidance_goal if guidance_goal in ("evidence", "negotiation") else "next",
     )
+    if agent_context is not None:
+        from .worker_schemas import AgentContext
+        try:
+            consult_req.agent = AgentContext.model_validate_json(agent_context)
+        except ValueError:
+            raise HTTPException(422, "agent_context") from None
+        return await run_agent(consult_req)
     res = await asyncio.to_thread(guided_consult, consult_req)
     res["extraction"] = {
         "extraction_status": ext["extraction_status"],
@@ -1227,5 +1238,5 @@ async def console_home(request: Request) -> HTMLResponse:
     flags = f'data-space="{space}" data-auth="{int(bool(accounts.config()))}"'
     available = get_public_llm_config()["api_key_configured"]
     flags += f' data-model="{int(available)}"'
-    html = CONSOLE_HTML.replace("__PUBLIC_ORIGIN__", "https://baylabor-guard-oc-ss-1139.onrender.com")
+    html = CONSOLE_HTML.replace("__PUBLIC_ORIGIN__", "")
     return HTMLResponse(html.replace("<body>", "<body " + flags + ">", 1))

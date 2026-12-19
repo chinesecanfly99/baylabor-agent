@@ -24,14 +24,14 @@ function refreshExperience(d){
  text('tab-career',tr('简历与选岗','履歷與選職','Career fit'));
  text('optRegUnset',tr('工作地区','工作地區','Region'));
  if(byId('demoToggle'))text('demoToggle',tr('不知道怎么问？看看例子','唔知點問？睇下例子','See example questions'));
- if(empty&&byId('taskFocusSel').value==='auto')byId('chatInput').placeholder=tr('我在深圳工作三年，公司给了离职方案，怎么判断合不合理？','我喺香港做咗三年，公司提出終止合約，應該點核對？','I was given a settlement offer. How do I check it?');
+ if(empty&&byId('taskFocusSel').value==='auto')byId('chatInput').placeholder=tr('HR 说 14 薪，合同只写 12 薪，签字前我该怎么办？','HR 話有 14 薪，合約只寫 12 薪，簽之前點算？','HR promised 14 months of pay, but the contract says 12. What should I check?');
  if(!empty)byId('chatInput').placeholder=tr('补充情况，或者上传一份材料…','補充情況，或上載一份文件…','Add details or attach a document…');
- text('working',tr('正在核对本案材料…','正在核對本案文件…','Checking this case…'));
- text('heroTitle',tr('工作上，遇到了什么？','工作上，遇到咩問題？','What happened at work?'));
- text('heroSub',tr('我是小湾。告诉我你在哪里工作、遇到了什么，我帮你理清下一步。','我係小灣。講低你喺邊度返工、遇到咩事，我幫你理清下一步。','I’m Bay. Tell me where you work and what happened. We’ll check what to do next.'));
+ text('working',d.optIn?tr('小湾正在规划、调用工具并复核…','小灣正在規劃、使用工具及覆核…','Planning, running tools and checking results…'):tr('正在核对本案材料…','正在核對本案文件…','Checking this case…'));
+ text('heroTitle',tr('想让我帮你办什么？','想我幫你處理咩事？','What can I help with?'));
+ text('heroSub',tr('我是小湾。说出你的目标，我会核对材料、算清差额，帮你写好下一句话。','我係小灣。講低你想處理嘅事，我會核對資料、計清差額，幫你諗好點開口。','I’m Bay. Tell me your goal. I’ll check the evidence, compare figures and draft a reply.'));
  const nav=[['权益咨询','權益諮詢','Advice'],['签约前查合同','簽約前看合約','Contract check'],['谈判演练','談判演練','Practice'],['职场论坛','職場論壇','Community'],['隐私与提醒','私隱與提醒','Privacy']];
  ['advisor','paycheck','tools','knowledge','privacy'].forEach((k,i)=>text('tab-'+k,tr(...nav[i])));
- text('uiBrand',tr('湾劳智核','灣勞智核','BayLabor'));
+ text('uiBrand',tr('湾劳智核 Agent','灣勞智核 Agent','BayLabor Agent'));bayAgent.paint(d);
  text('caseView',document.body.classList.contains('case-chat')?tr('显示示例','顯示示例','Show examples'):tr('精简视图','精簡檢視','Focus'));
  refreshSidebar();personalAI.describe();paintSigning(d);renderNews();drawJobs(d);
  const discussion=d.messages.filter(x=>x.role==='user').slice(-2).map(x=>x.rawText||'').join(' ');
@@ -44,7 +44,7 @@ function refreshExperience(d){
  paintAttachment();
  paintDictation();
  text('moreOptions',d.optIn?tr('AI 辅助已开','AI 輔助已開','AI on'):tr('AI 辅助','AI 輔助','AI options'));
- text('aiText',tr('开启本对话的 AI 辅助。脱敏后的问题、材料摘录、演练和核查摘要会发给模型服务商，可能产生费用。请先删除个人标识。','開啟後，遮蔽後的問題、履歷和文件節錄、近期演練及核對摘要可能傳送給模型供應商。請先移除個人資料。','Online AI may send masked questions, CV and document excerpts, recent practice and check summaries to the model provider. Remove personal details first.'));
+ text('aiText',tr('每轮最多 6 次模型规划调用。脱敏后的问题、材料摘录、演练和核查摘要会发给模型服务商，可能产生费用。请先删除个人标识。','每輪最多 6 次模型規劃呼叫。遮蔽後的問題、履歷和文件節錄、近期演練及核對摘要可能傳送給模型供應商。請先移除個人資料。','Up to 6 planning calls per turn may send masked questions, CV and document excerpts, recent practice and check summaries to the model provider. Remove personal details first.'));
  mobileTexts();
  byId('useAI').disabled=!hasProvider;
  byId('coachAssist').hidden=!hasProvider;
@@ -106,13 +106,6 @@ let imageRead=null;
 function consultRoute(msg,focus){
  const f=pendingFile;
  if(imageDrafts.has(f))return 'consult';
- if(f){
-  const about=msg+' '+f.name;
-  if(/简历|簡歷|履歷|resume|\bcv\b/i.test(about))return 'resume';
-  if(/offer/i.test(about))return 'offer';
- }
- if((f||msg)&&focus==='contract')return 'contract';
- if(f&&((!msg&&/合同|合[約约]|contract/i.test(f.name))||/查合同|看合同|看合約|有坑|签约前|簽約前|review (this |my )?contract/i.test(msg)))return 'contract';
  return f&&/\.(png|jpe?g)$/i.test(f.name)?'image':'consult';
 }
 function paintAttachment(){

@@ -1,4 +1,4 @@
-"""BayLabor Guard (湾劳智核) v3.7 — Worker-First Unified Personal AI Labor Rights Advisor Frontend.
+"""BayLabor Agent (湾劳智核) v3.7 — Worker-First Unified Personal AI Labor Rights Advisor Frontend.
 
 Upgrades in v3.3 (14_湾劳智核v3.3英文及香港繁體体验):
 - Complete full-flow localization across Simplified CN (`zh-CN`), natural Hong Kong Traditional (`zh-HK`),
@@ -36,7 +36,7 @@ _CONSOLE_HTML_TEMPLATE = r"""<!doctype html>
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="跟小湾一起核对工资、合同和离职方案，练习与 HR 沟通。支持香港和内地五城。">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="湾劳智核 BayLabor Guard">
+<meta property="og:site_name" content="湾劳智核 BayLabor Agent">
 <meta property="og:title" content="湾劳智核 · 你的职场权益助手">
 <meta property="og:description" content="工资对不对，合同怎么看，离职怎么谈？小湾帮你理清下一步。">
 <meta property="og:image" content="__PUBLIC_ORIGIN__/app/share.png?v=jade-a2">
@@ -47,7 +47,7 @@ _CONSOLE_HTML_TEMPLATE = r"""<!doctype html>
 <link rel="manifest" href="/app/manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="/app/brand.svg">
 <link rel="apple-touch-icon" sizes="180x180" href="/app/icon-180.png?v=jade-a2">
-<title>BayLabor Guard 湾劳智核 v3.7 — 个人 AI 劳动权益顾问</title>
+<title>BayLabor Agent 湾劳智核 v3.7 — 个人 AI 劳动权益顾问</title>
 <style>
 __PALETTE_CSS__
   :root{
@@ -215,6 +215,7 @@ __SIDEBAR_CSS__
 __PRACTICE_CSS__
 __SIGNING_CSS__
 __CROSS_CSS__
+__AGENT_CSS__
 __PERSONAL_CSS__
 </style>
 </head>
@@ -230,7 +231,7 @@ __SIDEBAR_HTML__
     </div>
   <div class="brand">
     __BRAND_SVG__
-    <span id="uiBrand">BayLabor Guard 湾劳智核</span>
+    <span id="uiBrand">BayLabor Agent 湾劳智核</span>
     <span class="ver-pill" id="uiVerPill">v3.7 个人权益顾问</span>
   </div>
   </div>
@@ -267,7 +268,7 @@ __SIDEBAR_HTML__
   <div class="shareInner">
     <div class="shareHead"><h2 id="shareTitle"></h2><button type="button" class="quiet" id="closeShare" onclick="closeShare()"></button></div>
     <div class="shareCover">
-      <div><span>BayLabor Guard</span><b id="coverLead"></b><b id="coverCall"></b></div>
+      <div><span>BayLabor Agent</span><b id="coverLead"></b><b id="coverCall"></b></div>
       <svg viewBox="0 0 400 400" aria-hidden="true"><use href="#bayMark"/></svg>
     </div>
     <strong id="publicTitle"></strong>
@@ -284,7 +285,7 @@ __SIDEBAR_HTML__
 </dialog>
 <div id="networkNote" class="connect" role="status" hidden></div>
 <div id="connectNotice" class="connect" role="status" hidden><span id="coldNote"></span>
-<a id="openOriginal" href="https://baylabor-guard-oc-ss-1139.onrender.com/" target="_blank" rel="noopener noreferrer" hidden></a></div>
+<a id="openOriginal" href="/" target="_blank" rel="noopener noreferrer" hidden></a></div>
 
 <!-- ==================== VIEW 1: UNIFIED PERSONAL ADVISOR HOMEPAGE ==================== -->
 <main class="view show" id="view-advisor">
@@ -327,11 +328,13 @@ __SIDEBAR_HTML__
           </select>
         </div>
 
+        <dialog id="bayEditor"></dialog>
         <div id="caseBanner" hidden></div>
         <div class="chat-feed" id="chatFeed" aria-live="polite"></div>
         <div id="working" role="status" hidden></div>
 
         <div class="composer">
+          <div id="bayContinue" hidden></div>
           <div class="file-bar" id="fileBar">
             <span id="fileBarText"></span>
             <button id="removePending" class="btn btn-ghost btn-sm" onclick="clearPendingFile()">✕</button>
@@ -341,7 +344,7 @@ __SIDEBAR_HTML__
             <textarea id="imageDraft" rows="4" maxlength="12000" hidden></textarea>
           </div>
           <div class="comp-row">
-            <input type="file" id="workerFileInput" style="display:none" accept=".txt,.docx,.pdf,.png,.jpg,.jpeg" onchange="onWorkerFileSelect(event)">
+            <input type="file" multiple id="workerFileInput" style="display:none" accept=".txt,.docx,.pdf,.png,.jpg,.jpeg" onchange="onWorkerFileSelect(event)">
             <button class="btn btn-ghost" id="btnAttach" title="Upload contract or payslip (.txt/.docx/.pdf)" onclick="document.getElementById('workerFileInput').click()">📎</button>
             <button type="button" class="quiet" id="voice" onclick="dictate()" aria-describedby="draftStatus"></button>
             <button type="button" class="quiet" id="moreOptions" onclick="togglePrefs()" aria-expanded="false"></button>
@@ -354,7 +357,13 @@ __SIDEBAR_HTML__
           </div>
           <div id="preferences" hidden>
             <select id="objective" class="inp"><option value="next"></option><option value="evidence"></option><option value="negotiation"></option></select>
+            <label><input type="checkbox" id="bayMemory" autocomplete="off"> <span id="bayMemoryLabel"></span></label>
             <label><input type="checkbox" id="useAI" autocomplete="off"> <span id="aiText"></span></label>
+          </div>
+          <div id="bayActions">
+            <button id="bayMode" onclick="bayAgent.model()"></button>
+            <button id="baySources" onclick="bayAgent.edit()"></button>
+            <button id="bayExample" onclick="bayAgent.prompt()"></button>
           </div>
           <div id="caseHint"></div>
           <div class="demo-row" id="demoChips">
@@ -814,6 +823,7 @@ function toggleCaseView(){
 }
 function attachCaseFile(files){
   if(!files || !files.length) return;
+  if(files.length>1){bayAgent.edit([...files]);return}
   const f=files[0];
   if(files.length!==1 || !/\.(docx|pdf|txt|png|jpe?g)$/i.test(f.name) || f.size>5*1024*1024){
     showToast(caseText("一次请选择一份支持的材料，最大 5 MB。","請每次選擇一份支援的文件，最大 5 MB。","Choose one supported file up to 5 MB."));return;
@@ -1054,7 +1064,7 @@ function deleteOneDossier(id){
   modal.showModal();
 }
 async function removeChat(d){
-  if(!forgetText(d))return;
+  if(!bayAgent.forget(d)||!forgetText(d))return;
   const id=d.dossier_id,wasActive=caseIsActive(d);
   resetPractice(d);
   delete localDossiers[id];
@@ -1097,6 +1107,11 @@ async function onCityChange(){
 async function syncDossierRegionToServer(juris, city, silentMsg){
   const d = ensureLocalDossier(activeDossierId);
   const changed = (d.jurisdiction !== "UNSET" && d.jurisdiction !== juris) || (juris === "PRC" && d.city && city && d.city !== city);
+  if(d.jurisdiction!==juris){
+    if(d.mission)d.mission.region="UNSET";
+    d.agentEpoch=(d.agentEpoch||0)+1;
+    for(const m of d.messages)if(m.agent)m.stale=true;
+  }
   if(d.jurisdiction!==juris && (d.signing||d.signBusy)){d.signing=null;d.signJob=(d.signJob||0)+1;d.signBusy=false}
   d.jurisdiction = juris;
   d.city = juris === "PRC" ? city : null;
@@ -1138,7 +1153,7 @@ function applyUiLang(lang, silent){
   document.documentElement.lang = currentLang;
   document.getElementById("langSel").value = currentLang;
   const dict = I18N[currentLang];
-  document.title = dict.docTitle || document.title;
+  document.title = caseText("湾劳智核 Agent · 小湾","灣勞智核 Agent · 小灣","BayLabor Agent · Bay");
 
   // Apply textContent by ID for all static controls
   Object.keys(dict).forEach(k => {
@@ -1272,6 +1287,9 @@ function renderChatFeed(d){
       const prefix = m.fileName ? `[📎 ${m.fileName}] ` : "";
       return `<div class="msg msg-u">${formatRichText(prefix + translatedInput(m))}</div>`;
     }
+    const agent=m.agent&&!m.stale?bayAgent.render(m.agent,m===d.messages.at(-1)):"";
+    if(m.stale)return "";
+    if(m.agent&&!m.responseData)return '<div class="msg msg-a bayMessage">'+agent+'</div>';
     let bodyText = "";
     let origDetails = "";
     if(m.isSystemMsg){
@@ -1297,7 +1315,7 @@ function renderChatFeed(d){
         return `<button class="qchip" onclick="prefillQuestion(this.textContent.slice(2).trim())">💬 ${esc(dispQ)}</button>`;
       }).join("") + `</div>`;
     }
-    return `<div class="msg msg-a">${formatRichText(bodyText)}${origDetails}${planHtml(m.responseData)}${qHtml}</div>`;
+    return `<div class="msg msg-a">${formatRichText(bodyText)}${origDetails}${planHtml(m.responseData)}${qHtml}${agent}</div>`;
   }).join("");
   const last=feed.lastElementChild;
   feed.scrollTop=last?Math.max(0,last.offsetTop-4):0;
@@ -1320,20 +1338,14 @@ async function sendWorkerConsult(opts){
   }
   stopVoice();
   const msg = (o.message != null ? o.message : inp.value).trim();
+  if(/sk-[a-z0-9_-]{12,}/i.test(msg)){
+    showToast(tr("请从消息中移除密钥，使用「连接模型」填写。","請從訊息移除密鑰，使用「連接模型」填寫。","Remove the key from your message and use Connect model."));return;
+  }
   const focus = o.task_focus || document.getElementById("taskFocusSel").value;
   if(!navigator.onLine){
     showToast(tr("暂时离线，草稿还在。","暫時離線，草稿仍然保留。","Offline. Your draft is still here."));return;
   }
   const route=!o.message&&!o.use_sample?consultRoute(msg,focus):'consult';
-  if(route==='resume'||route==='offer'){
-    const file=pendingFile;
-    if(d.jobBusy)return;clearPendingFile();openJobs(route);analyzeJob([file],'',true);return;
-  }
-  if(route==='contract'){
-    const file=pendingFile;switchTab('paycheck');if(d.signBusy)return;clearSigning();
-    if(file)clearPendingFile();else byId('contractText').value=msg;
-    if(!file)inp.value='';checkSigning(file);return;
-  }
   if(route==='image'){await readConsultImage();return}
   const reviewed=imageDrafts.get(pendingFile);
   if(reviewed&&!reviewed.text.trim()){byId('imageDraft').focus();return}
@@ -1342,7 +1354,9 @@ async function sendWorkerConsult(opts){
     return;
   }
   const defaultUploadMsg = currentLang==="en" ? "Please review this uploaded document." : L("请帮我核查这份上传的材料");
-  const fileAtSend=pendingFile&&!o.confirmed_overrides?pendingFile:null;
+  const epoch=d.agentEpoch;
+  const agent=o.use_sample||d.isSampleDemo?null:bayAgent.context(d,o.agent);
+  const fileAtSend=pendingFile&&!o.confirmed_overrides&&!o.agent?pendingFile:null;
   if(!o.silentUserMsg){
     d.messages.push({role:"user", autoAction:o.autoAction||(!msg&&pendingFile?"attach":null), rawText: msg || defaultUploadMsg, fileName: pendingFile ? pendingFile.name : null});
   }
@@ -1352,7 +1366,7 @@ async function sendWorkerConsult(opts){
   d.busy=true;refreshExperience(d);
   let data = null;
   try {
-    if(pendingFile && !o.confirmed_overrides){
+    if(fileAtSend){
       const fd = new FormData();
       fd.append("dossier_id", activeDossierId);
       fd.append("message", msg || defaultUploadMsg);
@@ -1362,6 +1376,7 @@ async function sendWorkerConsult(opts){
       fd.append("save_to_archive", d.saveConsent ? "true" : "false");
       fd.append("ui_lang", currentLang);
       addChoices(fd,d);
+      if(agent)fd.append("agent_context",JSON.stringify(agent));
       if(reviewed)fd.append("file",new Blob([reviewed.text],{type:"text/plain"}),"screenshot.txt");
       else fd.append("file", pendingFile);
       clearPendingFile();
@@ -1380,7 +1395,7 @@ async function sendWorkerConsult(opts){
         use_sample: Boolean(o.use_sample),
         resume_pending: Boolean(o.resume_pending),
         save_to_archive: Boolean(d.saveConsent),
-        ...choices(d),
+        ...choices(d),agent,
         ui_lang: currentLang
       };
       if(o.file_name && o.file_text){
@@ -1403,6 +1418,7 @@ async function sendWorkerConsult(opts){
       if(!d.draft.fields.chatInput&&o.message==null)d.draft.fields.chatInput=msg;
       if(!d.draft.pendingFile&&fileAtSend)d.draft.pendingFile=fileAtSend;
     }
+    if(o.agent)d.mission=o.agent;
     d.messages.push({role:"assistant", isSystemMsg:true, sysType:"network_error"});
     storeText(d);
     syncAllViewsForDossier(d);
@@ -1411,6 +1427,25 @@ async function sendWorkerConsult(opts){
 
   d.busy=false;
   if(localDossiers[d.dossier_id]!==d || (data.dossier_id && data.dossier_id!==d.dossier_id)) return;
+  if(epoch!==d.agentEpoch){syncAllViewsForDossier(d);return}
+  const report=data.agent_report;
+  if(report){
+    d.mission=report.state;
+    if(report.kind==="sign")for(const m of d.messages)if(m.agent?.kind==="sign")m.stale=true;
+    d.lastToolCount=report.events.filter(e=>e.by!=="guard"&&!["ask","finish"].includes(e.tool)).length;
+    if(d.lastToolCount)bayAgent.remember(d);
+    if(report.career){
+      d[report.kind==="resume"?"jobResume":"jobOffer"]={...report.career,lang:currentLang};
+    }
+    delete d.vacant;
+    if(!data.assistant_reply){
+      if(!d.title&&d.titleKey==="default")d.title=msg.slice(0,24)||fileAtSend?.name;
+      d.messages.push({role:"assistant",agent:report,rawText:report.draft||report.practice?.speech||""});
+      d.cards=[];d.lastMeta=null;d.canExportFormal=false;
+      storeText(d);syncAllViewsForDossier(d);return;
+    }
+    delete data.agent_report;
+  }
   if(data.jurisdiction && data.jurisdiction !== "UNSET"){
     d.jurisdiction = data.jurisdiction;
     d.city = data.city || (data.jurisdiction==="PRC" ? (d.city || "深圳") : null);
@@ -1425,6 +1460,7 @@ async function sendWorkerConsult(opts){
   d.messages.push({
     role: "assistant",
     rawText: data.assistant_reply || "已完成核查。",
+    agent:report,
     rawQuestions: data.prioritized_questions || [],
     responseData: data
   });
@@ -2436,8 +2472,9 @@ __GUIDE_JS__
 __DECISIONS_JS__
 __CAREERS_JS__
 __PERSONAL_JS__
+__AGENT_JS__
 renderPublicKnowledgeBody();
-loadLocalTexts();
+loadLocalTexts();bayAgent.load();
 createNewDossier(activeDossierId);
 applyUiLang("zh-CN",true);
 initExperience();initStudio();initSidebar();refreshExperience(localDossiers[activeDossierId]);startMobile();
@@ -2458,7 +2495,7 @@ for slot, asset, svg_id in (("__BRAND_SVG__", "brand.svg", "homeShield"),
 for slot, filename in (("__PALETTE_CSS__", "palette.css"),
                        ("__PERSONAL_HTML__", "personal_ai.html"), ("__PERSONAL_CSS__", "personal_ai.css"),
                        ("__CROSS_JS__", "promises.js"), ("__CASES_JS__", "case_notes.js"),
-                       ("__CROSS_CSS__", "promises.css"),
+                       ("__CROSS_CSS__", "promises.css"), ("__AGENT_CSS__", "agent.css"), ("__AGENT_JS__", "agent.js"),
                        ("__PERSONAL_JS__", "personal_ai.js"), ("__SIGNING_HTML__", "signing.html"), ("__SIGNING_CSS__", "signing.css"),
                        ("__SIGNING_JS__", "signing.js"), ("__LIBRARY_JS__", "library.js"), ("__GUIDE_JS__", "guide.js"), ("__DECISIONS_JS__", "decisions.js"), ("__CAREERS_JS__", "careers.js"),
                        ("__PRACTICE_HTML__", "practice.html"), ("__PRACTICE_CSS__", "practice.css"),

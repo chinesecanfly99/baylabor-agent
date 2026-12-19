@@ -91,7 +91,7 @@ const personalAI=(()=>{
   text('pkHelp',tr('去官方获取 ↗','前往官方取得 ↗','Get a key ↗'));
   field.placeholder=tr('粘贴个人 API Key','貼上個人 API Key','Paste your API key');
   text('pkHint',tr('请用所选平台的按量付费密钥。密钥加密传至小湾服务器，加密暂存于内存，最长 30 分钟。不会写入对话或本机存储。','請使用所選平台按量付費的密鑰。密鑰加密傳至小灣伺服器，在記憶體加密暫存最多 30 分鐘。不寫入對話或裝置儲存。','Use a pay-as-you-go key. Encrypted in transit and held encrypted in Bay’s server memory for up to 30 minutes. Never saved in chats or browser storage.'));
-  text('pkNotice',tr('同意发送一次不含个人资料的测试请求，并为当前对话开启 AI。脱敏后的问题和材料摘录会发给所选平台，测试和使用均可能扣费。','同意發送一次不含個人資料的測試，並為此對話開啟 AI。經遮蔽的問題和材料摘錄會傳送至所選平台，測試及使用均可能收費。','Send one test without personal data and enable AI for this chat. Redacted questions and excerpts go to this provider. Testing and use may cost money.'));
+  text('pkNotice',tr('同意发送一次不含个人资料的测试请求，并为当前对话开启 AI。脱敏后的问题和材料摘录会发给所选平台，每轮最多 6 次模型规划调用，测试和使用均可能扣费。','同意發送一次不含個人資料的測試，並為此對話開啟 AI。經遮蔽的問題和材料摘錄會傳送至所選平台，每輪最多 6 次模型規劃呼叫，測試及使用均可能收費。','Send one test without personal data and enable AI for this chat. Redacted questions and excerpts go to this provider. Up to 6 planner calls per turn. Testing and use may cost money.'));
   text('pkConnect',working?tr('取消验证','取消驗證','Cancel test'):tr('验证并启用','驗證並啟用','Test and enable'));
   text('pkDisconnect',tr('断开并清除','中斷並清除','Disconnect'));
   text('pkEnableLabel',tr('在这段对话中使用个人模型','在此對話使用個人模型','Use my model in this chat'));

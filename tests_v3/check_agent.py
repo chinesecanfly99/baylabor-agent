@@ -1,0 +1,212 @@
+"""Browser-through-ASGI checks. --live is opt-in, uses only a hidden prompt and synthetic inputs."""
+
+import getpass
+import os
+import sys
+import tempfile
+from pathlib import Path
+from urllib.parse import urlsplit
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+os.environ["PYTHON_DOTENV_DISABLED"] = "1"
+for key in (
+    "DEEPSEEK_API_KEY",
+    "OPENAI_API_KEY",
+    "SCNET_API_KEY",
+    "QIANWEN_API_KEY",
+    "DASHSCOPE_API_KEY",
+    "ARB_LLM_API_KEY",
+    "BAYLABOR_AUTH_SECRET",
+    "BAYLABOR_AUTH_URL",
+):
+    os.environ.pop(key, None)
+
+
+def main(secret):
+    from fastapi.testclient import TestClient
+    from playwright.sync_api import expect, sync_playwright
+
+    from baylabor import personal_ai
+    from baylabor.api import app
+
+    with tempfile.TemporaryDirectory() as tmp, TestClient(app) as api, sync_playwright() as pw:
+        os.environ["BAYLABOR_OPS_DB"] = tmp + "/test.sqlite3"
+        edge = Path(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe")
+        browser = pw.chromium.launch(
+            executable_path=os.getenv("BROWSER_EXE") or (str(edge) if edge.exists() else None), headless=True
+        )
+        errors, reports = [], []
+
+        def route(r):
+            url = urlsplit(r.request.url)
+            if url.hostname != "test.invalid" or url.path.endswith("/news"):
+                return r.abort()
+            headers = {
+                k: v
+                for k, v in r.request.headers.items()
+                if k in ("content-type", "x-baylabor-space", "x-baylabor-model")
+            }
+            res = api.request(r.request.method, url.path, content=r.request.post_data_buffer, headers=headers)
+            if url.path.endswith("/consult") and res.is_success:
+                reports.append(res.json()["agent_report"])
+            r.fulfill(
+                status=res.status_code,
+                body=res.content,
+                content_type=res.headers.get("content-type", "application/json"),
+            )
+
+        def page(width, lang):
+            p = browser.new_page(
+                viewport={"width": width, "height": 844},
+                locale=lang,
+                service_workers="block",
+                is_mobile=width < 500,
+                has_touch=width < 500,
+            )
+            p.set_default_timeout(5000 if not secret else 55000)
+            p.on("pageerror", lambda e: errors.append(str(e)))
+            p.route("**/*", route)
+            p.goto("https://test.invalid/", wait_until="networkidle")
+            p.select_option("#langSel", lang)
+            return p
+
+        def send(p, msg=None):
+            count = len(reports)
+            if msg:
+                p.fill("#chatInput", msg)
+            p.click("#btnSend")
+            p.wait_for_selector("#working", state="hidden")
+            assert len(reports) == count + 1, errors
+            assert p.locator(".bayRun").last.is_visible(), errors
+            return reports[-1]
+
+        def snap(p, name):
+            assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+1"), name
+            if os.getenv("BAY_TEST_SHOTS"):
+                p.screenshot(path=str(Path(os.environ["BAY_TEST_SHOTS"]) / (name + ".png")))
+
+        try:
+            p = page(1366, "zh-CN")
+            snap(p, "home")
+            p.click("#bayMode")
+            assert p.input_value("#pkSecret") == "" and p.get_attribute("#pkSecret", "type") == "password"
+            if secret:
+                assert p.input_value("#pkModel") == "deepseek-flash"
+                p.fill("#pkSecret", secret)
+                p.check("#pkConsent")
+                p.click("#pkConnect")
+                p.wait_for_selector("#pkConnected:visible, #pkConnect:visible:has-text('验证并启用')")
+                assert p.is_visible("#pkConnected"), p.inner_text("#pkStatus")
+                assert not p.input_value("#pkSecret")
+                assert secret not in p.evaluate("JSON.stringify(localStorage)")
+                del secret
+                p.click("#pkHome")
+                p.click("#bayExample")
+                a = send(p)
+                print("Live browser:", a["mode"], a["events"], flush=True)
+                assert a["mode"] == "live" and a["cash"]["gap"] == "30000"
+                assert sum(e["by"] == "model" for e in a["events"]) >= 2
+                snap(p, "live")
+                p.click("#newQuick")
+                p.click("#bayMode")
+                p.check("#useAI")
+                b = send(p, "我想找新工作，简历里有 Python、SQL 和数据分析项目，推荐投什么岗位？")
+                print("Live career:", b["mode"], b["events"], flush=True)
+                assert b["mode"] == "live" and b["kind"] == "resume" and b["career"]["signals"]["data"]
+                assert b["career"]["engine"] == "live" and b["career"]["choices"]
+                assert not b["state"]["docs"] and "cash" not in b and "practice" not in b
+                assert not errors, errors
+                p.evaluate("switchTab('privacy')")
+                p.click("#pkDisconnect")
+                p.wait_for_selector("#pkConnected", state="hidden")
+                p.wait_for_load_state("networkidle")
+                assert not personal_ai._links
+                assert not p.input_value("#pkSecret")
+                print("Personal model disconnected. Field empty.")
+                return
+            p.evaluate("switchTab('advisor')")
+            a = send(p, "深圳，HR说14薪，要不要签合同？")
+            assert "contract" in a["missing"] and "cash" not in a
+            a = send(p, "Offer 月薪 15000 元，14 薪，合同只写月薪 15000 元，12 薪。")
+            assert a["cash"]["gap"] == "30000" and a["mode"] == "rules"
+            assert "chat" in a["state"]["docs"] and "30,000" in p.locator(".bayMath").last.inner_text()
+            p.locator(".bayTrace summary").last.click()
+            assert p.locator(".bayTrace li").last.is_visible()
+            p.locator(".bayTrace summary").last.click()
+            p.locator("[data-task=edit]").click()
+            p.fill("#bay-contract", "合同月薪 15000 元，13 薪。")
+            p.click("#bayApply")
+            p.wait_for_selector("#working", state="hidden")
+            assert reports[-1]["cash"]["gap"] == "15000"
+            assert p.evaluate("localStorage.length") == 0
+            p.once("dialog", lambda d: d.accept())
+            p.click("[data-task=save]")
+            assert p.evaluate("localStorage.length") == 1
+            p.click("#newQuick")
+            assert not p.is_visible(".bayRun") and not p.is_visible("#bayContinue")
+            p.reload(wait_until="networkidle")
+            p.click("#caseHistoryJump")
+            p.locator(".dos-item").filter(has_text="签约前核对").first.click()
+            assert send(p, "请继续核对")["cash"]["gap"] == "15000"
+            p.once("dialog", lambda d: d.accept())
+            p.click("[data-task=clear]")
+            assert p.evaluate("localStorage.length") == 0
+            print("Passed: missing, resume, correction, opt-in persistence, chat isolation and deletion")
+            docs = {
+                "offer.txt": "深圳，月薪 15000 元，14 薪。",
+                "HR.txt": "保证 14 薪，年底发。",
+                "contract.txt": "工作地深圳。\n基本工资 15000 元，12 薪。",
+            }
+            p.set_input_files(
+                "#workerFileInput",
+                [{"name": k, "mimeType": "text/plain", "buffer": v.encode()} for k, v in docs.items()],
+            )
+            expect(p.locator("#bayApply")).to_be_enabled()
+            assert "12 薪" in p.input_value("#bay-contract"), p.inner_text("#bayRead")
+            p.click("#bayApply")
+            p.wait_for_selector(".bayMath")
+            assert reports[-1]["cash"]["gap"] == "30000"
+            assert "L2" in p.inner_text(".bayRun")
+            p.locator("[data-bay=practice]").last.click()
+            assert "14 / 12" in p.input_value("#coachInput")
+            print("Passed: three actual file uploads, line citation, draft to rehearsal")
+            p.evaluate("switchTab('advisor')")
+            p.click("#moreOptions")
+            p.once("dialog", lambda d: d.accept())
+            p.check("#bayMemory")
+            saved = p.evaluate("JSON.stringify(localStorage)")
+            assert "skills" in saved and "compare" in saved and "15000" not in saved and "深圳" not in saved
+            p.click("#newQuick")
+            p.click("#bayExample")
+            a = send(p)
+            assert "compare" in a["recalled"] and a["state"]["memory"]["turns"] == 1
+            if not p.is_visible("#bayMemory"):
+                p.click("#moreOptions")
+            p.uncheck("#bayMemory")
+            assert p.evaluate("localStorage.length") == 0
+            print("Passed: opt-in cross-task recall and erasure")
+            for width in (1366, 375):
+                for lang in ("zh-CN", "zh-HK", "en"):
+                    q = page(width, lang)
+                    snap(q, f"home-{width}-{lang}")
+                    q.click("#bayExample")
+                    result = send(q)
+                    assert result["cash"]["gap"] == "30000", result["events"]
+                    assert "14 / 12" in q.inner_text(".bayDraft")
+                    snap(q, f"report-{width}-{lang}")
+                    q.locator(".bayTrace summary").click()
+                    assert q.locator(".bayTrace li").count() >= 5
+                    q.click(".bayJump")
+                    expect(q.locator(".bayDraft")).to_be_in_viewport()
+                    q.close()
+            print("Passed: desktop/mobile in Simplified Chinese, Traditional Chinese and English")
+            assert not errors, errors
+        finally:
+            if personal_ai._links and p.is_visible("#pkConnected"):
+                p.click("#pkDisconnect")
+                p.wait_for_load_state("networkidle")
+            browser.close()
+
+
+if __name__ == "__main__":
+    main(getpass.getpass("Ephemeral input: ") if "--live" in sys.argv else None)

@@ -161,7 +161,10 @@ def call_chat_json(system_prompt: str, user_payload: str, tier: str = "flagship"
             payload["max_tokens"] = 1800 if tier=="flagship" else 1100
             if "json" not in system_prompt.lower():
                 payload["messages"][0]["content"] += " Return a JSON object."
-        if cfg.get("personal") or ops.feature.get() == "moderation":
+        official_planner = (ops.feature.get() == "worker_agent" and cfg["provider"] == "deepseek"
+                            and cfg["base_url"] == personal_ai.CATALOG["deepseek"][0]
+                            and personal_ai.valid_selection("deepseek", cfg["model"]))
+        if cfg.get("personal") or ops.feature.get() == "moderation" or official_planner:
             if ops.feature.get() == "moderation":
                 payload["max_tokens"] = 40
             if ops.feature.get()=="coach":

@@ -7,7 +7,7 @@ const tabs={hot:tr('讨论','討論','Discuss'),latest:tr('最新回复','最新
 const icons={hot:'M4 5h16v12H9l-5 4V5M8 9h8m-8 4h5',saved:'M6 4h12v17l-6-4-6 4z',mine:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0',wallet:'M3 6h17v14H3zM5 6l13-3v3m2 5h-6v4h6',create:'M4 20h4L20 8l-4-4L4 16zM13 7l4 4',more:'M5 12h14M12 5v14',reply:'M21 11a9 8 0 0 1-9 8q-2 0-4-.7L3 20l1-5A9 8 0 1 1 21 11z',search:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0m-2 5 6 6'};
 const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"><path d="'+icons[k]+'"/></svg>';
 let posts=[],mine=[],wallet={},enabled=false,lastNews={},selected=Object.keys(topics).includes(url.searchParams.get('topic'))?url.searchParams.get('topic'):'all',page='hot',opened=new Set(),saved=new Set(),hold=false;
-const modal=el('modal'),panel=el('panel'),base='/api/v3/worker/',app='https://baylabor.netlify.app/'+(lang==='zh-CN'?'':'?lang='+lang);
+const modal=el('modal'),panel=el('panel'),base='/api/v3/worker/',app='/'+(lang==='zh-CN'?'':'?lang='+lang);
 let toastTimer,semanticAvailable=false,instantAvailable=false;
 let walletTask=null,walletError=false,mineError=false;
 const forumErrors={

@@ -136,7 +136,7 @@ function drawRecent(mount,ids){
  ids.sort((a,b)=>(b===activeDossierId)-(a===activeDossierId)||(localDossiers[b].lastVisit||0)-(localDossiers[a].lastVisit||0));
  mount.innerHTML=ids.map(id=>{
   const d=localDossiers[id],current=id===activeDossierId;
-  const tag=d.keepText?tr('已保留','已保留','Saved'):d.busy?tr('核对中','核對中','Checking'):d.isSampleDemo?tr('示例','例子','Demo'):'';
+  const tag=d.keepText||d.baySaved?tr('已保留','已保留','Saved'):d.busy?tr('核对中','核對中','Checking'):d.isSampleDemo?tr('示例','例子','Demo'):'';
   const rowTitle=dossierDisplayTitle(d);
   return `<div class="chatLine ${current?'current':''}">
    <button class="dos-item ${current?'active':''}" onclick="openChat('${esc(id)}')" aria-current="${current}">
@@ -261,6 +261,13 @@ function setupQr(){
 function paintQr(){
  const path=byId('qrTarget').value;
  if(!Object.prototype.hasOwnProperty.call(entryCodes,path))return;
+ if(['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
+  byId('qrPanel').hidden=true;
+  byId('qrURL').value=location.origin+path;
+  text('qrDescription',tr('本机版链接仅供这台电脑打开。','本機版連結只供這部電腦開啟。','This local link works only on this computer.'));
+  text('copyQr',tr('复制本机链接','複製本機連結','Copy local link'));
+  return;
+ }
  const [n,hex]=entryCodes[path];let d='';
  for(let i=0;i<n*n;i++)if(parseInt(hex[i>>2],16)&(8>>(i%4)))d+='M'+(i%n)+' '+Math.floor(i/n)+'h1v1h-1Z';
  byId('qrPanel').innerHTML='<svg viewBox="0 0 '+n+' '+n+'" shape-rendering="crispEdges" aria-hidden="true"><path fill="#102b28" d="'+d+'"/></svg>';

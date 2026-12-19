@@ -93,10 +93,21 @@ def read_material(name, raw, lang):
                 ImageOps.autocontrast(raster).save(buf, "PNG")
             langs = {"zh-HK": "chi_tra+eng+chi_sim", "zh-CN": "chi_sim+eng+chi_tra",
                      "en": "eng+chi_sim+chi_tra"}[lang]
-            proc = subprocess.run(["tesseract", "stdin", "stdout", "-l", langs, "--psm", "6"],
-                                  input=buf.getvalue(), stdout=subprocess.PIPE,
-                                  stderr=subprocess.DEVNULL, check=True, timeout=9,
-                                  env={**os.environ, "OMP_THREAD_LIMIT": "1"})
+            try:
+                proc = subprocess.run(["tesseract", "stdin", "stdout", "-l", langs, "--psm", "6"],
+                                      input=buf.getvalue(), stdout=subprocess.PIPE,
+                                      stderr=subprocess.DEVNULL, check=True, timeout=9,
+                                      env={**os.environ, "OMP_THREAD_LIMIT": "1"})
+            except FileNotFoundError:
+                if os.name != "nt":
+                    raise
+                # The command is constant. User content only travels through the binary pipe.
+                ps = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+                script = Path(__file__).with_name("windows_ocr.ps1").read_text(encoding="utf-8")
+                proc = subprocess.run([str(ps), "-NoProfile", "-NonInteractive", "-Command", script],
+                                      input=buf.getvalue(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                      timeout=9, check=True, creationflags=subprocess.CREATE_NO_WINDOW,
+                                      env={**os.environ, "BAY_OCR_LANGUAGE":lang})
             result = proc.stdout.decode("utf-8", errors="replace")
             result = re.sub(r"(?<=[\u3400-\u9fff]) +(?=[\u3400-\u9fff])", "", result)
         else:
