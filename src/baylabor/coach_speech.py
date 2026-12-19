@@ -1,8 +1,10 @@
 """Bounded, transient 16 kHz mono PCM transcription for the negotiation coach."""
 import asyncio
 import os
+import struct
 import time
 from collections import OrderedDict
+from contextlib import asynccontextmanager
 from pathlib import Path
 from threading import BoundedSemaphore, Lock
 
@@ -11,7 +13,6 @@ from fastapi.responses import JSONResponse
 
 from . import operations
 
-speech_router = APIRouter()
 MAX_BYTES = 16000 * 2 * 45
 _decoder = BoundedSemaphore(1)
 _lock = Lock()
@@ -69,6 +70,17 @@ def _load(lang):
     )
 
 
+def _lead_samples(raw):
+    # The Mandarin streaming recognizer needs a short lead-in even for an
+    # immediate onset. Pad only the missing part without trimming any speech.
+    window = min(6400, (MAX_BYTES - len(raw)) // 2)
+    samples = struct.iter_unpack("<h", memoryview(raw)[:window * 2])
+    for i, (sample,) in enumerate(samples):
+        if abs(sample) > 400:
+            return window - i
+    return 0
+
+
 def _decode(raw, lang='zh-CN'):
     # Hold the slot in the worker even when a client hangs up mid-decode.
     if not _decoder.acquire(blocking=False):
@@ -92,6 +104,9 @@ def _decode(raw, lang='zh-CN'):
                 parts.append(stream.result.text.strip())
             return (" " if lang == "en" else "").join(parts).strip()[:1500]
         stream = model.create_stream()
+        lead = _lead_samples(raw)
+        if lead:
+            stream.accept_waveform(16000, np.zeros(lead, dtype=np.float32))
         stream.accept_waveform(16000, audio)
         stream.accept_waveform(16000, np.zeros(12800, dtype=np.float32))
         stream.input_finished()
@@ -102,6 +117,31 @@ def _decode(raw, lang='zh-CN'):
         raise HTTPException(503, "speech_unavailable") from None
     finally:
         _decoder.release()
+
+
+async def _warm_speech():
+    # The decoder loads its single resident model and numerical libraries before
+    # its silence check. No audio capture, network calls or request quota here.
+    try:
+        await asyncio.to_thread(_decode, bytes(6400), "zh-CN")
+    except HTTPException:
+        # A missing model must not disable text chat. Real requests can retry.
+        pass
+
+
+@asynccontextmanager
+async def _speech_lifespan(app):
+    if not os.environ.get("BAYLABOR_SPEECH_MODEL"):
+        yield
+        return
+    task = asyncio.create_task(_warm_speech())
+    try:
+        yield {"speech_warmup": task}
+    finally:
+        await task
+
+
+speech_router = APIRouter(lifespan=_speech_lifespan)
 
 
 @speech_router.post("/transcribe")
@@ -122,5 +162,9 @@ async def transcribe(request: Request):
         data.extend(chunk)
     if len(data) < 6400 or len(data) % 2:
         raise HTTPException(400, "speech_length")
+    # Only an actual, validated speech request waits for model loading.
+    warmup = getattr(request.state, "speech_warmup", None)
+    if warmup is not None:
+        await asyncio.shield(warmup)
     text = await asyncio.to_thread(_decode, data, lang)
     return JSONResponse({"text": text}, headers={"Cache-Control": "no-store"})

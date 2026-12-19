@@ -137,3 +137,12 @@ def test_speech_warmup_failure_does_not_disable_retry(monkeypatch):
     with TestClient(app) as c:
         assert c.post(ROOT+"transcribe", headers=PCM, content=b"x"*6400).json() == {"text": "重试成功"}
         assert len(attempts) == 2
+
+
+def test_speech_lead_in_is_bounded_and_never_duplicated():
+    pulse = (-401).to_bytes(2, "little", signed=True)
+    assert coach_speech._lead_samples(pulse * 3200) == 6400
+    assert coach_speech._lead_samples(bytes(4000) + pulse * 2000) == 4400
+    assert coach_speech._lead_samples(bytes(12800) + pulse) == 0
+    assert coach_speech._lead_samples(pulse + bytes(coach_speech.MAX_BYTES - 4)) == 1
+    assert coach_speech._lead_samples(pulse + bytes(coach_speech.MAX_BYTES - 2)) == 0
