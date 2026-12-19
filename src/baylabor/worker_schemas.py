@@ -68,6 +68,8 @@ class AgentContext(BaseModel):
     model_config = {"extra": "forbid"}
     kind: Kind = "auto"
     objective: Objective = "review"
+    issue: str = Field(default="", max_length=32, pattern=r"^[a-z_]*$")
+    issue_city: str = Field(default="", max_length=12)
     memory: Memory = Field(default_factory=Memory)
     docs: dict[Literal["listing", "chat", "offer", "contract"], Annotated[str, Field(min_length=1, max_length=12000)]] = Field(default_factory=dict, max_length=4)
     reported: list[Literal["listing", "chat", "offer", "contract"]] = Field(default_factory=list, max_length=4)

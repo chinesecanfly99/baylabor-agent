@@ -1,0 +1,182 @@
+{"region": "HK", "city": "", "split": "train", "topic": "notice", "text": "代通知金", "group": "synthetic-notice-0-0", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "notice", "text": "終止僱傭合約通知期", "group": "synthetic-notice-0-1", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "notice", "text": "解僱前通知", "group": "synthetic-notice-0-2", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "notice", "text": "即時解僱", "group": "synthetic-notice-0-3", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "notice", "text": "被炒魷魚", "group": "synthetic-notice-0-4", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "notice", "text": "老闆叫我辭職", "group": "synthetic-notice-0-5", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "notice", "text": "試用期要幾多通知", "group": "synthetic-notice-0-6", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "notice", "text": "公司要求我主動辭職", "group": "synthetic-notice-0-7", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "notice", "text": "毋須通知即炒", "group": "synthetic-notice-0-8", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "notice", "text": "離職通知", "group": "synthetic-notice-0-9", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "notice", "text": "被辭退", "group": "synthetic-notice-0-10", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "notice", "text": "無理解僱", "group": "synthetic-notice-0-11", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "notice", "text": "pay in lieu of notice", "group": "synthetic-notice-0-12", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "notice", "text": "notice period dismissal", "group": "synthetic-notice-0-13", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "notice", "text": "fired without warning", "group": "synthetic-notice-0-14", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "dev", "topic": "notice", "text": "冇通知金", "group": "synthetic-notice-1-0", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "dev", "topic": "notice", "text": "僱主即日解僱", "group": "synthetic-notice-1-1", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "notice", "text": "突然解僱我", "group": "synthetic-notice-2-0", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "notice", "text": "公司辭退我代通知金點算", "group": "synthetic-notice-2-1", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "notice", "text": "我未同意辭職", "group": "synthetic-notice-2-2", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "notice", "text": "試用期需要多少日通知", "group": "synthetic-notice-2-3", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "notice", "text": "termination notice required", "group": "synthetic-notice-2-4", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "severance", "text": "裁員遣散費", "group": "synthetic-severance-0-0", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "severance", "text": "長期服務金", "group": "synthetic-severance-0-1", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "severance", "text": "遣散費和長服金", "group": "synthetic-severance-0-2", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "severance", "text": "裁員賠償", "group": "synthetic-severance-0-3", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "severance", "text": "店舖結業裁員", "group": "synthetic-severance-0-4", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "severance", "text": "停工解僱", "group": "synthetic-severance-0-5", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "severance", "text": "僱主不續約", "group": "synthetic-severance-0-6", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "severance", "text": "被裁可唔可以攞長服金", "group": "synthetic-severance-0-7", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "severance", "text": "severance payment redundancy", "group": "synthetic-severance-0-8", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "severance", "text": "long service payment", "group": "synthetic-severance-0-9", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "dev", "topic": "severance", "text": "被裁有無遣散費", "group": "synthetic-severance-1-0", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "dev", "topic": "severance", "text": "長期服務金點計", "group": "synthetic-severance-1-1", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "severance", "text": "被裁員想知點計", "group": "synthetic-severance-2-0", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "severance", "text": "做咗好多年有冇長服金", "group": "synthetic-severance-2-1", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "severance", "text": "結業會否有遣散費", "group": "synthetic-severance-2-2", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "severance", "text": "合約屆滿不續約有長期服務金嗎", "group": "synthetic-severance-2-3", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "severance", "text": "redundancy severance entitlement", "group": "synthetic-severance-2-4", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "offset", "text": "強積金對沖", "group": "synthetic-offset-0-0", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "offset", "text": "取消對沖", "group": "synthetic-offset-0-1", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "offset", "text": "強積金供款抵銷", "group": "synthetic-offset-0-2", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "offset", "text": "僱主供款沖抵", "group": "synthetic-offset-0-3", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "offset", "text": "轉制前後年資", "group": "synthetic-offset-0-4", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "offset", "text": "強積金扣減長服金", "group": "synthetic-offset-0-5", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "offset", "text": "MPF 對沖安排", "group": "synthetic-offset-0-6", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "offset", "text": "mpf offsetting", "group": "synthetic-offset-0-7", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "offset", "text": "offset employer contributions", "group": "synthetic-offset-0-8", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "dev", "topic": "offset", "text": "強積金轉制點計", "group": "synthetic-offset-1-0", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "dev", "topic": "offset", "text": "取消強積金對沖之後", "group": "synthetic-offset-1-1", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "offset", "text": "轉制後還能對沖嗎", "group": "synthetic-offset-2-0", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "offset", "text": "僱主供款點扣", "group": "synthetic-offset-2-1", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "offset", "text": "想查強積金對沖長期服務金", "group": "synthetic-offset-2-2", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "offset", "text": "MPF 是否可以扣減", "group": "synthetic-offset-2-3", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "offset", "text": "offsetting with MPF", "group": "synthetic-offset-2-4", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "wages", "text": "拖欠工資", "group": "synthetic-wages-0-0", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "wages", "text": "老闆拖糧", "group": "synthetic-wages-0-1", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "wages", "text": "欠薪", "group": "synthetic-wages-0-2", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "wages", "text": "冇出糧", "group": "synthetic-wages-0-3", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "wages", "text": "糧單扣錢", "group": "synthetic-wages-0-4", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "wages", "text": "遲出糧", "group": "synthetic-wages-0-5", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "wages", "text": "工資未付", "group": "synthetic-wages-0-6", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "wages", "text": "勞審處判令欠薪", "group": "synthetic-wages-0-7", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "wages", "text": "審裁處裁斷未付款", "group": "synthetic-wages-0-8", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "wages", "text": "人工未收到", "group": "synthetic-wages-0-9", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "wages", "text": "拖欠薪金", "group": "synthetic-wages-0-10", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "wages", "text": "unpaid wages salary", "group": "synthetic-wages-0-11", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "wages", "text": "late payment deduction", "group": "synthetic-wages-0-12", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "dev", "topic": "wages", "text": "公司未出糧", "group": "synthetic-wages-1-0", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "dev", "topic": "wages", "text": "出糧後亂扣錢", "group": "synthetic-wages-1-1", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "wages", "text": "追討拖欠工資要咩證明", "group": "synthetic-wages-2-0", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "wages", "text": "每月都遲出糧", "group": "synthetic-wages-2-1", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "wages", "text": "老闆拖糧好耐", "group": "synthetic-wages-2-2", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "wages", "text": "判令要求還欠薪仲未付", "group": "synthetic-wages-2-3", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "wages", "text": "late salary again", "group": "synthetic-wages-2-4", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "leave", "text": "有薪年假", "group": "synthetic-leave-0-0", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "leave", "text": "離職年假補錢", "group": "synthetic-leave-0-1", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "leave", "text": "未放年假薪酬", "group": "synthetic-leave-0-2", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "leave", "text": "年假日數", "group": "synthetic-leave-0-3", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "leave", "text": "放大假", "group": "synthetic-leave-0-4", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "leave", "text": "剩餘假期", "group": "synthetic-leave-0-5", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "leave", "text": "年假可否分開放", "group": "synthetic-leave-0-6", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "leave", "text": "unused annual leave", "group": "synthetic-leave-0-7", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "leave", "text": "holiday pay", "group": "synthetic-leave-0-8", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "dev", "topic": "leave", "text": "年假未放完", "group": "synthetic-leave-1-0", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "dev", "topic": "leave", "text": "仲有幾日大假", "group": "synthetic-leave-1-1", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "leave", "text": "年假薪酬如何計算", "group": "synthetic-leave-2-0", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "leave", "text": "未放有薪年假可否換錢", "group": "synthetic-leave-2-1", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "leave", "text": "辭職時尚餘年假", "group": "synthetic-leave-2-2", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "leave", "text": "想放大假但不批准", "group": "synthetic-leave-2-3", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "leave", "text": "annual leave balance", "group": "synthetic-leave-2-4", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "bonus", "text": "年終酬金", "group": "synthetic-bonus-0-0", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "bonus", "text": "年尾雙糧", "group": "synthetic-bonus-0-1", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "bonus", "text": "公司唔出雙糧", "group": "synthetic-bonus-0-2", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "bonus", "text": "花紅", "group": "synthetic-bonus-0-3", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "bonus", "text": "年終獎金", "group": "synthetic-bonus-0-4", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "bonus", "text": "雙糧按比例", "group": "synthetic-bonus-0-5", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "bonus", "text": "離職花紅", "group": "synthetic-bonus-0-6", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "bonus", "text": "annual bonus", "group": "synthetic-bonus-0-7", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "bonus", "text": "double pay", "group": "synthetic-bonus-0-8", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "dev", "topic": "bonus", "text": "年底有無雙糧", "group": "synthetic-bonus-1-0", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "dev", "topic": "bonus", "text": "花紅點計", "group": "synthetic-bonus-1-1", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "bonus", "text": "按比例發年終酬金", "group": "synthetic-bonus-2-0", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "bonus", "text": "未到年尾就辭職有雙糧嗎", "group": "synthetic-bonus-2-1", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "bonus", "text": "老闆承諾花紅", "group": "synthetic-bonus-2-2", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "bonus", "text": "今年冇出雙糧", "group": "synthetic-bonus-2-3", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "bonus", "text": "year end bonus", "group": "synthetic-bonus-2-4", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "continuous", "text": "連續性合約", "group": "synthetic-continuous-0-0", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "continuous", "text": "連續合約工時", "group": "synthetic-continuous-0-1", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "continuous", "text": "每星期工作時數", "group": "synthetic-continuous-0-2", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "continuous", "text": "兼職四星期工時", "group": "synthetic-continuous-0-3", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "continuous", "text": "468規定", "group": "synthetic-continuous-0-4", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "continuous", "text": "418變468", "group": "synthetic-continuous-0-5", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "continuous", "text": "連續受僱", "group": "synthetic-continuous-0-6", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "continuous", "text": "每周工時", "group": "synthetic-continuous-0-7", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "continuous", "text": "四週工作68小時", "group": "synthetic-continuous-0-8", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "continuous", "text": "continuous contract", "group": "synthetic-continuous-0-9", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "continuous", "text": "weekly working hours", "group": "synthetic-continuous-0-10", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "dev", "topic": "continuous", "text": "每星期工時", "group": "synthetic-continuous-1-0", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "dev", "topic": "continuous", "text": "連續性合約新例", "group": "synthetic-continuous-1-1", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "continuous", "text": "兼職每星期要做幾耐", "group": "synthetic-continuous-2-0", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "continuous", "text": "是否符合連續性合約", "group": "synthetic-continuous-2-1", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "continuous", "text": "468點計", "group": "synthetic-continuous-2-2", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "continuous", "text": "四星期總工時不足", "group": "synthetic-continuous-2-3", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "continuous", "text": "continuous employment hours", "group": "synthetic-continuous-2-4", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "contract", "text": "口頭合約", "group": "synthetic-contract-0-0", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "contract", "text": "僱傭合約副本", "group": "synthetic-contract-0-1", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "contract", "text": "無書面合約", "group": "synthetic-contract-0-2", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "contract", "text": "口頭承諾", "group": "synthetic-contract-0-3", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "contract", "text": "未簽僱傭合約", "group": "synthetic-contract-0-4", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "contract", "text": "合約條款", "group": "synthetic-contract-0-5", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "contract", "text": "冇簽合同", "group": "synthetic-contract-0-6", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "contract", "text": "合約同入職承諾唔同", "group": "synthetic-contract-0-7", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "contract", "text": "written employment terms", "group": "synthetic-contract-0-8", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "contract", "text": "verbal contract", "group": "synthetic-contract-0-9", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "dev", "topic": "contract", "text": "簽合約後冇副本", "group": "synthetic-contract-1-0", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "dev", "topic": "contract", "text": "冇書面合約", "group": "synthetic-contract-1-1", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "contract", "text": "口頭協議有效嗎", "group": "synthetic-contract-2-0", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "contract", "text": "合約寫錯了", "group": "synthetic-contract-2-1", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "contract", "text": "公司唔交合約副本", "group": "synthetic-contract-2-2", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "contract", "text": "未簽合約可否追討", "group": "synthetic-contract-2-3", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "contract", "text": "verbal terms changed", "group": "synthetic-contract-2-4", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "maternity", "text": "懷孕解僱", "group": "synthetic-maternity-0-0", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "maternity", "text": "有薪產假", "group": "synthetic-maternity-0-1", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "maternity", "text": "產假薪酬", "group": "synthetic-maternity-0-2", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "maternity", "text": "懷孕被炒", "group": "synthetic-maternity-0-3", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "maternity", "text": "孕婦保障", "group": "synthetic-maternity-0-4", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "maternity", "text": "生育保障", "group": "synthetic-maternity-0-5", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "maternity", "text": "產前檢查", "group": "synthetic-maternity-0-6", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "maternity", "text": "通知僱主懷孕", "group": "synthetic-maternity-0-7", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "maternity", "text": "pregnancy protection", "group": "synthetic-maternity-0-8", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "maternity", "text": "maternity leave", "group": "synthetic-maternity-0-9", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "dev", "topic": "maternity", "text": "有咗BB被炒", "group": "synthetic-maternity-1-0", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "dev", "topic": "maternity", "text": "產假點計", "group": "synthetic-maternity-1-1", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "maternity", "text": "放產假有幾多錢", "group": "synthetic-maternity-2-0", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "maternity", "text": "懷孕後被解僱", "group": "synthetic-maternity-2-1", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "maternity", "text": "通知懷孕要證明嗎", "group": "synthetic-maternity-2-2", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "maternity", "text": "產前檢查請假", "group": "synthetic-maternity-2-3", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "maternity", "text": "maternity pay", "group": "synthetic-maternity-2-4", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "none", "text": "帮我介绍工作", "group": "boundary-0", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "none", "text": "今天天气好吗", "group": "boundary-1", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "none", "text": "我想了解一下", "group": "boundary-2", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "none", "text": "test hello", "group": "boundary-3", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "none", "text": "银行存款利息", "group": "boundary-4", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "none", "text": "订酒店", "group": "boundary-5", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "none", "text": "我想租房", "group": "boundary-6", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "none", "text": "雨伞遗失", "group": "boundary-7", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "none", "text": "帮忙写个简历", "group": "boundary-8", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "test", "topic": "none", "text": "月薪10000元", "group": "boundary-9", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "bonus", "text": "合約列明付款日但年終酬金同月薪都未付", "group": "https://www.info.gov.hk/gia/general/202012/11/P2020121100631.htm", "origin": "official"}
+{"region": "HK", "city": "", "split": "train", "topic": "wages", "text": "勞審處已就欠薪作出判令，但到期後僱主仍未付款", "group": "https://www.info.gov.hk/gia/general/201905/14/P2019051400742.htm", "origin": "official"}
+{"region": "HK", "city": "", "split": "audit", "topic": "maternity", "text": "僱主在我懷孕期間終止連續性合約，另有薪金未付", "group": "https://www.info.gov.hk/gia/general/201904/29/P2019042900844.htm", "origin": "official"}
+{"region": "HK", "city": "", "split": "audit", "topic": "leave", "text": "僱主少付的款項中，有薪年假和假日薪酬要怎樣對賬", "group": "https://www.info.gov.hk/gia/general/202412/30/P2024123000484.htm", "origin": "official"}
+{"region": "HK", "city": "", "split": "audit", "topic": "notice", "text": "幾位員工被終止合約後還沒收到代通知金", "group": "https://www.info.gov.hk/gia/general/202407/29/P2024072900505.htm", "origin": "official"}
+{"region": "HK", "city": "", "split": "audit", "topic": "wages", "text": "終止受僱後公司仍然拖欠工資，涉及董事的欠款該記哪些發薪日", "group": "https://www.info.gov.hk/gia/general/202403/22/P2024032200654.htm", "origin": "official"}
+{"region": "HK", "city": "", "split": "train", "topic": "notice", "text": "要求我本人打辞职报告", "group": "pressure-0", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "notice", "text": "HR让我自己提离职但我没有同意", "group": "pressure-1", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "notice", "text": "被迫辞职如何维权", "group": "pressure-2", "origin": "synthetic"}
+{"region": "HK", "city": "", "split": "train", "topic": "notice", "text": "被迫签辞职信", "group": "pressure-3", "origin": "synthetic"}
+{"city": "", "group": "observed-issue-0", "origin": "reviewed", "region": "HK", "split": "regression", "text": "想请你帮助我找工作", "topic": "none"}
+{"city": "", "group": "observed-issue-1", "origin": "reviewed", "region": "HK", "split": "regression", "text": "公司让我自己提离职，我还没答应", "topic": "notice"}
+{"city": "", "group": "observed-issue-2", "origin": "reviewed", "region": "HK", "split": "regression", "text": "老板欠薪又没按期支付工资", "topic": "wages"}

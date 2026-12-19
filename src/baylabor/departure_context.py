@@ -74,6 +74,9 @@ def planning_context(facts):
     allowed = {
         "departure_initiator": {"employer", "worker"},
         "reported_reason": {"automation"},
+        "employer_request":{"resign"},
+        "employee_response":{"not_agreed"},
+        "worker_goal":{"stay"},
         "separation_offer": {"N2", "2N", "N+2"},
         "dismissal_nature": {
             "unilateral_illegal",
@@ -104,7 +107,7 @@ def planning_context(facts):
     return out
 
 
-def case_summary(facts, city, lang):
+def case_summary(facts, city, lang, *, hk=False):
     def t(cn, hk, en):
         return {"zh-CN": cn, "zh-HK": hk, "en": en}[lang]
 
@@ -137,7 +140,7 @@ def case_summary(facts, city, lang):
     ):
         number = value(k)
         if isinstance(number, (int, float)) and number > 0:
-            parts.append(title + " CNY " + f"{number:,.2f}".rstrip("0").rstrip("."))
+            parts.append(title + (" HKD " if hk else " CNY ") + f"{number:,.2f}".rstrip("0").rstrip("."))
     actor = known.get("departure_initiator")
     if actor:
         parts.append(
@@ -153,6 +156,12 @@ def case_summary(facts, city, lang):
                 "Disputed dismissal, unverified",
             )
         )
+    if known.get("employer_request"):
+        parts.append(t("公司要求本人辞职", "公司要求本人辭職", "Employer requested resignation"))
+    if known.get("employee_response"):
+        parts.append(t("尚未同意", "尚未同意", "No agreement reported"))
+    if known.get("worker_goal"):
+        parts.append(t("希望留任","希望留任","Wants to stay"))
     offer = known.get("separation_offer")
     if offer:
         parts.append(

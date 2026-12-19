@@ -1,0 +1,138 @@
+{
+  "audit": {
+    "abstained": 0,
+    "confusion": [
+      {
+        "count": 1,
+        "expected": "maternity",
+        "predicted": "continuous"
+      }
+    ],
+    "correct": 3,
+    "misses": [
+      {
+        "city": "",
+        "expected": "maternity",
+        "id": "6de8a9831e27",
+        "next_step": "复核标签并检查混淆主题",
+        "predicted": "continuous",
+        "reason": "hit"
+      }
+    ],
+    "previous": 3,
+    "regressed": [],
+    "total": 4
+  },
+  "blocked": [],
+  "dev": {
+    "abstained": 1,
+    "confusion": [
+      {
+        "count": 1,
+        "expected": "maternity",
+        "predicted": "none"
+      }
+    ],
+    "correct": 17,
+    "misses": [
+      {
+        "city": "",
+        "expected": "maternity",
+        "id": "aa9bb80126b5",
+        "next_step": "增加仅改变一个事实的对照样本",
+        "predicted": "none",
+        "reason": "ambiguous"
+      }
+    ],
+    "total": 18
+  },
+  "eligible": true,
+  "epoch": 1,
+  "inputs": "fad9ec95348b28e62f1ee93c23492a5550278ca4fffef211bd2533bbde4d6aac",
+  "iterations": [
+    {
+      "confusion": [
+        {
+          "count": 1,
+          "expected": "notice",
+          "predicted": "none"
+        }
+      ],
+      "dev_correct": 17,
+      "epoch": 0,
+      "mistakes": 1,
+      "train_correct": 101
+    },
+    {
+      "confusion": [],
+      "dev_correct": 17,
+      "epoch": 1,
+      "mistakes": 0,
+      "train_correct": 102
+    }
+  ],
+  "new_rows": 3,
+  "new_sources": 0,
+  "parent": "cd9910b70fbed832",
+  "region": "HK",
+  "regression": {
+    "abstained": 1,
+    "confusion": [],
+    "correct": 3,
+    "misses": [],
+    "previous": 3,
+    "regressed": [],
+    "total": 3
+  },
+  "routing": {
+    "checks": 110,
+    "crossed": 0,
+    "unavailable": 0
+  },
+  "sizes": {
+    "audit": 4,
+    "dev": 18,
+    "regression": 3,
+    "test": 55,
+    "train": 102
+  },
+  "sources": 10,
+  "tasks": [
+    {
+      "city": "",
+      "expected": "maternity",
+      "id": "6de8a9831e27",
+      "next_step": "复核标签并检查混淆主题",
+      "predicted": "continuous",
+      "reason": "hit",
+      "split": "audit"
+    },
+    {
+      "city": "",
+      "expected": "maternity",
+      "id": "aa9bb80126b5",
+      "next_step": "增加仅改变一个事实的对照样本",
+      "predicted": "none",
+      "reason": "ambiguous",
+      "split": "dev"
+    }
+  ],
+  "test": {
+    "abstained": 10,
+    "confusion": [],
+    "correct": 55,
+    "misses": [],
+    "previous": 55,
+    "regressed": [],
+    "total": 55
+  },
+  "train": {
+    "abstained": 0,
+    "confusion": [],
+    "correct": 102,
+    "misses": [],
+    "total": 102
+  },
+  "unlearnable": [],
+  "version": "edcb23eb5da00a0c"
+}

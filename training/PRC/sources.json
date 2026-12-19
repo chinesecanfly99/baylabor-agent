@@ -1,0 +1,290 @@
+[
+  {
+    "checked": "2026-12-19",
+    "checks": [
+      "把公司提出的方案、你是否同意、最终通知和生效日分开，保留相应原文。",
+      "分開記錄公司方案、你有否同意、最終通知和生效日，保留原文。",
+      "Separate the proposal, your response, the final notice and the effective date. Keep each original."
+    ],
+    "city": "",
+    "id": "prclaw-exit",
+    "kind": "law",
+    "pattern": [],
+    "region": "PRC",
+    "review_by": "2027-06-01",
+    "title": "劳动合同法 第36至43条",
+    "topic": "dismissal",
+    "url": "https://www.samr.gov.cn/zw/zfxxgk/fdzdgknr/bgt/art/2023/art_0abfdd261c03417b949df19d869add8d.html"
+  },
+  {
+    "checked": "2026-12-19",
+    "checks": [
+      "核对排名依据、岗位标准和后续安排，区分排名靠后与工作能力认定。",
+      "核對排名依據、職位標準和後續安排，區分排名與工作能力評核。",
+      "Compare ranking criteria, job standards and follow-up actions. Separate relative ranking from job performance."
+    ],
+    "city": "",
+    "id": "cn18",
+    "kind": "case",
+    "pattern": [
+      "末位",
+      "考核",
+      "绩效",
+      "排名"
+    ],
+    "region": "PRC",
+    "review_by": "2027-06-01",
+    "title": "最高法指导案例18号",
+    "topic": "dismissal",
+    "url": "https://www.court.gov.cn/shenpan/xiangqing/6002.html"
+  },
+  {
+    "checked": "2026-12-19",
+    "checks": [
+      "北京案例涉及技术替岗。请留存岗位取消原因、协商经过和解除通知，逐项比较。",
+      "北京個案涉及技術替崗。請保留職位取消原因、協商經過和解僱通知作比較。",
+      "This Beijing case concerned automation. Compare the reasons for removing the role, consultations and notice."
+    ],
+    "city": "北京",
+    "id": "bja",
+    "kind": "case",
+    "pattern": [
+      "AI",
+      "人工智能",
+      "自动化",
+      "机器替代"
+    ],
+    "region": "PRC",
+    "review_by": "2027-06-01",
+    "title": "北京人社 2025 仲裁案例",
+    "topic": "dismissal",
+    "url": "https://rsj.beijing.gov.cn/bm/ztzl/dxal/202512/t20251226_4366546.html"
+  },
+  {
+    "checked": "2026-12-19",
+    "checks": [
+      "杭州报道涉及替岗和降薪方案。核对调岗前后待遇、协商记录及解除理由。",
+      "杭州報道涉及替崗和減薪建議。核對調職前後待遇、磋商紀錄及解僱理由。",
+      "The Hangzhou report involved redeployment and a pay cut. Compare the terms, consultations and notice."
+    ],
+    "city": "杭州",
+    "id": "cnai",
+    "kind": "news",
+    "pattern": [
+      "AI",
+      "人工智能",
+      "自动化",
+      "机器替代"
+    ],
+    "region": "PRC",
+    "review_by": "2027-06-01",
+    "title": "浙江网信 杭州 AI 替岗报道",
+    "topic": "dismissal",
+    "url": "https://www.zjwx.gov.cn/col/col1673576/art/2026/art_1079f0d12991483bbda99958ee68d200.html"
+  },
+  {
+    "checked": "2026-12-19",
+    "checks": [
+      "核对试用起止日、入职时告知的录用条件和单位实际给出的理由。",
+      "核對試用日期、入職時告知的錄用條件及僱主提出的理由。",
+      "Match probation dates and hiring criteria to the reason actually given."
+    ],
+    "city": "上海",
+    "id": "sht",
+    "kind": "guide",
+    "pattern": [
+      "试用",
+      "試用",
+      "转正",
+      "probation"
+    ],
+    "region": "PRC",
+    "review_by": "2027-06-01",
+    "title": "上海人社 试用期解除答疑",
+    "topic": "dismissal",
+    "url": "https://rsj.sh.gov.cn/trdhy_17355/20260805/99af9c20ddd44f9a855b8c6836941b39.html"
+  },
+  {
+    "checked": "2026-12-19",
+    "checks": [
+      "按工资周期对照应付、已付和未付，保存工资条及到账流水。",
+      "按發薪周期核對應付、已付和欠款，保留工資單與銀行紀錄。",
+      "Reconcile amounts due, received and outstanding by pay period. Keep payslips and bank entries."
+    ],
+    "city": "",
+    "id": "prclaw-pay",
+    "kind": "law",
+    "pattern": [],
+    "region": "PRC",
+    "review_by": "2027-06-01",
+    "title": "劳动合同法 第30条",
+    "topic": "wages",
+    "url": "https://www.samr.gov.cn/zw/zfxxgk/fdzdgknr/bgt/art/2023/art_0abfdd261c03417b949df19d869add8d.html"
+  },
+  {
+    "checked": "2026-12-19",
+    "checks": [
+      "罗湖案例涉及停业欠薪。核对实际发薪主体、欠付期间和出勤凭证。",
+      "羅湖個案涉及停業欠薪。核對發薪主體、欠薪期間和出勤紀錄。",
+      "This Luohu case concerned a closure. Identify the payer, unpaid periods and attendance records."
+    ],
+    "city": "深圳",
+    "id": "szw",
+    "kind": "case",
+    "pattern": [
+      "关门",
+      "停业",
+      "倒闭",
+      "失联",
+      "结业"
+    ],
+    "region": "PRC",
+    "review_by": "2027-06-01",
+    "title": "深圳人社 罗湖欠薪调处案例",
+    "topic": "wages",
+    "url": "https://hrss.sz.gov.cn/ztfw/gzqx/dxal/content/post_8752909.html"
+  },
+  {
+    "checked": "2026-12-19",
+    "checks": [
+      "把实际到岗日、签署日和收到合同副本的日期列在一起，保留催签记录。",
+      "並列到職、簽約和收到合約副本的日期，保留催簽紀錄。",
+      "List your start date, signature date and receipt of a copy. Keep requests to sign."
+    ],
+    "city": "",
+    "id": "prclaw-written",
+    "kind": "law",
+    "pattern": [],
+    "region": "PRC",
+    "review_by": "2027-06-01",
+    "title": "劳动合同法 第10及82条",
+    "topic": "contract",
+    "url": "https://www.samr.gov.cn/zw/zfxxgk/fdzdgknr/bgt/art/2023/art_0abfdd261c03417b949df19d869add8d.html"
+  },
+  {
+    "checked": "2026-12-19",
+    "checks": [
+      "广州这份公告只列个案裁决。先核对实际用工主体、未签的期间和催签记录。",
+      "廣州公告只列個案裁決。先核對用工主體、未簽期間及催簽紀錄。",
+      "The Guangzhou notice reports an individual award. Verify who employed you and when signatures were requested."
+    ],
+    "city": "广州",
+    "id": "gzc",
+    "kind": "award",
+    "pattern": [
+      "没签",
+      "未签",
+      "未簽",
+      "没签订",
+      "二倍工资",
+      "双倍工资"
+    ],
+    "region": "PRC",
+    "review_by": "2027-06-01",
+    "title": "广州仲裁委 2025 年 11 月公告",
+    "topic": "contract",
+    "url": "https://rsj.gz.gov.cn/ywzt/ldgx/ldrszyzc/zcgg/content/post_10550829.html"
+  },
+  {
+    "checked": "2026-12-19",
+    "checks": [
+      "列出派单、定价、排班、考核及结算分别由谁控制，保存平台记录。",
+      "列出派單、定價、排班、考核及結算由誰控制，保留平台紀錄。",
+      "Document who allocates work, sets prices, schedules shifts, evaluates you and pays you."
+    ],
+    "city": "",
+    "id": "cnplat",
+    "kind": "case",
+    "pattern": [],
+    "region": "PRC",
+    "review_by": "2027-06-01",
+    "title": "最高法 新就业形态典型案例",
+    "topic": "relationship",
+    "url": "https://www.court.gov.cn/zixun/xiangqing/401172.html"
+  },
+  {
+    "checked": "2026-12-19",
+    "checks": [
+      "把具体时段与工作指令、打卡及实际交付对应，区分待命和实际工作。",
+      "把工作時段與指令、打卡及交付紀錄配對，區分候命和實際工作。",
+      "Match time entries to instructions and completed tasks. Separate standby from work performed."
+    ],
+    "city": "",
+    "id": "cnextra",
+    "kind": "case",
+    "pattern": [],
+    "region": "PRC",
+    "review_by": "2027-06-01",
+    "title": "人社部与最高法 超时加班案例",
+    "topic": "overtime",
+    "url": "https://www.court.gov.cn/zixun/xiangqing/319151.html"
+  },
+  {
+    "checked": "2026-12-19",
+    "checks": [
+      "核对奖金制度、考核期、发放条件和离职原因，保留历次发放记录。",
+      "核對獎金制度、考核期、發放條件及離職原因，保留付款紀錄。",
+      "Check the bonus policy, appraisal period, payout conditions and reason for leaving."
+    ],
+    "city": "",
+    "id": "cn183",
+    "kind": "case",
+    "pattern": [],
+    "region": "PRC",
+    "review_by": "2027-06-01",
+    "title": "最高法指导案例183号",
+    "topic": "bonus",
+    "url": "https://www.court.gov.cn/fabu/xiangqing/364671.html"
+  },
+  {
+    "checked": "2026-12-19",
+    "checks": [
+      "对照前后岗位的实际业务、客户范围和竞争关系，保留限制条款。",
+      "核對前後職位的實際業務、客戶範圍和競爭關係，保留限制條款。",
+      "Compare actual products, customers and competition between roles. Retain the restriction clause."
+    ],
+    "city": "",
+    "id": "cnnon",
+    "kind": "case",
+    "pattern": [],
+    "region": "PRC",
+    "review_by": "2027-06-01",
+    "title": "最高法指导案例190号",
+    "topic": "noncompete",
+    "url": "https://www.court.gov.cn/zixun/xiangqing/382491.html"
+  },
+  {
+    "checked": "2026-12-19",
+    "checks": [
+      "按月核对社保明细、扣款和缴费主体，区分完全未缴及数额不符。",
+      "按月核對社保明細、扣款及繳費主體，區分欠繳及金額差異。",
+      "Check contribution records, deductions and payer each month. Separate missing from disputed amounts."
+    ],
+    "city": "",
+    "id": "prclaw-ins",
+    "kind": "law",
+    "pattern": [],
+    "region": "PRC",
+    "review_by": "2027-06-01",
+    "title": "劳动合同法 第17及38条",
+    "topic": "social",
+    "url": "https://www.samr.gov.cn/zw/zfxxgk/fdzdgknr/bgt/art/2023/art_0abfdd261c03417b949df19d869add8d.html"
+  },
+  {
+    "checked": "2026-12-19",
+    "checks": [
+      "按时间整理受伤、医疗或孕期证明、公司知悉时间及岗位变化通知。",
+      "按時序整理受傷、醫療或懷孕證明、公司知悉日期及職位變動通知。",
+      "Put medical or pregnancy records, employer notification and job changes in date order."
+    ],
+    "city": "",
+    "id": "prclaw-care",
+    "kind": "law",
+    "pattern": [],
+    "region": "PRC",
+    "review_by": "2027-06-01",
+    "title": "劳动合同法 第42条",
+    "topic": "protected",
+    "url": "https://www.samr.gov.cn/zw/zfxxgk/fdzdgknr/bgt/art/2023/art_0abfdd261c03417b949df19d869add8d.html"
+  }
+]

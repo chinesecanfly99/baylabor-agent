@@ -245,8 +245,8 @@ def complete(card, prompt, payload, tier):
             operations.audit("system", "guidance", "rejected_output")
 
 
-def guided_consult(req):
-    return supplement(run_worker_consultation(req), req)
+def guided_consult(req, *, case_turn=None):
+    return supplement(run_worker_consultation(req, case_turn=case_turn), req)
 
 
 def guided_paycheck(req):

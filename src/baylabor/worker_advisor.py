@@ -1386,6 +1386,9 @@ _FACT_HUMAN_LABELS = {
     "departure_initiator": "离职发起方",
     "separation_offer": "公司方案写法",
     "reported_reason": "陈述的岗位变动原因",
+    "worker_goal": "本人诉求",
+    "employer_request": "公司要求",
+    "employee_response": "本人回应",
     "monthly_wage": "月薪基数",
     "avg_wage_12m": "过去 12 个月平均应发月薪",
     "company_offer_amount": "公司离职报价",
@@ -1523,7 +1526,7 @@ def _all_doc_fingerprints(doc_records: list[dict[str, Any]], extra_docs: list[Ev
     return fps
 
 
-def run_worker_consultation(req: WorkerConsultRequest) -> dict[str, Any]:
+def run_worker_consultation(req: WorkerConsultRequest, *, case_turn=None) -> dict[str, Any]:
     """Unified Worker-First Consultation Orchestrator (v3.2 — B01-B15 & continuous-journey hardened)."""
     t0 = time.perf_counter()
     trace_id = f"w3-{uuid.uuid4().hex[:10]}"
@@ -2108,6 +2111,11 @@ def run_worker_consultation(req: WorkerConsultRequest) -> dict[str, Any]:
         previous_check = dossier.get("last_departure_check") or {}
         newly_parsed.update(supplement_facts(masked_eff_msg, base_flat, newly_parsed, previous_check))
 
+    if case_turn is not None and not resuming:
+        from .case_review import review_update
+
+        review_update(case_turn, newly_parsed, base_flat)
+
     # A new personal correction can invalidate a prior choice just like a new
     # document. Never treat replay of a pending message as a second correction.
     if not resuming and not eff_use_sample and "monthly_wage" in newly_parsed and "monthly_wage" in merged_overrides:
@@ -2138,10 +2146,15 @@ def run_worker_consultation(req: WorkerConsultRequest) -> dict[str, Any]:
         confirmation_records.pop("dismissal_nature", None)
         base_flat["_dismissal_retracted"] = True
         for mapping in (base_flat, facts_map, narrative_facts):
-            for key in ("departure_initiator", "separation_offer", "reported_reason"):
+            for key in ("departure_initiator", "separation_offer", "reported_reason","employer_request","employee_response"):
                 mapping.pop(key, None)
         newly_added_labels.append("更正/撤回此前辞退陈述（原解除定性与 2N 估算已作废）")
 
+    if newly_parsed.get("dismissal_nature") in ("voluntary_resignation", "mutual_agreement") and not newly_parsed.get("employer_request"):
+        for mapping in (base_flat, facts_map, narrative_facts):
+            mapping.pop("employee_response", None)
+            mapping.pop("employer_request", None)
+            mapping.pop("worker_goal", None)
     # Handle replacing multi-sequence HK 468 comparison with a single corrected sequence (B12 & J15 fix!)
     if "weekly_hours" in newly_parsed and "weekly_hours_sequences" not in newly_parsed and "weekly_hours_sequences" in facts_map:
         facts_map.pop("weekly_hours_sequences", None)
@@ -2273,6 +2286,14 @@ def run_worker_consultation(req: WorkerConsultRequest) -> dict[str, Any]:
         )
         tools_invoked.append("prc_proactive_departure_rights_check")
 
+    if case_turn is not None:
+        from datetime import datetime, timezone
+        from .case_review import ledger, review_amounts
+
+        if active_juris == "PRC":
+            review_amounts(dep, base_flat)
+        dep["fact_history"] = ledger(prev_dep, prev_facts_snapshot, facts_map, dossier["version"] + 1,
+                                     datetime.now(timezone.utc).isoformat(timespec="seconds"))
     fact_diff = _compute_fact_change_diff(
         prev_dep,
         dep,

@@ -176,6 +176,12 @@ async def logout(req: Request):
     return res
 
 
+@router.get("/api/ops/training-feedback")
+def training_feedback():
+    from .learning_signals import summary as signals
+    return {region: signals(region) for region in ("PRC", "HK", "UNSET")}
+
+
 @router.get("/api/ops/summary")
 def summary(req: Request):
     info = get_public_llm_config()

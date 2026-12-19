@@ -1,0 +1,267 @@
+{
+  "audit": {
+    "abstained": 2,
+    "confusion": [
+      {
+        "count": 1,
+        "expected": "relationship",
+        "predicted": "none"
+      },
+      {
+        "count": 1,
+        "expected": "relationship",
+        "predicted": "contract"
+      },
+      {
+        "count": 1,
+        "expected": "protected",
+        "predicted": "none"
+      }
+    ],
+    "correct": 7,
+    "misses": [
+      {
+        "city": "",
+        "expected": "relationship",
+        "id": "4b96081077bc",
+        "next_step": "增加仅改变一个事实的对照样本",
+        "predicted": "none",
+        "reason": "ambiguous"
+      },
+      {
+        "city": "",
+        "expected": "relationship",
+        "id": "f715b2f02b8b",
+        "next_step": "复核标签并检查混淆主题",
+        "predicted": "contract",
+        "reason": "hit"
+      },
+      {
+        "city": "",
+        "expected": "protected",
+        "id": "f635ea6a861c",
+        "next_step": "补充同义表达并核查是否缺少资料",
+        "predicted": "none",
+        "reason": "weak"
+      }
+    ],
+    "previous": 7,
+    "regressed": [],
+    "total": 10
+  },
+  "blocked": [],
+  "dev": {
+    "abstained": 1,
+    "confusion": [
+      {
+        "count": 1,
+        "expected": "social",
+        "predicted": "none"
+      }
+    ],
+    "correct": 18,
+    "misses": [
+      {
+        "city": "",
+        "expected": "social",
+        "id": "85f2fd7d62e4",
+        "next_step": "补充同义表达并核查是否缺少资料",
+        "predicted": "none",
+        "reason": "weak"
+      }
+    ],
+    "total": 19
+  },
+  "eligible": true,
+  "epoch": 1,
+  "inputs": "22fbde1f8fc90c2a2cf86177bccb0812c037dec6cd707eb01e626a4adf2b6cf5",
+  "iterations": [
+    {
+      "confusion": [
+        {
+          "count": 1,
+          "expected": "relationship",
+          "predicted": "none"
+        }
+      ],
+      "dev_correct": 18,
+      "epoch": 0,
+      "mistakes": 1,
+      "train_correct": 133
+    },
+    {
+      "confusion": [],
+      "dev_correct": 18,
+      "epoch": 1,
+      "mistakes": 0,
+      "train_correct": 134
+    }
+  ],
+  "new_rows": 3,
+  "new_sources": 0,
+  "parent": "55dca81340ecc80b",
+  "region": "PRC",
+  "regression": {
+    "abstained": 1,
+    "confusion": [],
+    "correct": 3,
+    "misses": [],
+    "previous": 3,
+    "regressed": [],
+    "total": 3
+  },
+  "routing": {
+    "checks": 550,
+    "crossed": 0,
+    "unavailable": 0
+  },
+  "sizes": {
+    "audit": 10,
+    "dev": 19,
+    "regression": 3,
+    "test": 55,
+    "train": 134
+  },
+  "sources": 15,
+  "tasks": [
+    {
+      "city": "",
+      "expected": "relationship",
+      "id": "4b96081077bc",
+      "next_step": "增加仅改变一个事实的对照样本",
+      "predicted": "none",
+      "reason": "ambiguous",
+      "split": "audit"
+    },
+    {
+      "city": "",
+      "expected": "relationship",
+      "id": "f715b2f02b8b",
+      "next_step": "复核标签并检查混淆主题",
+      "predicted": "contract",
+      "reason": "hit",
+      "split": "audit"
+    },
+    {
+      "city": "",
+      "expected": "protected",
+      "id": "f635ea6a861c",
+      "next_step": "补充同义表达并核查是否缺少资料",
+      "predicted": "none",
+      "reason": "weak",
+      "split": "audit"
+    },
+    {
+      "city": "",
+      "expected": "dismissal",
+      "id": "b25a8352892f",
+      "next_step": "补充同义表达并核查是否缺少资料",
+      "predicted": "none",
+      "reason": "weak",
+      "split": "test"
+    },
+    {
+      "city": "",
+      "expected": "dismissal",
+      "id": "f0e22bef7e27",
+      "next_step": "复核标签并检查混淆主题",
+      "predicted": "bonus",
+      "reason": "hit",
+      "split": "test"
+    },
+    {
+      "city": "",
+      "expected": "protected",
+      "id": "36807e81fea6",
+      "next_step": "补充同义表达并核查是否缺少资料",
+      "predicted": "none",
+      "reason": "weak",
+      "split": "test"
+    },
+    {
+      "city": "",
+      "expected": "protected",
+      "id": "6bcffb6b6574",
+      "next_step": "补充同义表达并核查是否缺少资料",
+      "predicted": "none",
+      "reason": "weak",
+      "split": "test"
+    },
+    {
+      "city": "",
+      "expected": "social",
+      "id": "85f2fd7d62e4",
+      "next_step": "补充同义表达并核查是否缺少资料",
+      "predicted": "none",
+      "reason": "weak",
+      "split": "dev"
+    }
+  ],
+  "test": {
+    "abstained": 13,
+    "confusion": [
+      {
+        "count": 2,
+        "expected": "protected",
+        "predicted": "none"
+      },
+      {
+        "count": 1,
+        "expected": "dismissal",
+        "predicted": "none"
+      },
+      {
+        "count": 1,
+        "expected": "dismissal",
+        "predicted": "bonus"
+      }
+    ],
+    "correct": 51,
+    "misses": [
+      {
+        "city": "",
+        "expected": "dismissal",
+        "id": "b25a8352892f",
+        "next_step": "补充同义表达并核查是否缺少资料",
+        "predicted": "none",
+        "reason": "weak"
+      },
+      {
+        "city": "",
+        "expected": "dismissal",
+        "id": "f0e22bef7e27",
+        "next_step": "复核标签并检查混淆主题",
+        "predicted": "bonus",
+        "reason": "hit"
+      },
+      {
+        "city": "",
+        "expected": "protected",
+        "id": "36807e81fea6",
+        "next_step": "补充同义表达并核查是否缺少资料",
+        "predicted": "none",
+        "reason": "weak"
+      },
+      {
+        "city": "",
+        "expected": "protected",
+        "id": "6bcffb6b6574",
+        "next_step": "补充同义表达并核查是否缺少资料",
+        "predicted": "none",
+        "reason": "weak"
+      }
+    ],
+    "previous": 51,
+    "regressed": [],
+    "total": 55
+  },
+  "train": {
+    "abstained": 0,
+    "confusion": [],
+    "correct": 134,
+    "misses": [],
+    "total": 134
+  },
+  "unlearnable": [],
+  "version": "115cc9572f28e7d9"
+}

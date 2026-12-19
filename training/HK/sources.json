@@ -1,0 +1,178 @@
+[
+  {
+    "checked": "2026-12-19",
+    "checks": [
+      "核对合约的通知期、试用阶段、提出终止的一方及最后受雇日。",
+      "核對合約通知期、試用階段、提出終止的一方及最後受僱日。",
+      "Check the notice clause, probation stage, who gave notice and last day of employment."
+    ],
+    "city": "",
+    "id": "hkd",
+    "kind": "guide",
+    "pattern": [],
+    "region": "HK",
+    "review_by": "2027-06-01",
+    "title": "勞工處 終止僱傭合約",
+    "topic": "notice",
+    "url": "https://www.labour.gov.hk/tc/faq/cap57d_whole.htm"
+  },
+  {
+    "checked": "2026-12-19",
+    "checks": [
+      "核对受雇起止日期、终止原因、裁员或续聘安排，再区分遣散费与长期服务金。",
+      "核對受僱起止日期、終止原因、裁員或續聘安排，再區分遣散費與長期服務金。",
+      "Check service dates, reason for termination, redundancy and renewal offers before comparing payment types."
+    ],
+    "city": "",
+    "id": "hkl",
+    "kind": "guide",
+    "pattern": [],
+    "region": "HK",
+    "review_by": "2027-06-01",
+    "title": "勞工處 遣散費及長期服務金",
+    "topic": "severance",
+    "url": "https://www.labour.gov.hk/tc/faq/cap57l_whole.htm"
+  },
+  {
+    "checked": "2026-12-19",
+    "checks": [
+      "按受雇日期整理转制前后的服务期、工资及雇主供款类别，保留强积金结单。",
+      "按受僱日期整理轉制前後的服務期、工資和僱主供款類別，保留強積金結單。",
+      "Separate service and pay before and after the transition. Keep MPF statements showing types of employer contributions."
+    ],
+    "city": "",
+    "id": "hkmpf",
+    "kind": "guide",
+    "pattern": [],
+    "region": "HK",
+    "review_by": "2027-06-01",
+    "title": "勞工處 取消強積金對沖",
+    "topic": "offset",
+    "url": "https://www.op.labour.gov.hk/tc/faq.html"
+  },
+  {
+    "checked": "2026-12-19",
+    "checks": [
+      "把每个工资期的应发、扣减及实收逐项对账，保存粮单和银行记录。",
+      "按工資期核對應發、扣減及實收，保留糧單和銀行紀錄。",
+      "Reconcile gross pay, deductions and deposits by pay period. Keep payslips and statements."
+    ],
+    "city": "",
+    "id": "hkc",
+    "kind": "guide",
+    "pattern": [],
+    "region": "HK",
+    "review_by": "2027-06-01",
+    "title": "勞工處 工資",
+    "topic": "wages",
+    "url": "https://www.labour.gov.hk/tc/faq/cap57c_whole.htm"
+  },
+  {
+    "checked": "2026-12-19",
+    "checks": [
+      "核对假期年度、已休天数、余假和离职时的结算记录。",
+      "核對假期年度、已放日數、餘假和離職時的結算紀錄。",
+      "Compare the leave year, days taken, unused leave and final settlement."
+    ],
+    "city": "",
+    "id": "hki",
+    "kind": "guide",
+    "pattern": [],
+    "region": "HK",
+    "review_by": "2027-06-01",
+    "title": "勞工處 有薪年假",
+    "topic": "leave",
+    "url": "https://www.labour.gov.hk/tc/faq/cap57i_whole.htm"
+  },
+  {
+    "checked": "2026-12-19",
+    "checks": [
+      "核实合约有无写明双粮、酬金期、酌情条件及付款日。",
+      "核實合約有否訂明雙糧、酬金期、酌情條款及付款日。",
+      "Check the double-pay clause, qualifying period, discretion and payment date."
+    ],
+    "city": "",
+    "id": "hkj",
+    "kind": "guide",
+    "pattern": [],
+    "region": "HK",
+    "review_by": "2027-06-01",
+    "title": "勞工處 年終酬金",
+    "topic": "bonus",
+    "url": "https://www.labour.gov.hk/tc/faq/cap57j_whole.htm"
+  },
+  {
+    "checked": "2026-12-19",
+    "checks": [
+      "先确定涉及的星期和受雇日期，再按同一雇主逐周核对工时及修例适用时间。",
+      "先確定涉及的星期及受僱日期，再按同一僱主逐周核對工時及修例適用時間。",
+      "Check the dates against the amendment and record hours each week for the same employer."
+    ],
+    "city": "",
+    "id": "hkcont1",
+    "kind": "guide",
+    "pattern": [],
+    "region": "HK",
+    "review_by": "2027-06-01",
+    "title": "勞工處 連續性合約修例",
+    "topic": "continuous",
+    "url": "https://www.labour.gov.hk/tc/news/EAO2025.htm"
+  },
+  {
+    "checked": "2026-12-19",
+    "checks": [
+      "把口头约定和书面合约逐项对照，记录何时收到副本及哪些条款仍待确认。",
+      "比對口頭約定和書面合約，記錄何時收到副本及尚待確認的條款。",
+      "Compare oral and written terms. Note when a copy was received and what still needs confirming."
+    ],
+    "city": "",
+    "id": "hkq",
+    "kind": "guide",
+    "pattern": [],
+    "region": "HK",
+    "review_by": "2027-06-01",
+    "title": "勞工處 僱傭合約",
+    "topic": "contract",
+    "url": "https://www.labour.gov.hk/tc/faq/cap57b_whole.htm"
+  },
+  {
+    "checked": "2026-12-19",
+    "checks": [
+      "整理通知怀孕的日期、证明、预产期和雇主回应，分开核对产假与解雇问题。",
+      "列出通知懷孕日期、證明、預產期及僱主回應，分開核對產假與解僱問題。",
+      "Record the pregnancy notification, evidence, due date and response. Separate leave and dismissal issues."
+    ],
+    "city": "",
+    "id": "hkp",
+    "kind": "guide",
+    "pattern": [],
+    "region": "HK",
+    "review_by": "2027-06-01",
+    "title": "勞工處 生育保障",
+    "topic": "maternity",
+    "url": "https://www.labour.gov.hk/tc/faq/cap57h_whole.htm"
+  },
+  {
+    "checked": "2026-12-19",
+    "checks": [
+      "把欠薪所属期间和裁断所列金额、到期日、已收款分别列明，保留判令副本。",
+      "分列欠薪期間、裁斷金額、到期日及已收款，保留判令副本。",
+      "Keep the order, award dates and receipts separate from the original periods of unpaid wages."
+    ],
+    "city": "",
+    "id": "hkorder",
+    "kind": "news",
+    "pattern": [
+      "判令",
+      "勞審處",
+      "裁斷",
+      "审裁处",
+      "tribunal"
+    ],
+    "region": "HK",
+    "review_by": "2027-06-01",
+    "title": "香港政府 勞審處判令個案",
+    "topic": "wages",
+    "url": "https://www.info.gov.hk/gia/general/201905/14/P2019051400742.htm"
+  }
+]

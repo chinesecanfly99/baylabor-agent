@@ -357,6 +357,7 @@ def update_dossier_region(
                 target["human_review_hold"] = None
                 target["region_review_hold"] = None
                 target["pending_task"] = None
+                target["pending_wage"] = None
                 target["last_departure_check"] = None
                 target["last_contract_check"] = None
                 target["last_proactive_snapshot"] = None
@@ -441,6 +442,7 @@ def withdraw_dossier_confirmations(dossier_id: str, field_keys: list[str]) -> di
                     removed.append(k)
             if removed:
                 target["version"] += 1
+                target["pending_wage"] = None
                 target["last_departure_check"] = None
                 target["last_response_status"] = "confirmation_withdrawn"
                 target["invalidated_history"].append({

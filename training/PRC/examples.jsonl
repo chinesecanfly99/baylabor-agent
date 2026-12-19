@@ -1,0 +1,221 @@
+{"region": "PRC", "city": "", "split": "train", "topic": "dismissal", "text": "公司提出解雇赔偿", "group": "synthetic-dismissal-0-0", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "dismissal", "text": "老板辞退我", "group": "synthetic-dismissal-0-1", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "dismissal", "text": "被裁员能拿多少补偿金", "group": "synthetic-dismissal-0-2", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "dismissal", "text": "协商解除劳动合同", "group": "synthetic-dismissal-0-3", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "dismissal", "text": "补偿方案离职", "group": "synthetic-dismissal-0-4", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "dismissal", "text": "公司让我主动辞职", "group": "synthetic-dismissal-0-5", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "dismissal", "text": "违法解除劳动合同", "group": "synthetic-dismissal-0-6", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "dismissal", "text": "我被AI替代了", "group": "synthetic-dismissal-0-7", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "dismissal", "text": "人工智能取代岗位", "group": "synthetic-dismissal-0-8", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "dismissal", "text": "岗位被取消我要走人", "group": "synthetic-dismissal-0-9", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "dismissal", "text": "试用期不合格被辞退", "group": "synthetic-dismissal-0-10", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "dismissal", "text": "考核末位淘汰解除", "group": "synthetic-dismissal-0-11", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "dismissal", "text": "公司给我N2", "group": "synthetic-dismissal-0-12", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "dismissal", "text": "被公司开除", "group": "synthetic-dismissal-0-13", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "dismissal", "text": "fired dismissal redundancy severance", "group": "synthetic-dismissal-0-14", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "dismissal", "text": "pay after termination", "group": "synthetic-dismissal-0-15", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "dev", "topic": "dismissal", "text": "辞退有没有赔偿", "group": "synthetic-dismissal-1-0", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "dev", "topic": "dismissal", "text": "公司逼我辞职", "group": "synthetic-dismissal-1-1", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "dev", "topic": "dismissal", "text": "岗位被ai替换", "group": "synthetic-dismissal-1-2", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "dismissal", "text": "老板说要辞退我还能留任吗", "group": "synthetic-dismissal-2-0", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "dismissal", "text": "被AI替岗后怎么办", "group": "synthetic-dismissal-2-1", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "dismissal", "text": "我拒绝主动辞职", "group": "synthetic-dismissal-2-2", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "dismissal", "text": "试用期公司说我不合适让我走", "group": "synthetic-dismissal-2-3", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "dismissal", "text": "was dismissed for poor performance", "group": "synthetic-dismissal-2-4", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "wages", "text": "欠薪", "group": "synthetic-wages-0-0", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "wages", "text": "工资没发", "group": "synthetic-wages-0-1", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "wages", "text": "公司拖欠工资", "group": "synthetic-wages-0-2", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "wages", "text": "工资没到账", "group": "synthetic-wages-0-3", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "wages", "text": "少发薪水", "group": "synthetic-wages-0-4", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "wages", "text": "工资被扣了", "group": "synthetic-wages-0-5", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "wages", "text": "讨薪去哪里", "group": "synthetic-wages-0-6", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "wages", "text": "老板跑路没结清工资", "group": "synthetic-wages-0-7", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "wages", "text": "结业停业没给工资", "group": "synthetic-wages-0-8", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "wages", "text": "工资条与银行流水不符", "group": "synthetic-wages-0-9", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "wages", "text": "unpaid wages salary deductions", "group": "synthetic-wages-0-10", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "wages", "text": "late salary payment", "group": "synthetic-wages-0-11", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "dev", "topic": "wages", "text": "拖欠两个月工资", "group": "synthetic-wages-1-0", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "dev", "topic": "wages", "text": "发薪日没到账", "group": "synthetic-wages-1-1", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "wages", "text": "工资只发了一半", "group": "synthetic-wages-2-0", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "wages", "text": "门店倒闭还欠薪", "group": "synthetic-wages-2-1", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "wages", "text": "老板突然关门失联拖欠工资", "group": "synthetic-wages-2-2", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "wages", "text": "工资莫名其妙被扣了钱", "group": "synthetic-wages-2-3", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "wages", "text": "salary paid late", "group": "synthetic-wages-2-4", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "overtime", "text": "周末加班费", "group": "synthetic-overtime-0-0", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "overtime", "text": "加班不给钱", "group": "synthetic-overtime-0-1", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "overtime", "text": "法定节假日上班", "group": "synthetic-overtime-0-2", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "overtime", "text": "休息日值班", "group": "synthetic-overtime-0-3", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "overtime", "text": "下班还要回复工作消息", "group": "synthetic-overtime-0-4", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "overtime", "text": "延长工作时间", "group": "synthetic-overtime-0-5", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "overtime", "text": "夜里线上工作算加班吗", "group": "synthetic-overtime-0-6", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "overtime", "text": "超时工作", "group": "synthetic-overtime-0-7", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "overtime", "text": "强制996", "group": "synthetic-overtime-0-8", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "overtime", "text": "overtime hours weekend shifts", "group": "synthetic-overtime-0-9", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "overtime", "text": "unpaid overtime", "group": "synthetic-overtime-0-10", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "dev", "topic": "overtime", "text": "晚上加班不给加班费", "group": "synthetic-overtime-1-0", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "dev", "topic": "overtime", "text": "休息日要求在线工作", "group": "synthetic-overtime-1-1", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "overtime", "text": "没走审批就不能要加班费吗", "group": "synthetic-overtime-2-0", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "overtime", "text": "公司安排我周末值班", "group": "synthetic-overtime-2-1", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "overtime", "text": "下班后还要在线开会", "group": "synthetic-overtime-2-2", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "overtime", "text": "国庆节加班如何取证", "group": "synthetic-overtime-2-3", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "overtime", "text": "forced overtime at weekends", "group": "synthetic-overtime-2-4", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "contract", "text": "入职一直没签合同", "group": "synthetic-contract-0-0", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "contract", "text": "未签书面劳动合同", "group": "synthetic-contract-0-1", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "contract", "text": "合同没有给我副本", "group": "synthetic-contract-0-2", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "contract", "text": "二倍工资差额", "group": "synthetic-contract-0-3", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "contract", "text": "双倍工资怎么计算", "group": "synthetic-contract-0-4", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "contract", "text": "不签劳动合同", "group": "synthetic-contract-0-5", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "contract", "text": "书面合同丢失", "group": "synthetic-contract-0-6", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "contract", "text": "劳动合同续签", "group": "synthetic-contract-0-7", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "contract", "text": "入职后要补签", "group": "synthetic-contract-0-8", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "contract", "text": "unsigned contract", "group": "synthetic-contract-0-9", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "contract", "text": "no written employment contract", "group": "synthetic-contract-0-10", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "dev", "topic": "contract", "text": "公司不签书面合同", "group": "synthetic-contract-1-0", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "dev", "topic": "contract", "text": "合同没签", "group": "synthetic-contract-1-1", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "contract", "text": "工作半年仍然未签合同", "group": "synthetic-contract-2-0", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "contract", "text": "没签劳动合同能要二倍工资吗", "group": "synthetic-contract-2-1", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "contract", "text": "签了合同没有副本怎么办", "group": "synthetic-contract-2-2", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "contract", "text": "老板要我倒签合同", "group": "synthetic-contract-2-3", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "contract", "text": "missing a written contract", "group": "synthetic-contract-2-4", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "relationship", "text": "劳动关系怎么证明", "group": "synthetic-relationship-0-0", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "relationship", "text": "合作协议不算员工吗", "group": "synthetic-relationship-0-1", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "relationship", "text": "平台派单", "group": "synthetic-relationship-0-2", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "relationship", "text": "骑手接单受管理", "group": "synthetic-relationship-0-3", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "relationship", "text": "被迫注册个体户", "group": "synthetic-relationship-0-4", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "relationship", "text": "外包劳务关系认定", "group": "synthetic-relationship-0-5", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "relationship", "text": "司机按排班接单", "group": "synthetic-relationship-0-6", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "relationship", "text": "谁是用人单位", "group": "synthetic-relationship-0-7", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "relationship", "text": "主播收入分成", "group": "synthetic-relationship-0-8", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "relationship", "text": "平台控制计价", "group": "synthetic-relationship-0-9", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "relationship", "text": "employee or contractor", "group": "synthetic-relationship-0-10", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "relationship", "text": "employment relationship platform worker", "group": "synthetic-relationship-0-11", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "dev", "topic": "relationship", "text": "配送员是否有劳动关系", "group": "synthetic-relationship-1-0", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "dev", "topic": "relationship", "text": "外包人员平台派单", "group": "synthetic-relationship-1-1", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "relationship", "text": "外卖平台要求我注册个体户", "group": "synthetic-relationship-2-0", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "relationship", "text": "排班和计价都由平台决定", "group": "synthetic-relationship-2-1", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "relationship", "text": "想证明我和单位有劳动关系", "group": "synthetic-relationship-2-2", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "relationship", "text": "签了合作协议还能认定用工吗", "group": "synthetic-relationship-2-3", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "relationship", "text": "platform contractor or employee", "group": "synthetic-relationship-2-4", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "bonus", "text": "离职年终奖", "group": "synthetic-bonus-0-0", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "bonus", "text": "奖金发放条件", "group": "synthetic-bonus-0-1", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "bonus", "text": "十三薪十四薪", "group": "synthetic-bonus-0-2", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "bonus", "text": "绩效奖金", "group": "synthetic-bonus-0-3", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "bonus", "text": "年底奖金", "group": "synthetic-bonus-0-4", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "bonus", "text": "年终奖没给", "group": "synthetic-bonus-0-5", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "bonus", "text": "年终分红", "group": "synthetic-bonus-0-6", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "bonus", "text": "annual bonus payout", "group": "synthetic-bonus-0-7", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "bonus", "text": "performance bonus", "group": "synthetic-bonus-0-8", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "dev", "topic": "bonus", "text": "离职后还有年终奖吗", "group": "synthetic-bonus-1-0", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "dev", "topic": "bonus", "text": "年终奖金还没发", "group": "synthetic-bonus-1-1", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "bonus", "text": "离开公司后才发年终奖", "group": "synthetic-bonus-2-0", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "bonus", "text": "说好的十三薪没了", "group": "synthetic-bonus-2-1", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "bonus", "text": "绩效奖金拖到明年", "group": "synthetic-bonus-2-2", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "bonus", "text": "奖金制度临时改了", "group": "synthetic-bonus-2-3", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "bonus", "text": "annual bonus after resignation", "group": "synthetic-bonus-2-4", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "noncompete", "text": "竞业限制", "group": "synthetic-noncompete-0-0", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "noncompete", "text": "竞业协议补偿", "group": "synthetic-noncompete-0-1", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "noncompete", "text": "同业竞争", "group": "synthetic-noncompete-0-2", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "noncompete", "text": "竞业禁止", "group": "synthetic-noncompete-0-3", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "noncompete", "text": "离职去竞争对手", "group": "synthetic-noncompete-0-4", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "noncompete", "text": "保密协议限制跳槽", "group": "synthetic-noncompete-0-5", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "noncompete", "text": "跳槽违约金", "group": "synthetic-noncompete-0-6", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "noncompete", "text": "同行入职受限", "group": "synthetic-noncompete-0-7", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "noncompete", "text": "noncompete clause", "group": "synthetic-noncompete-0-8", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "noncompete", "text": "competition restriction", "group": "synthetic-noncompete-0-9", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "dev", "topic": "noncompete", "text": "竞业协议生效吗", "group": "synthetic-noncompete-1-0", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "dev", "topic": "noncompete", "text": "跳槽去同行", "group": "synthetic-noncompete-1-1", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "noncompete", "text": "没接触机密也要竞业限制吗", "group": "synthetic-noncompete-2-0", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "noncompete", "text": "入职同行说我违反竞业协议", "group": "synthetic-noncompete-2-1", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "noncompete", "text": "前公司限制跳槽", "group": "synthetic-noncompete-2-2", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "noncompete", "text": "竞业补偿断了", "group": "synthetic-noncompete-2-3", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "noncompete", "text": "noncompete after leaving", "group": "synthetic-noncompete-2-4", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "social", "text": "社保未缴", "group": "synthetic-social-0-0", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "social", "text": "社保少缴", "group": "synthetic-social-0-1", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "social", "text": "自己垫付社会保险", "group": "synthetic-social-0-2", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "social", "text": "缴费基数低", "group": "synthetic-social-0-3", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "social", "text": "没买五险一金", "group": "synthetic-social-0-4", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "social", "text": "社保断缴", "group": "synthetic-social-0-5", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "social", "text": "公司不交社保", "group": "synthetic-social-0-6", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "social", "text": "养老保险", "group": "synthetic-social-0-7", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "social", "text": "social insurance contributions", "group": "synthetic-social-0-8", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "dev", "topic": "social", "text": "我自己补缴社保", "group": "synthetic-social-1-0", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "dev", "topic": "social", "text": "五险一直没交", "group": "synthetic-social-1-1", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "social", "text": "缴费基数按最低报", "group": "synthetic-social-2-0", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "social", "text": "试用期也要缴社保吗", "group": "synthetic-social-2-1", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "social", "text": "单位让员工自付保险", "group": "synthetic-social-2-2", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "social", "text": "养老保险缴少了", "group": "synthetic-social-2-3", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "social", "text": "social insurance underpaid", "group": "synthetic-social-2-4", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "protected", "text": "怀孕被辞退", "group": "synthetic-protected-0-0", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "protected", "text": "工伤受伤", "group": "synthetic-protected-0-1", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "protected", "text": "医疗期解除", "group": "synthetic-protected-0-2", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "protected", "text": "孕期降薪调岗", "group": "synthetic-protected-0-3", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "protected", "text": "产假待遇", "group": "synthetic-protected-0-4", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "protected", "text": "停工留薪期", "group": "synthetic-protected-0-5", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "protected", "text": "工伤认定", "group": "synthetic-protected-0-6", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "protected", "text": "哺乳期被裁", "group": "synthetic-protected-0-7", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "protected", "text": "受伤后不能上班", "group": "synthetic-protected-0-8", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "protected", "text": "medical leave pregnancy", "group": "synthetic-protected-0-9", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "protected", "text": "work injury protection", "group": "synthetic-protected-0-10", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "dev", "topic": "protected", "text": "工伤期间调岗", "group": "synthetic-protected-1-0", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "dev", "topic": "protected", "text": "怀孕后被调岗", "group": "synthetic-protected-1-1", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "protected", "text": "工伤住院期间", "group": "synthetic-protected-2-0", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "protected", "text": "产假结束被裁员", "group": "synthetic-protected-2-1", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "protected", "text": "医疗期还没过", "group": "synthetic-protected-2-2", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "protected", "text": "怀孕后单位让我走", "group": "synthetic-protected-2-3", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "protected", "text": "work injury during shift", "group": "synthetic-protected-2-4", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "none", "text": "帮我介绍工作", "group": "boundary-0", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "none", "text": "今天天气好吗", "group": "boundary-1", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "none", "text": "我想了解一下", "group": "boundary-2", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "none", "text": "test hello", "group": "boundary-3", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "none", "text": "银行存款利息", "group": "boundary-4", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "none", "text": "订酒店", "group": "boundary-5", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "none", "text": "我想租房", "group": "boundary-6", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "none", "text": "雨伞遗失", "group": "boundary-7", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "none", "text": "帮忙写个简历", "group": "boundary-8", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "test", "topic": "none", "text": "月薪10000元", "group": "boundary-9", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "dismissal", "text": "我在快递企业试用，月工资八千。公司一天排十二小时、每周六天。我拒绝超时加班后，公司说不符合试用条件，把我辞退了。", "group": "https://www.court.gov.cn/zixun/xiangqing/319151.html", "origin": "official"}
+{"region": "PRC", "city": "", "split": "train", "topic": "overtime", "text": "公司入职时让我签自愿放弃加班费的协议，但后来经常安排加班。离开后我想要之前没给的加班费。", "group": "https://www.court.gov.cn/zixun/xiangqing/319151.html", "origin": "official"}
+{"region": "PRC", "city": "", "split": "train", "topic": "overtime", "text": "公司安排我们下班后接着做，内部加班审批没人办。单位说缺审批就不结算加班费，我留着考勤和工作沟通。", "group": "https://www.court.gov.cn/zixun/xiangqing/319151.html", "origin": "official"}
+{"region": "PRC", "city": "", "split": "train", "topic": "overtime", "text": "汽修店把正常工资和加班费打包为四千元。我实际在休息日和正常下班后工作，想知道少给的加班费怎么核对。", "group": "https://www.court.gov.cn/zixun/xiangqing/319151.html", "origin": "official"}
+{"region": "PRC", "city": "", "split": "train", "topic": "dismissal", "text": "我负责报刊投递。公司没和我商量就把另外一个人的线路也交给我。我拒绝增加工作任务，公司便解除劳动合同。", "group": "https://www.court.gov.cn/zixun/xiangqing/319151.html", "origin": "official"}
+{"region": "PRC", "city": "", "split": "train", "topic": "overtime", "text": "我每周六都在单位上班，有实名打卡和工资扣款记录。公司称只安排五天，但没交它掌握的考勤。我要结算加班费。", "group": "https://www.court.gov.cn/zixun/xiangqing/319151.html", "origin": "official"}
+{"region": "PRC", "city": "", "split": "train", "topic": "overtime", "text": "我通过劳务派遣到用工单位，超时加班后发生工伤。我想知道哪家该承担工伤待遇，已有低于待遇标准的协议。", "group": "https://www.court.gov.cn/zixun/xiangqing/319151.html", "origin": "official"}
+{"region": "PRC", "city": "", "split": "train", "topic": "overtime", "text": "单位规定晚上固定时间之后才算加班，我有此前已经工作并完成任务的记录，想补发加班费。", "group": "https://www.court.gov.cn/zixun/xiangqing/319151.html", "origin": "official"}
+{"region": "PRC", "city": "", "split": "train", "topic": "overtime", "text": "离职单写着加班费已经结清，但之前加班的工资实际上没收到。我想核对考勤和银行流水再索要。", "group": "https://www.court.gov.cn/zixun/xiangqing/319151.html", "origin": "official"}
+{"region": "PRC", "city": "", "split": "train", "topic": "overtime", "text": "我已经离开公司，工作时经常加班。剩下的加班费拖着，我想知道辞职后多久还能去劳动仲裁。", "group": "https://www.court.gov.cn/zixun/xiangqing/319151.html", "origin": "official"}
+{"region": "PRC", "city": "", "split": "train", "topic": "relationship", "text": "我于2016年4月8日入职做项目经理，2017年5月8日结束工作。公司批我请假、按月发一万元，签过合作协议，里面有岗位、工资和期限，但没单签劳动合同。我想确认劳动关系并要二倍工资。", "group": "https://www.court.gov.cn/shenpan/xiangqing/364631.html", "origin": "official"}
+{"region": "PRC", "city": "", "split": "train", "topic": "relationship", "text": "我自己出车，签的是合作协议。平台要求签到，每天有最低单量，还会按拒单和超时扣钱。公司终止合作后，我想确认劳动关系和经济补偿。", "group": "https://www.court.gov.cn/zixun/xiangqing/401172.html", "origin": "official"}
+{"region": "PRC", "city": "", "split": "train", "topic": "relationship", "text": "在平台做网约配送，时间和单量可以自己选，费用按单结算。我想确认我和平台是不是劳动关系。", "group": "https://www.court.gov.cn/zixun/xiangqing/401172.html", "origin": "official"}
+{"region": "PRC", "city": "", "split": "train", "topic": "relationship", "text": "送外卖是劳务公司招我的，实际排班、奖惩和发钱可能又来自平台的合作商。我要确认实际用人单位。", "group": "https://www.court.gov.cn/zixun/xiangqing/401172.html", "origin": "official"}
+{"region": "PRC", "city": "", "split": "train", "topic": "relationship", "text": "配送公司让我注册个体工商户后签合作协议，但还是按公司的班次接单并受考核，我想确认劳动关系。", "group": "https://www.court.gov.cn/zixun/xiangqing/401172.html", "origin": "official"}
+{"region": "PRC", "city": "", "split": "train", "topic": "relationship", "text": "我是主播，公司和我签了合作协议。到底我是否算员工，要不要看公司能否定我直播时间和内容？", "group": "https://www.court.gov.cn/zixun/xiangqing/401172.html", "origin": "official"}
+{"region": "PRC", "city": "", "split": "train", "topic": "relationship", "text": "家政公司统一派单、收费、管理服务过程，我按它安排做保洁。协议写合作，我想认定劳动关系。", "group": "https://www.court.gov.cn/zixun/xiangqing/401172.html", "origin": "official"}
+{"region": "PRC", "city": "", "split": "train", "topic": "wages", "text": "工程用建设公司的名义做，叫我进场的是挂靠的个人。我干完施工没拿到工钱，想知道个人和被挂靠公司谁该付。", "group": "https://www.court.gov.cn/zixun/xiangqing/423922.html", "origin": "official"}
+{"region": "PRC", "city": "", "split": "train", "topic": "wages", "text": "我的工资本来直接转账，单位没跟我协商改成用购物平台支付，提现只能拿一部分。想找单位补齐工资。", "group": "https://www.court.gov.cn/zixun/xiangqing/423922.html", "origin": "official"}
+{"region": "PRC", "city": "", "split": "train", "topic": "overtime", "text": "公司在下班后用微信让我回复设计方案、修改方案，也有周末到岗。单位没给加班费，我只有聊天和成果记录。", "group": "https://www.court.gov.cn/zixun/xiangqing/423922.html", "origin": "official"}
+{"region": "PRC", "city": "", "split": "train", "topic": "protected", "text": "我做木工时受伤，已经认定工伤。劳务公司称受伤当月的工资给过了，我没收到，想要把欠薪结清。", "group": "https://www.court.gov.cn/zixun/xiangqing/423922.html", "origin": "official"}
+{"region": "PRC", "city": "", "split": "audit", "topic": "relationship", "text": "我通过外包企业做配送，签的是承揽协议。公司决定排班，限制拒单，按它的考核扣款。我能确认劳动关系吗？", "group": "https://www.court.gov.cn/zixun/xiangqing/450651.html", "origin": "official"}
+{"region": "PRC", "city": "", "split": "audit", "topic": "relationship", "text": "我被要求先注册个体工商户再在平台工作，站点给我排班打卡、决定奖惩。我可以向实际管理公司确认劳动关系吗？", "group": "https://www.court.gov.cn/zixun/xiangqing/450651.html", "origin": "official"}
+{"region": "PRC", "city": "", "split": "audit", "topic": "relationship", "text": "2020年3月我签了主播经纪合同，基本自己定工作时间和直播内容，分成比例我跟公司谈过。2021年4月离开，我没签劳动合同，想确认劳动关系和二倍工资。", "group": "https://www.court.gov.cn/zixun/xiangqing/450651.html", "origin": "official"}
+{"region": "PRC", "city": "", "split": "audit", "topic": "relationship", "text": "2021年1月进平台做代驾，2022年1月不做了。什么时候接单、接多少由我定，车主直接付服务费。平台只做培训和订单风控。我没签劳动合同想要二倍工资。", "group": "https://www.court.gov.cn/zixun/xiangqing/450651.html", "origin": "official"}
+{"region": "PRC", "city": "", "split": "audit", "topic": "protected", "text": "我已认定工伤，原本的停工留薪期满了。医院开了继续休息的证明，单位改发病假工资，我要按之前的标准补差额。", "group": "https://www.court.gov.cn/zixun/xiangqing/462311.html", "origin": "official"}
+{"region": "PRC", "city": "", "split": "audit", "topic": "protected", "text": "我怀孕后公司直接让我退出项目，只给基本工资，原来的岗位津贴停发，没征得同意。我想要求补差额。", "group": "https://www.court.gov.cn/zixun/xiangqing/462311.html", "origin": "official"}
+{"region": "PRC", "city": "", "split": "audit", "topic": "social", "text": "家属工作中病亡，单位没有足额依法缴纳养老保险，现有抚恤金有差额。我们想知道如何要求单位补足。", "group": "https://www.court.gov.cn/zixun/xiangqing/462311.html", "origin": "official"}
+{"region": "PRC", "city": "", "split": "audit", "topic": "social", "text": "公司一直没有交社保，后来我自己承担了本该由单位缴的部分。我想让单位返还我垫的这部分。", "group": "https://www.court.gov.cn/zixun/xiangqing/462311.html", "origin": "official"}
+{"region": "PRC", "city": "", "split": "audit", "topic": "noncompete", "text": "我在公司是普通岗位，也没接触商业秘密。离职后公司拿竞业限制条款要求违约金，能否先核对这个条款？", "group": "https://www.court.gov.cn/zixun/xiangqing/462311.html", "origin": "official"}
+{"region": "PRC", "city": "", "split": "audit", "topic": "relationship", "text": "我作为货车司机，公司审批后绑定平台。公司派单、规定运费，根据超时和订单扣罚，每月结算。我能认定我是公司员工吗？", "group": "https://www.court.gov.cn/zixun/xiangqing/463871.html", "origin": "official"}
+{"region": "PRC", "city": "", "split": "train", "topic": "relationship", "text": "劳动合同没签，和我谈入职是一家公司，实际排班和发工资的是两家关联企业，我想确认劳动关系并知道谁付欠薪。", "group": "https://www.court.gov.cn/zixun/xiangqing/472681.html", "origin": "official"}
+{"region": "PRC", "city": "", "split": "train", "topic": "contract", "text": "我原来签过劳动合同，到期还继续工作。单位按原约定发工资缴社保，多次书面要求续签，我故意拒绝签。现在想要二倍工资。", "group": "https://www.court.gov.cn/zixun/xiangqing/472681.html", "origin": "official"}
+{"region": "PRC", "city": "", "split": "train", "topic": "noncompete", "text": "我做的是接触技术秘密的岗位，任职时同时在竞争企业从事相同业务，公司主张我违反在职竞业限制。", "group": "https://www.court.gov.cn/zixun/xiangqing/472681.html", "origin": "official"}
+{"region": "PRC", "city": "北京", "split": "train", "topic": "dismissal", "text": "数据采集岗位被AI替代后单位决定解除，技术升级的理由充分吗", "group": "https://rsj.beijing.gov.cn/bm/ztzl/dxal/202512/t20251226_4366546.html", "origin": "official"}
+{"region": "PRC", "city": "上海", "split": "train", "topic": "dismissal", "text": "签约试用期内领导说我不合适让我走，尚未说明考核理由", "group": "https://rsj.sh.gov.cn/trdhy_17355/20260805/99af9c20ddd44f9a855b8c6836941b39.html", "origin": "official"}
+{"region": "PRC", "city": "广州", "split": "train", "topic": "contract", "text": "两家企业都牵涉用工，我想追未签书面劳动合同的二倍工资差额", "group": "https://rsj.gz.gov.cn/ywzt/ldgx/ldrszyzc/zcgg/content/post_10550829.html", "origin": "official"}
+{"region": "PRC", "city": "深圳", "split": "train", "topic": "wages", "text": "物流企业关门停业失联，两个发薪期的欠薪要向谁反映", "group": "https://hrss.sz.gov.cn/ztfw/gzqx/dxal/content/post_8752909.html", "origin": "official"}
+{"region": "PRC", "city": "杭州", "split": "train", "topic": "dismissal", "text": "岗位被人工智能替代，我没同意降薪转岗，公司就把我辞退了", "group": "https://www.zjwx.gov.cn/col/col1673576/art/2026/art_1079f0d12991483bbda99958ee68d200.html", "origin": "official"}
+{"region": "PRC", "city": "", "split": "train", "topic": "dismissal", "text": "要求我本人打辞职报告", "group": "pressure-0", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "dismissal", "text": "HR让我自己提离职但我没有同意", "group": "pressure-1", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "dismissal", "text": "被迫辞职如何维权", "group": "pressure-2", "origin": "synthetic"}
+{"region": "PRC", "city": "", "split": "train", "topic": "dismissal", "text": "被迫签辞职信", "group": "pressure-3", "origin": "synthetic"}
+{"city": "", "group": "observed-issue-0", "origin": "reviewed", "region": "PRC", "split": "regression", "text": "想请你帮助我找工作", "topic": "none"}
+{"city": "", "group": "observed-issue-1", "origin": "reviewed", "region": "PRC", "split": "regression", "text": "公司让我自己提离职，我还没答应", "topic": "dismissal"}
+{"city": "", "group": "observed-issue-2", "origin": "reviewed", "region": "PRC", "split": "regression", "text": "老板欠薪又没按期支付工资", "topic": "wages"}
