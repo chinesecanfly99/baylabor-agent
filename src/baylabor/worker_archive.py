@@ -8,8 +8,7 @@ Design guarantees (BL-V3-01 + 07 A1-A6 + 08 Optimizations):
     (2) Persistent Archive Summary (`_DOSSIERS`) — written ONLY when `save_consent=True`. Turning off
         `save_consent` immediately clears archived monetary snapshots so stale archived reports can NEVER
         be downloaded instead of the latest session calculation.
-- Persistent `active_conflicts` & `pending_task` on both working & archive state so follow-up questions
-  NEVER silently unpause conflicts.
+- Keep active conflicts in working state during follow-up, even with the archive disabled.
 - `narrative_facts` + `documents` (with masked extracted readings) retained so withdrawing a confirmation
   restores the pre-confirmation state and reopens unresolved cross-document conflicts cleanly.
 - Region switching moves previous region facts to `pending_reconfirm_facts` (never reused silently under
@@ -152,7 +151,7 @@ def _new_dossier(dossier_id: str) -> dict[str, Any]:
         "city": None,
         "business_date": date.today().isoformat(),
         "policy_version": "UNSET",
-        "save_consent": True,
+        "save_consent": False,
         "storage_lifecycle_note": "本地进程内存模式：开启留存时在本次本地服务运行期间保留案卷摘要，服务重启或点击一键清空后自动清除；关闭留存时仅在当前会话临时用于核对与同步导出，不写入档案列表摘要。",
         "created_at_utc": now_iso,
         "updated_at_utc": now_iso,
@@ -276,11 +275,15 @@ def set_dossier_save_consent(dossier_id: str, save_consent: bool) -> dict[str, A
         d["save_consent"] = bool(save_consent)
         sess["save_consent"] = bool(save_consent)
         if not save_consent:
-            # Clear archived summary cleanly; working session still tracks live state during this session
-            d["last_departure_check"] = None
-            d["last_contract_check"] = None
-            d["last_proactive_snapshot"] = None
-            d["version"] += 1
+            # Keep routing metadata and explicit reminders. A previously saved
+            # payroll, narrative or document must not survive in the archive.
+            blank = _new_dossier(did)
+            for key in ("jurisdiction", "city", "business_date", "policy_version",
+                        "reminders", "created_at_utc", "is_sample_demo"):
+                blank[key] = d[key]
+            blank["version"] = max(d["version"], sess["version"]) + 1
+            d.clear()
+            d.update(blank)
             sess["version"] = max(sess["version"], d["version"])
         else:
             # Sync live working state back into archive when user re-enables saving
@@ -404,7 +407,7 @@ def save_dossier_state(
             if "last_departure_check" in updater or "facts" in updater or "active_conflicts" in updater:
                 d["last_departure_check"] = None
                 d["last_contract_check"] = None
-                d["active_conflicts"] = copy.deepcopy(sess.get("active_conflicts") or [])
+                d["active_conflicts"] = []
                 d["last_response_status"] = sess.get("last_response_status", d["last_response_status"])
                 d["version"] = sess["version"]
                 d["updated_at_utc"] = sess["updated_at_utc"]

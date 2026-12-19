@@ -38,4 +38,4 @@ USER appuser
 
 EXPOSE 8000
 
-CMD ["sh", "-c", "uvicorn baylabor.api:app --host 0.0.0.0 --port ${PORT:-8000}"]
+CMD ["sh", "-c", "uvicorn baylabor.api:app --no-access-log --host 0.0.0.0 --port ${PORT:-8000}"]

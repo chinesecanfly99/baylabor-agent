@@ -7,7 +7,7 @@ const personalAI=(()=>{
  const help={qianwen:'https://platform.qianwenai.com/docs/api-reference/preparation/api-key',
   qwen:'https://help.aliyun.com/zh/model-studio/get-api-key',deepseek:'https://platform.deepseek.com/api_keys'};
  const opts={cache:'no-store',credentials:'same-origin',redirect:'error',referrerPolicy:'no-referrer'};
- const scope={'X-BayLabor-Space':spaceTag};
+ const scope=()=>({'X-BayLabor-Space':spaceTag});
  const paths=new Set(['consult','consult-with-file','follow-up','paycheck-check','paycheck-check/upload',
                       'career','signing/check','signing/compare','signing/cases','coach','coach/turn','coach/review'].map(s=>'/api/v3/worker/'+s));
  let handle='',until=0,siteModel=hasProvider,hideTimer,expiry,controller=null,version=0,selectedName='';
@@ -60,7 +60,7 @@ const personalAI=(()=>{
  }
  let coachId=null;
  function fromCoach(){
-  switchTab('privacy');
+  openSettingsPage('model');
   coachId=activeDossierId;describe();
   $('personalAI').scrollIntoView({block:'start'});
  }
@@ -105,7 +105,7 @@ const personalAI=(()=>{
   if(field.type==='password')reveal(false);
  }
  function revoke(id){
-  if(id)fetch(root+'disconnect',{...opts,method:'POST',keepalive:true,headers:{...scope,'X-BayLabor-Model':id}}).catch(()=>{});
+  if(id)fetch(root+'disconnect',{...opts,method:'POST',keepalive:true,headers:{...scope(),'X-BayLabor-Model':id}}).catch(()=>{});
  }
  function reset(note='',notify=false){
   version++;controller?.abort();controller=null;clearTimeout(expiry);erase();
@@ -116,7 +116,7 @@ const personalAI=(()=>{
   }
   say(note);describe();if(notify&&note)showToast(note)
  }
- const expired=()=>tr('个人模型已断开，请在隐私中重新连接。','個人模型已中斷，請在私隱內重新連接。','Personal model disconnected. Reconnect in Privacy.');
+ const expired=()=>tr('个人模型已断开，请在设置中重新连接。','個人模型已中斷，請在設定內重新連接。','Personal model disconnected. Reconnect in Settings.');
  function failure(code){
   if(manual()&&['model','invalid_json','forbidden'].includes(code))return tr('该模型未通过验证。请核对模型 ID、调用权限和 JSON 回复支持。','此模型未通過驗證。請核對模型 ID、使用權限和 JSON 回覆支援。','Model check failed. Check the ID, access and JSON support.');
   if(['user_limit','site_limit','network_limit','limited','busy'].includes(code))return tr('已达到调用上限或请求过快，请稍后再试。','已達上限或請求過快，請稍後再試。','Call limit reached. Please try later.');
@@ -142,7 +142,7 @@ const personalAI=(()=>{
   try{
    await connectWorker();
    if(v!==version||ctrl.signal.aborted)throw Error();
-   const r=await fetch(root+'start',{...opts,headers:scope,signal:ctrl.signal});
+   const r=await fetch(root+'start',{...opts,headers:scope(),signal:ctrl.signal});
    if(!r.ok)throw Error();
    const info=await r.json();
    const pub=await crypto.subtle.importKey('spki',Uint8Array.from(atob(info.public),c=>c.charCodeAt(0)),
@@ -152,7 +152,7 @@ const personalAI=(()=>{
    erase();
    let encrypted;
    try{encrypted=await crypto.subtle.encrypt({name:'RSA-OAEP'},pub,plain)}finally{plain.fill(0)}
-   const ans=await fetch(root+'connect',{...opts,method:'POST',headers:{...scope,'Content-Type':'text/plain'},
+   const ans=await fetch(root+'connect',{...opts,method:'POST',headers:{...scope(),'Content-Type':'text/plain'},
       body:btoa(String.fromCharCode(...new Uint8Array(encrypted))),signal:ctrl.signal});
    const data=await ans.json();
    if(!ans.ok||data.model!==choice||data.think!==analysis||!/^[\w-]{43}$/.test(data.handle||'')){code=data.detail;throw Error()}
@@ -187,7 +187,7 @@ const personalAI=(()=>{
   const id=attach(url,options);
   await connectWorker();
   if(id&&id!==handle)throw Error('Personal connection changed');
-  const response=await fetch(url,{...options,redirect:'error',headers:{...options.headers,...scope,
+  const response=await fetch(url,{...options,redirect:'error',headers:{...options.headers,...scope(),
     ...(id?{'X-BayLabor-Model':id}:{})}});
   if(id&&response.headers.get('content-type')?.includes('ndjson'))pendingStreams.set(response,id);
   result(id,response.headers.get('X-BayLabor-AI'));

@@ -15,7 +15,6 @@ body.blank-case:has(#view-advisor.show) #mainSurface{background:var(--hero-bg)}
 body:is(.history-open,.tracking) #panelDossiers{visibility:visible;transition-delay:0s}
 #panelDossiers:focus{outline:none}
 #panelDossiers[inert]{pointer-events:none}
-#remSecTitle{scroll-margin-top:94px}
 body:not(.history-open):not(.tracking) #panelDossiers .drawerScroll{overflow:hidden}
 body:not(.history-open):not(.tracking) #panelDossiers{visibility:hidden}
 button svg,i[data-mark] svg{display:block;width:22px;height:22px;pointer-events:none}
@@ -101,19 +100,44 @@ body:not(.blank-case) #mainSurface .advisor-grid>.hero{margin:0}
 .prefSwitch:before{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;box-shadow:0 1px 4px #1a42383a;background:#fff;transition:transform .18s}
 .prefSwitch:checked:before{transform:translateX(18px)}
 .prefSwitch:disabled{opacity:.65}
+#view-privacy .wrap{max-width:840px}
+#view-privacy [hidden]{display:none!important}
+#settingsBack{margin:0 0 14px;color:var(--link);font-size:15px;padding:10px 12px}
+#privacyControls{padding:clamp(16px,3vw,26px);line-height:1.6}
+#privacyControls h2{font-size:20px;margin:0 0 9px}
+#privacyControls .privacyRow{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:16px 0;border-bottom:1px solid var(--divider);color:var(--ink);font-size:15px;cursor:pointer}
+.privacyRow small{display:block;line-height:1.6;color:var(--muted);font-size:13px;margin-top:4px}
+#privacyControls .sheetNote{padding:12px;background:var(--control);border-radius:12px;margin-bottom:4px}
+#privacyControls #btnClearAll{background:#fff1f2;color:#ae2540;border:1px solid #ffdae1}
+#privacyControls #btnClearAll{margin-top:10px;min-height:44px}
+#sheet-settings .settingLink i{color:var(--link);display:flex}
 .settingLink{gap:12px;font-weight:500;min-height:48px}
 .settingLink:after{content:"›";margin-left:auto;color:var(--soft);font-size:21px}
 .sheetNote{font-size:13px;line-height:1.65;color:var(--muted);margin:14px 0}
 .sheetPrimary,.sheetPlain{display:block;padding:12px 15px;margin-top:10px;border-radius:15px;border:0;width:100%;font-size:15px;font-weight:600;text-align:center;color:var(--link)}
 .sheetPrimary{background:var(--action);color:#fff;box-shadow:0 3px 9px #244bb71c}
 .profileHero{display:grid;justify-items:center;gap:6px}.profileHero svg{width:82px}
-#signInOptions #identity,#qrURL,#personalSheet #qrTarget{width:100%;font-size:16px;background:var(--control);border:0;color:var(--link);padding:10px 14px;border-radius:13px}
-#signInOptions #identity{height:45px}
+#qrURL,#personalSheet #qrTarget{width:100%;font-size:16px;background:var(--control);border:0;color:var(--link);padding:10px 14px;border-radius:13px}
+#signInOptions{display:grid;gap:10px}
+#signInOptions button{display:flex;align-items:center;justify-content:center;gap:10px;font:inherit;font-size:15px;font-weight:600;min-height:48px;border-radius:14px;background:white;border:1px solid var(--border);color:var(--ink)}
+#signInOptions button:hover{background:var(--control)}
+#signInOptions svg{width:21px;height:21px}
+#otpForm .phoneRow{display:grid;grid-template-columns:92px minmax(0,1fr);gap:8px}
+#loginStatus:empty{display:none}
+#loginStatus,#remStatus{color:#8c4112}
+#sheet-account .sheetPlain{text-align:center}
+#sessionWait{margin:12vh auto;padding:22px;max-width:380px;text-align:center}
 #qrPanel{text-align:center}#qrPanel svg{width:min(238px,56vw,35vh);display:block;margin:0 auto 10px}
 #personalSheet #qrTarget{text-align:center;font-weight:600}
-#alertList{color:var(--muted)}
-#alertList button{display:block;overflow-wrap:anywhere;text-align:left;background:var(--control);border:0;color:var(--ink);border-radius:15px;font-size:15px;width:100%;padding:10px 14px;margin-top:8px}
-#alertList small{display:block;color:var(--soft);line-height:1.6}
+#personalSheet [hidden],#mainSurface[hidden],#sessionWait[hidden]{display:none!important}
+#reminderListMount{color:var(--muted)}
+#reminderListMount>div{display:flex;align-items:center;gap:5px;background:var(--control);padding:5px 9px;border-radius:15px;margin-top:8px}
+#reminderListMount button:first-child{flex:1;min-width:0;overflow-wrap:anywhere;text-align:left;background:none;border:0;color:var(--ink);font-size:15px;padding:8px}
+#reminderListMount small{display:block;color:var(--soft);line-height:1.55;margin-top:3px}
+#reminderControls label,#otpForm label{display:grid;gap:6px;margin:14px 0;color:var(--ink);font-size:14px}
+#reminderControls input,#reminderControls #remCat,#otpForm input,#otpForm select{font:inherit;font-size:16px;min-width:0;max-width:100%;width:100%;padding:11px;border:1px solid var(--border);background:#fff;color:var(--ink);border-radius:12px}
+#reminderControls summary{color:var(--link);cursor:pointer;font-size:14px;padding:6px 0}
+#remStatus:empty{display:none}
 @media(max-width:1090px){
  #mainSurface .topbar{padding:14px 22px 6px}
 }

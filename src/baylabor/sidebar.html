@@ -13,7 +13,6 @@
     <button class="ntab" id="tab-paycheck" data-icon="terms" onclick="switchTab('paycheck')">签约前查合同</button>
     <button class="ntab" id="tab-tools" data-icon="coach" aria-controls="view-tools" onclick="switchTab('tools')">求职与谈判</button>
     <button class="ntab" id="tab-knowledge" data-icon="book" onclick="goForum()">职场论坛</button>
-    <button class="ntab" id="tab-privacy" data-icon="lock" onclick="switchTab('privacy')">隐私与提醒</button>
   </nav>
     <div class="recentBar"><h2 id="hdDossiers">我的对话</h2>
       <button class="drawerNew" onclick="startChat()"><i data-mark="compose"></i><span id="btnNewDossier"></span></button>
@@ -44,7 +43,8 @@
         <label><span id="buddyLabel"></span><input class="prefSwitch" id="buddyPref" type="checkbox"></label>
       </div>
       <button class="drawerLink settingLink" onclick="openPersonal('account')"><i data-mark="account"></i><span id="accessLabel"></span></button>
-      <button class="drawerLink settingLink" onclick="jumpTo('privacy')"><i data-mark="lock"></i><span id="storageLabel"></span></button>
+      <button class="drawerLink settingLink" id="modelSettings" onclick="openSettingsPage('model')"><i data-mark="spark"></i><span id="modelSettingsLabel"></span></button>
+      <button class="drawerLink settingLink" id="tab-privacy" onclick="openSettingsPage('privacy')"><i data-mark="lock"></i><span id="storageLabel"></span></button>
       <button class="drawerLink settingLink" onclick="closePersonal();setDrawer(false);openShare(byId('view-knowledge').classList.contains('show'))"><i data-mark="share"></i><span id="installLabel"></span></button>
       <p id="prefHint" class="sheetNote"></p>
     </section>
@@ -52,13 +52,44 @@
       <div class="profileHero"><svg viewBox="0 0 400 400" aria-hidden="true"><use href="#bayMark"/></svg><b id="guestName"></b></div>
       <p id="loginInfo" class="sheetNote"></p>
       <div id="signInOptions"></div>
+      <form hidden id="otpForm" autocomplete="off">
+        <label id="otpNumberRow"><span id="numberLabel"></span>
+          <span class="phoneRow"><select id="otpRegion"></select>
+            <input type="tel" inputmode="tel" id="otpNumber" autocomplete="tel-national" maxlength="18" required></span>
+        </label>
+        <p class="sheetNote" id="otpInfo"></p>
+        <label hidden id="otpCodeRow"><span id="codeLabel"></span>
+          <input id="otpCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{4,10}" maxlength="10" required disabled></label>
+        <button class="sheetPrimary" id="otpSubmit" type="submit"></button>
+        <button class="sheetPlain" id="otpBack" type="button"></button>
+      </form>
+      <p class="sheetNote" role="status" id="loginStatus"></p>
       <button class="sheetPrimary" id="continueGuest" onclick="closePersonal();setDrawer(false)"></button>
-      <button class="sheetPlain" id="accountPrivacy" onclick="jumpTo('privacy')"></button>
+      <button class="sheetPlain" id="accountPrivacy" onclick="openSettingsPage('privacy')"></button>
     </section>
     <section id="sheet-alerts" hidden>
-      <div id="alertList"></div>
+      <div id="reminderListMount"></div>
       <p id="alertsNote" class="sheetNote"></p>
-      <button class="sheetPrimary" id="addAlert" onclick="jumpTo('privacy',true)"></button>
+      <button class="sheetPrimary" id="addAlert" aria-controls="reminderControls" aria-expanded="false" onclick="showReminderForm(true)"></button>
+      <form id="reminderControls" hidden onsubmit="event.preventDefault();addPersonalReminder()">
+        <label><span id="lblRemTitle"></span><input id="remTitle" required maxlength="80" autocomplete="off"></label>
+        <label><span id="lblRemDate"></span><input id="remDate" required type="date"></label>
+        <details id="extraReminder">
+          <summary id="remMore"></summary>
+          <label><span id="lblRemCat"></span>
+            <select id="remCat">
+              <option value="review_date" id="optRemRev"></option>
+              <option value="contract_expiry" id="optRemExp"></option>
+              <option value="missing_evidence" id="optRemEv"></option>
+              <option value="paycheck_followup" id="optRemPay"></option>
+            </select>
+          </label>
+          <label><span id="lblRemNotes"></span><input id="remNotes" maxlength="200" autocomplete="off"></label>
+        </details>
+        <button type="submit" class="sheetPrimary" id="btnAddRem"></button>
+        <button type="button" class="sheetPlain" id="remBack" onclick="showReminderForm(false)"></button>
+      </form>
+      <p role="status" class="sheetNote" id="remStatus"></p>
     </section>
     <section id="sheet-qr" hidden>
       <div id="qrPanel"></div>

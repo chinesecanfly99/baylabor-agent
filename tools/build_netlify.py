@@ -18,6 +18,7 @@ ASSETS = ("brand.svg", "xiaowan.svg", "bay-wordmark.woff2", "OFL.txt", "icon-180
           "share.png", "offline.html", "manifest.webmanifest")
 REDIRECTS = f"""/guides /index.html 200
 /community {ORIGIN}/community 200
+/account/* {ORIGIN}/account/:splat 200
 /api/v3/worker/* {ORIGIN}/api/v3/worker/:splat 200
 /api/public/* {ORIGIN}/api/public/:splat 200
 """
@@ -30,6 +31,8 @@ HEADERS = """/*
   Service-Worker-Allowed: /
   Cache-Control: no-cache
 /api/*
+  Cache-Control: private, no-store
+/account/*
   Cache-Control: private, no-store
 /app/manifest.webmanifest
   Content-Type: application/manifest+json

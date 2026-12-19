@@ -10,12 +10,6 @@ function togglePrefs(){
  byId('moreOptions').setAttribute('aria-expanded',String(!p.hidden));
 }
 function refreshExperience(d){
- if(byId('identity')){
-   const guest=spaceTag==='guest';
-   byId('identity').replaceChildren(new Option(guest?tr('登录','登入','Sign in'):tr('我的账号','我的賬戶','Account'),''));
-   if(guest){byId('identity').add(new Option(tr('手机号','手機號碼','Phone'),'phone'));byId('identity').add(new Option(tr('微信','微信','WeChat'),'wechat'))}
-   else byId('identity').add(new Option(tr('退出登录','登出','Sign out'),'logout'));
- }
  const empty=!d.messages.length;stageLabels();
  document.body.classList.toggle('blank-case',empty);if(byId('examples')&&!empty)byId('examples').open=false;
  byId('panelCards').hidden=!(d.cards||[]).length && !d.lastMeta;
@@ -47,7 +41,7 @@ function refreshExperience(d){
  byId('coachAssist').hidden=!hasProvider;
  if(!hasProvider){
   byId('useAI').disabled=true;
-  text('aiText',tr('当前为基础核对。可在「隐私与提醒」连接个人模型。','目前為基本核對。可在「私隱與提醒」連接個人模型。','Basic mode. Connect your model under Privacy.'));
+  text('aiText',tr('当前为基础核对。可在「设置 → 我的 AI 模型」连接个人模型。','目前為基本核對。可在「設定 → 我的 AI 模型」連接個人模型。','Basic mode. Connect your model under Settings → My AI model.'));
   byId('coachAssist').hidden=true;
  }
  const purposes=[['告诉我下一步','話我知下一步','Suggest a next step'],['帮我找缺少的证据','幫我搵欠缺的證明','Identify missing evidence'],['帮我准备谈判','幫我準備談判','Prepare for negotiation']];
@@ -256,6 +250,7 @@ function guideAction(){
  if(guideJob==='tools'&&!byId('jobs').hidden){byId('jobText').focus();return}
  if(guideJob==='copy')return copyPlainText(byId('guideAction').dataset.draft);
  if(guideJob==='knowledge')switchTab('advisor');
+ if(guideJob==='privacy')return openReminders(true);
  if(guideJob==='conflict')return byId(byId('view-advisor').classList.contains('show')?'panelCards':'paycheckResultMount').scrollIntoView({block:'center'});
  byId(({tools:'coachInput',paycheck:'contractText',privacy:'remTitle'})[guideJob]||'chatInput').focus();
 }
@@ -286,17 +281,6 @@ function hop(e){
 }
 function shareGuide(){openShare(true)}
 function initExperience(){
- if(document.body.dataset.auth==='1'){
-   const field=document.createElement("select");field.className="top-sel";field.id="identity";
-   field.onchange=async()=>{
-     const next=field.value;field.value='';
-     if(!next||!confirm(tr("切换身份会重新加载页面，请先保存需要保留的资料。","轉換身份會重新載入網頁，請先儲存資料。","Changing accounts reloads the page. Save what you need first.")))return;
-     if(next==="logout"){await fetch('/account/logout',{method:'POST',headers:{'X-BayLabor-Signout':'1'}});location.replace('/')}
-     else location.assign('/account/start/'+next);
-   };
-   byId("signInOptions").append(field);
- }
-
  const hero=document.querySelector('.hero'),actions=document.querySelector('.hero-actions');
  byId('panelChat').before(hero);byId('panelChat').after(actions);
  byId('buddyHome').append(byId('buddy'));

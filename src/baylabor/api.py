@@ -160,7 +160,7 @@ async def service_worker():
 async def session_status():
     # Only safe booleans for the static frontend, no identity, drafts, keys or case data.
     return {"ready": True, "model": get_public_llm_config()["api_key_configured"],
-            "auth": bool(accounts.config())}
+            "auth": bool(accounts.methods())}
 
 _RATE_BUCKETS: dict[str, deque[float]] = defaultdict(deque)
 RATE_LIMIT_MAX = 180
@@ -915,7 +915,7 @@ async def api_v3_update_dossier_region(req: WorkerRegionUpdateRequest) -> dict[s
 
 
 @app.post("/api/v3/worker/dossiers/{dossier_id}/consent")
-async def api_v3_set_dossier_consent(dossier_id: str, save_consent: bool = True) -> dict[str, Any]:
+async def api_v3_set_dossier_consent(dossier_id: str, save_consent: bool) -> dict[str, Any]:
     updated = set_dossier_save_consent(dossier_id, bool(save_consent))
     return {"ok": True, "dossier": updated}
 
@@ -1038,13 +1038,12 @@ async def api_v3_worker_contract_check(req: WorkerContractCheckRequest) -> dict[
         use_sample=req.use_sample,
     )
     d = get_or_create_dossier(req.dossier_id)
-    if d.get("save_consent", True):
-        save_dossier_state(req.dossier_id, {
-            "jurisdiction": cc["jurisdiction"] if cc["jurisdiction"] in ("HK", "PRC") else d["jurisdiction"],
-            "city": req.city if cc["jurisdiction"] == "PRC" else d["city"],
-            "last_contract_check": cc,
-            "last_response_status": "ok",
-        })
+    save_dossier_state(req.dossier_id, {
+        "jurisdiction": cc["jurisdiction"] if cc["jurisdiction"] in ("HK", "PRC") else d["jurisdiction"],
+        "city": req.city if cc["jurisdiction"] == "PRC" else d["city"],
+        "last_contract_check": cc,
+        "last_response_status": "ok",
+    })
     return cc
 
 
@@ -1237,7 +1236,10 @@ async def api_v3_delete_reminder(dossier_id: str, reminder_id: str) -> dict[str,
 @app.get("/", response_class=HTMLResponse)
 async def console_home(request: Request) -> HTMLResponse:
     space = (accounts.account(request) or "guest")[:16]
-    flags = f'data-space="{space}" data-auth="{int(bool(accounts.config()))}"'
+    # A direct Render visit cannot set a login-flow cookie for a different Netlify domain.
+    public = accounts.public_origin()
+    enabled = bool(accounts.methods()) and (not public or str(request.base_url).rstrip("/") == public)
+    flags = f'data-space="{space}" data-auth="{int(enabled)}"'
     available = get_public_llm_config()["api_key_configured"]
     flags += f' data-model="{int(available)}"'
     html = CONSOLE_HTML.replace("__PUBLIC_ORIGIN__", "")

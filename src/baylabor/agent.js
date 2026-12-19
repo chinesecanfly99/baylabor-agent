@@ -1,7 +1,7 @@
 // State belongs to the active dossier. Only a deliberate save retains signing excerpts.
 const bayAgent=(()=>{
- const prefix='bay.agent.1.'+spaceTag+'.';
- const skillsKey='bay.skills.1.'+spaceTag;
+ const prefix=()=>'bay.agent.1.'+spaceTag+'.';
+ const skillsKey=()=>'bay.skills.1.'+spaceTag;
  const names=()=>({
   brief:tr('准备签前面谈','準備簽署前面談','Prepare for HR'),rewrite:tr('重写询问稿','重寫查詢稿','Rebuild draft'),
   recall:tr('恢复本案进度','恢復個案進度','Resume case'),
@@ -237,7 +237,7 @@ const bayAgent=(()=>{
   field.focus();
  }
  function preferences(){
-  try{return JSON.parse(localStorage.getItem(skillsKey))||null}catch{return null}
+  try{return JSON.parse(localStorage.getItem(skillsKey()))||null}catch{return null}
  }
  function context(d,manual){
   const state=manual||d.mission||{},pref=preferences();
@@ -251,21 +251,21 @@ const bayAgent=(()=>{
   const history=state.memory?.recent||[];
   const delta=history.slice(-(d.lastToolCount||history.length));
   try{
-   localStorage.setItem(skillsKey,JSON.stringify({focus:state.focus,short:state.short,skills:[...old.skills,...delta].slice(-32)}));
+   localStorage.setItem(skillsKey(),JSON.stringify({focus:state.focus,short:state.short,skills:[...old.skills,...delta].slice(-32)}));
   }catch{storageNotice()}
  }
  byId('bayMemory').onchange=e=>{
   if(!e.target.checked){
-   try{localStorage.removeItem(skillsKey)}catch{storageNotice()}
+   try{localStorage.removeItem(skillsKey())}catch{storageNotice()}
    return;
   }
   if(!confirm(tr('允许本浏览器的新对话参考关注点、简短偏好和最近 32 条工具成败记录？不含原文、金额、身份或密钥。关闭即删除。','允許本機新對話參考關注點、簡短偏好和最近 32 筆工具成敗記錄？不含原文、金額、身分或密鑰。關閉即刪除。','Allow new chats here to reuse your priority, brevity preference and last 32 tool outcomes? Excludes source text, amounts, identity and keys. Uncheck to erase.'))){e.target.checked=false;return}
-  try{localStorage.setItem(skillsKey,JSON.stringify({skills:[]}));remember(activePractice())}catch{e.target.checked=false;storageNotice()}
+  try{localStorage.setItem(skillsKey(),JSON.stringify({skills:[]}));remember(activePractice())}catch{e.target.checked=false;storageNotice()}
  };
  function paint(d){
   paintProgress(d);
   text('bayMemoryLabel',tr('允许跨对话记住偏好与工具成败（本机）','允許跨對話記住偏好及工具成敗（本機）','Remember preferences and tool outcomes across chats on this device'));
-  byId('bayMemory').checked=!!preferences();
+  byId('privacyMemory').checked=byId('bayMemory').checked=!!preferences();
   text('bayExample',tr('试试核对 14 薪','試試核對 14 薪','Try a pay discrepancy'));
   text('bayMode',d.optIn&&hasProvider?tr('模型已接入','模型已連接','Model connected'):hasProvider?tr('开启模型规划','啟用模型規劃','Enable model'):tr('连接模型 · API Key','連接模型 · API Key','Connect model · API Key'));
   text('baySources',tr('多份材料','多份文件','Add sources'));
@@ -276,17 +276,23 @@ const bayAgent=(()=>{
    (show?'<button data-task="edit">'+tr('核对或更正','核對或更正','Edit sources')+'</button><button data-task="save">'+(d.baySaved?tr('更新存档','更新存檔','Update saved'):tr('本机保存续办','本機儲存跟進','Save locally'))+'</button>':'')+
    '<button data-task="clear">'+tr('结束并清除','結束並清除','End & clear')+'</button>';
  }
+ function clearSaved(){
+  for(const key of Object.keys(localStorage)){
+   if(key.startsWith(prefix())||key===skillsKey())localStorage.removeItem(key);
+  }
+  byId('bayMemory').checked=false;
+ }
  function forget(d){
-  try{if(d.bayKey)localStorage.removeItem(prefix+d.bayKey);d.baySaved=false;return true}catch{storageNotice();return false}
+  try{if(d.bayKey)localStorage.removeItem(prefix()+d.bayKey);d.baySaved=false;return true}catch{storageNotice();return false}
  }
  function load(){
   try{
-   for(const key of Object.keys(localStorage).filter(k=>k.startsWith(prefix))){
+   for(const key of Object.keys(localStorage).filter(k=>k.startsWith(prefix()))){
     try{
      const v=JSON.parse(localStorage.getItem(key));
      if(v.state?.kind!=='sign'||!v.state.docs||!Object.entries(v.state.docs).every(([k,s])=>crossKeys.includes(k)&&typeof s==='string'&&s.length<=12000))continue;
      const d=ensureLocalDossier(freshCaseId());
-     d.bayKey=key.slice(prefix.length);d.baySaved=true;d.mission=v.state;
+     d.bayKey=key.slice(prefix().length);d.baySaved=true;d.mission=v.state;
      d.lastVisit=Number(v.stamp)||0;d.title=names().sign+' · '+new Date(d.lastVisit).toLocaleDateString();
      d.messages=[{role:'assistant',isSystemMsg:true,rawText:tr('已恢复签约材料。请先核对或更正，再补充问题继续。','已恢復簽約資料。請核對或更正後繼續。','Signing sources restored. Check or edit them, then ask a follow-up.')}];
     }catch{}
@@ -297,7 +303,7 @@ const bayAgent=(()=>{
   if(!confirm(tr('仅在本浏览器明文保存本次核对所用的脱敏材料文字、地区和偏好，直到手动清除。请先核对内容，共用设备请勿保存。继续吗？','只在本機明文儲存遮蔽後的文件文字、地區及偏好，直至手動清除。共用裝置請勿儲存。繼續嗎？','Save masked source text, region and preferences in plain text in this browser until cleared? Check first and avoid shared devices.')))return;
   try{
    d.bayKey??=freshCaseId();
-   localStorage.setItem(prefix+d.bayKey,JSON.stringify({state:d.mission,stamp:Date.now()}));
+   localStorage.setItem(prefix()+d.bayKey,JSON.stringify({state:d.mission,stamp:Date.now()}));
    d.baySaved=true;paint(d);showToast(tr('已保存，可从对话列表续办','已儲存，可從對話列表繼續','Saved. Resume from your chats.'));
   }catch{storageNotice()}
  }
@@ -353,7 +359,7 @@ const bayAgent=(()=>{
  }
  function model(){
   if(hasProvider){if(byId('preferences').hidden)togglePrefs();byId('useAI').focus();return}
-  switchTab('privacy');byId('personalAI').scrollIntoView({block:'center'});
+  openSettingsPage('model');byId('personalAI').scrollIntoView({block:'center'});
  }
- return {render,paint,consume,compareTurns,expireDrill,load,forget,edit,prompt,model,context,remember};
+ return {render,paint,consume,compareTurns,expireDrill,load,forget,clearSaved,edit,prompt,model,context,remember};
 })();

@@ -206,8 +206,8 @@ def run_worker_negotiation_coach(
         "hr_challenge": hr_challenge,
         "coach_mode": coach_mode,
     })
-    if dossier.get("save_consent", True):
-        save_dossier_state(dossier_id, {"coach_history": history[-10:]})
+    # Working history stays available during rehearsal even with archive consent off.
+    save_dossier_state(dossier_id, {"coach_history": history[-10:]})
 
     ms = round((time.perf_counter() - t0) * 1000.0, 2)
     return {

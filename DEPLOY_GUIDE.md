@@ -14,3 +14,22 @@
 2. 发布后端。检查 /health 返回 BayLabor Agent，/api/v3/worker/session 仅包含 ready、model 和 auth 三个标志，未配置站点密钥时 model 为 false。
 3. 执行 `python tools/build_netlify.py`。手动发布仅上传 tools/netlify-dist 内的文件到 Netlify 项目 51131ece-12fa-48b6-82d5-a7cb3a8b7449。检查 _redirects、_headers、备用入口和二维码。手动发布后，每次前端更新都需要重新构建发布。
 4. 匿名打开前台和备用站，检查 API Key 空白、登录隔离、论坛入口及签约材料示例。只使用合成资料验证。模型接入需要使用者在页面主动填写个人密钥。
+
+## 可选的消费者登录
+
+默认是访客模式。账号、AI 模型和管理员权限相互独立。只在新版 Render 服务管理私密参数，前端不保存服务凭据。Netlify 把 /account/* 转发给同一项目的 Render 服务。用正式入口完成整条登录流程，备用域名不会共享登录 Cookie。
+
+### 配置
+
+- 将 BAYLABOR_PUBLIC_URL 设为 https://baylabor-agent.netlify.app，BAYLABOR_AUTH_SECRET 设为仅本项目使用、至少 32 个字符的高强度随机值。更换它会改变账号的内部标识。
+- BAYLABOR_LOGIN_METHODS 是明确允许的通道，以英文逗号隔开。可选 google、wechat、phone、whatsapp。仅在提供对应参数后开放。没有这些配置时，保持旧认证代理的 AUTH_URL 和 AUTH_CLIENT 为空。若另行配置完整的旧代理且未指定新通道，仍可使用原有代理登录方式。
+- Google 网站客户端使用 BAYLABOR_GOOGLE_CLIENT_ID 和 BAYLABOR_GOOGLE_CLIENT_SECRET。登记精确回调 https://baylabor-agent.netlify.app/account/callback/google 。仅申请 openid，服务器用 Google 公钥验证 ID token、受众、签发方、时效和 nonce。参见 [Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect)。
+- 微信使用已获准微信登录的网站应用，设置 BAYLABOR_WECHAT_APP_ID 和 BAYLABOR_WECHAT_APP_SECRET。登记域名 baylabor-agent.netlify.app，实际回调 https://baylabor-agent.netlify.app/account/callback/wechat 。当前支持网站扫码，未配置公众号网页授权。参见[腾讯云微信开放平台配置](https://cloud.tencent.com/document/api/876/129350)。
+- 短信和 WhatsApp 使用 [Twilio Verify](https://www.twilio.com/docs/verify/api/verification)，设置 BAYLABOR_TWILIO_ACCOUNT_SID、BAYLABOR_TWILIO_AUTH_TOKEN 和 BAYLABOR_TWILIO_VERIFY_SID。验证码发送可能计费。先在供应商端核对目标地区、发送者、限额和防滥用设置。香港 +852 可选择短信或 WhatsApp，同一验证通过的号码对应同一账号。WhatsApp 需要[配置自己的发送者](https://www.twilio.com/docs/verify/whatsapp/byo)。内地 +86 只支持短信，完成[服务商要求的审核](https://help.twilio.com/articles/17024185400859-Use-Case-Vetting-for-Verify-Messages-to-China)后另设 BAYLABOR_VERIFY_CN_SMS=1。
+- 授权与验证码请求有效期最多 5 分钟。验证码单次流程最多检查 5 次。同一号码 60 秒内最多发 1 次，每小时最多 3 次。单来源和整个实例也设置了上限。Netlify 代理后的来源可能共享限额。启用前应配置供应商端限额和费用提醒。
+- 每个登录会话最多 8 小时。验证码、授权流程、限流和会话状态面向当前单进程部署，实例重启会重置这些状态。多实例前需要改为共享存储。不会自动合并 Google、微信和手机号身份。登录不会同步浏览器中的案卷。退出前可在个人设置的隐私页中清除本机记录。
+- 勿记录回调查询串、验证码、模型密钥或上游响应。生产容器关闭了 Uvicorn 访问日志，第三方代理和监控的日志保留策略需在启用登录前另行核对。
+
+### 无外部调用的验收
+
+运行 python -m pytest -q tests_v3/test_account_signin.py 和 python tests_v3/check_account_ui.py 。浏览器脚本使用临时 HTTPS 服务、合成号码和模拟平台，需可用的 Playwright 与 Edge 或 Chromium。它验证静态首页、回调、身份隔离、退出、提醒及清除范围，无法代替已获授权的真实平台联调。上线前用各平台专用测试账号验证回调域、Cookie 和实际送达。

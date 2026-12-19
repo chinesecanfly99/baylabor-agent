@@ -1,5 +1,6 @@
 // Small stroke icons share a 24-unit grid. Public QR destinations are built offline.
 const marks={
+ spark:'M10 3l2.5 6.5L19 12l-6.5 2.5L10 21l-2.5-6.5L1 12l6.5-2.5ZM19 2v6m-3-3h6',
  book:'M3 4h4q4 0 5 3 1-3 5-3h4v15h-4q-4 0-5 2-1-2-5-2H3V4Zm9 3v14',
  sidebar:'M3 7h18M3 17h18',
  compose:'M12 4H7a4 4 0 0 0-4 4v9a4 4 0 0 0 4 4h9a4 4 0 0 0 4-4v-4M9 15l.6-3.4 8.5-8.5a2 2 0 0 1 2.8 2.8l-8.5 8.5L9 15Z',
@@ -112,9 +113,24 @@ function animateTab(prev,next){
  page.animate([{transform:'translate3d('+distance+'px,0,0)',opacity:.45},{transform:'none',opacity:1}],
    {id:'bay-tab',duration:340,easing:'cubic-bezier(.2,.78,.18,1)'});
 }
-function jumpTo(name,reminder=false){
- closePersonal();switchTab(name);
- if(reminder)requestAnimationFrame(()=>byId('remSecTitle').scrollIntoView({block:'start'}));
+let settingsOrigin='advisor', settingsSection='privacy';
+function openSettingsPage(section){
+ const previous=document.querySelector('.view.show')?.id.slice(5);
+ if(previous&&previous!=='privacy')settingsOrigin=previous;
+ if(settingsSection==='model'&&section!=='model')personalAI.leave();
+ settingsSection=section;
+ closePersonal();
+ byId('personalAI').hidden=section!=='model';
+ byId('privacyControls').hidden=section!=='privacy';
+ byId('privacyMemory').checked=byId('bayMemory').checked;
+ switchTab('privacy');
+ refreshSidebar();
+ byId('settingsBack').focus({preventScroll:true});
+}
+function backFromSettings(){
+ switchTab(settingsOrigin);
+ setDrawer(true,true);
+ openPersonal('settings');
 }
 function startChat(){
  stopDictation();
@@ -196,18 +212,12 @@ function refreshSidebar(){
  text('profileLabel',auth?tr('已登录','已登入','Signed in'):tr('访客','訪客','Guest'));
  text('profileDetail',auth?account:ready?tr('登录账号','登入帳戶','Sign in'):tr('账号与隐私','帳戶與私隱','Account & privacy'));
  text('guestName',byId('profileLabel').textContent);
+ text('modelSettingsLabel',tr('我的 AI 模型','我的 AI 模型','My AI model'));
+ text('settingsBack','‹ '+settings);
  text('accessLabel',account);text('storageLabel',tr('隐私与资料管理','私隱與資料管理','Privacy & data'));
  text('accountPrivacy',byId('storageLabel').textContent);
  text('continueGuest',auth?tr('返回','返回','Back'):tr('继续以访客使用','繼續以訪客使用','Continue as guest'));
- text('loginInfo',auth?tr('当前账号的对话和访客记录分开保存。','帳戶對話與訪客記錄分開儲存。','Account and guest histories are separate.'):
-  ready?(onEdgeSite?tr('登录将在原站打开。当前访客对话不会自动转移。','登入會在原站開啟。訪客對話不會自動轉移。','Sign in on our main site. Guest conversations stay here.'):tr('选择手机号或微信登录。请先保存需要的对话，登录会刷新页面。','選擇手機或微信登入。請先儲存需要的對話，登入會重新載入網頁。','Choose phone or WeChat. Save any needed chats first. Signing in reloads this page.')):
-  tr('手机号和微信登录暂未开放。访客可以直接核对工资、练习谈判和下载报告。需要回看时，可在对话列表中选择在本机保留文字。','手機及微信登入暫未開放。訪客可核對糧單、練習談判及下載報告。需要重溫時，可在對話列表選擇保留文字。','Phone and WeChat sign-in are not enabled yet. Check pay, practice and export as a guest. Use the chat list to keep individual transcripts on this device.'));
- if(onEdgeSite&&edgeAuth){
-  const link=document.createElement('a');link.id='accountLink';link.target='_blank';link.rel='noopener noreferrer';
-  link.href=byId('openOriginal').href;
-  link.textContent=tr('前往原站登录 ↗','前往原站登入 ↗','Sign in on the main site ↗');
-  byId('signInOptions').replaceChildren(link);
- }
+ if(sheetKind==='account')accountUI.paint();
  text('languageLabel',tr('界面语言','介面語言','Language'));
  text('sizeLabel',tr('文字大小','文字大小','Text size'));
  text('motionLabel',tr('减少动态效果','減少動態效果','Reduce motion'));
@@ -219,6 +229,8 @@ function refreshSidebar(){
  byId('langSel').setAttribute('aria-label',byId('languageLabel').textContent);
  byId('regionSel').setAttribute('aria-label',tr('工作地区','工作地區','Work region'));
  byId('citySel').setAttribute('aria-label',tr('城市','城市','City'));
+ text('remMore',tr('类型与备注','類型及備註','Category & notes'));
+ text('remBack',tr('返回列表','返回列表','Back to list'));
  text('addAlert',tr('为当前对话添加提醒','為目前對話新增提醒','Add a reminder to this chat'));
  text('alertsNote',tr('仅列出当前页面中各对话的提醒，不发送系统通知。','只列出目前頁面內各對話的提醒，不會發送系統通知。','Reminders from chats on this page only. No push notifications.'));
  text('qrDescription',tr('用手机相机或微信扫一扫，直接打开所选功能。只传递公开网址，不带对话、文件或登录状态。','用手機相機或微信掃碼開啟功能。只包含公開網址，不含對話、檔案或登入狀態。','Scan with your camera or WeChat to open this tool. No conversations, files or sign-in data are included.'));
@@ -235,15 +247,30 @@ function refreshAlerts(){
  byId('alertCount').hidden=!rows.length;
  labelButton('myAlerts',tr('我的提醒','我的提醒','Reminders')+' ('+rows.length+')');
  if(sheetKind!=='alerts')return;
- const box=byId('alertList');box.replaceChildren();
+ const box=byId('reminderListMount');box.replaceChildren();
  if(!rows.length)box.textContent=tr('还没有提醒','暫時沒有提醒','No reminders yet');
  for(const {item,d} of rows){
-  const b=document.createElement('button');
+  const row=document.createElement('div'),b=document.createElement('button'),del=document.createElement('button');
   const sub=document.createElement('small');sub.textContent=item.due_date+' · '+dossierDisplayTitle(d);
-  b.textContent=item.title;b.append(sub);
-  b.onclick=()=>{if(!caseIsActive(d))selectDossier(d.dossier_id);jumpTo('privacy',true)};
-  box.append(b);
+  const meta=document.createElement('small');meta.textContent=[reminderCategoryLabel(item.category),item.notes].filter(Boolean).join(' · ');
+  b.textContent=item.title;b.append(sub,meta);
+  b.onclick=()=>{closePersonal();openChat(d.dossier_id)};
+  del.className='roundAction';del.innerHTML=stroke('trash');
+  del.setAttribute('aria-label',tr('删除提醒','刪除提醒','Remove reminder')+' '+item.title);
+  del.onclick=async()=>{del.disabled=true;try{await removeReminder(item.reminder_id,d)}finally{del.disabled=false}};
+  row.append(b,del);box.append(row);
  }
+}
+function showReminderForm(show){
+ byId('reminderControls').hidden=!show;
+ byId('addAlert').hidden=byId('reminderListMount').hidden=show;
+ byId('addAlert').setAttribute('aria-expanded',String(show));
+ byId('extraReminder').open=false;
+ text('remStatus','');
+ if(show)byId('remTitle').focus();
+}
+function openReminders(edit=false){
+ openPersonal('alerts');showReminderForm(edit);
 }
 function setupQr(){
  const opts=byId('qrTarget'),offer=byId('offerSwitch').classList.contains('selected');
@@ -251,7 +278,7 @@ function setupQr(){
    '/#resume':tr('简历选岗','履歷選職','Resume'),'/#coach':tr('谈判练习','談判練習','Practice with HR'),'/#offer':tr('比较 Offer','比較 Offer','Compare offers'),
    '/guides':byId('knwTitle').textContent,'/#reminders':byId('myAlerts').title.split(' (')[0]};
  const route=({'view-paycheck':byId('payRecords').open?'/#paycheck':'/#contract','view-tools':offer?(activePractice().jobMode==='offer'?'/#offer':'/#resume'):'/#coach',
-   'view-knowledge':'/guides','view-privacy':'/#reminders'})[document.querySelector('.view.show').id]||'/';
+   'view-knowledge':'/guides','view-privacy':'/'})[document.querySelector('.view.show').id]||'/';
  opts.replaceChildren(...Object.entries(names).map(([path,name])=>new Option(name,path)));
  opts.value=route;opts.setAttribute('aria-label',tr('选择功能','選擇功能','Choose tool'));paintQr();
 }
@@ -280,12 +307,15 @@ function openPersonal(which){
  const modal=byId('personalSheet');sheetKind=which;
  for(const part of modal.querySelectorAll('section'))part.hidden=part.id!=='sheet-'+which;
  refreshSidebar();
+ if(which==='account')accountUI.show();else accountUI.reset();
  if(which==='qr')setupQr();
+ if(which==='alerts')showReminderForm(false);
  if(!modal.open)modal.showModal();
  modal.scrollTop=0;
 }
 function closePersonal(){
  const modal=byId('personalSheet');
+ accountUI.reset();
  if(modal.open)modal.close();
  sheetKind='';
 }
@@ -301,7 +331,7 @@ function initSidebar(){
  for(const el of document.querySelectorAll('[data-mark]'))el.innerHTML=stroke(el.dataset.mark);
  byId('drawerShield').onclick=()=>setDrawer(false);
  byId('personalSheet').addEventListener('click',e=>{if(e.target===byId('personalSheet'))closePersonal()});
- byId('personalSheet').addEventListener('close',()=>{if(!byId('personalSheet').open)sheetKind=''});
+ byId('personalSheet').addEventListener('close',()=>{if(!byId('personalSheet').open){sheetKind='';accountUI.reset()}});
  byId('gentleMotion').onchange=e=>document.body.classList.toggle('still',e.target.checked);
  byId('buddyPref').onchange=e=>{
   if(!e.target.checked){hideBuddy();return}

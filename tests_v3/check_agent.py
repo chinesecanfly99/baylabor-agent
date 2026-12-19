@@ -120,7 +120,7 @@ def main(secret):
                 assert b["career"]["engine"] == "live" and b["career"]["choices"]
                 assert not b["state"]["docs"] and "cash" not in b and "practice" not in b
                 assert not errors, errors
-                p.evaluate("switchTab('privacy')")
+                p.evaluate("openSettingsPage('model')")
                 p.click("#pkDisconnect")
                 p.wait_for_selector("#pkConnected", state="hidden")
                 p.wait_for_load_state("networkidle")

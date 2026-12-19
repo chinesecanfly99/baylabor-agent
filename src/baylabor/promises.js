@@ -1,6 +1,6 @@
 // Per-conversation material stays in memory. Optional persistence is limited to a priority enum.
 const crossKeys=['listing','chat','offer','contract'];
-const crossPrefKey='bay.sign-focus.v1.'+spaceTag;
+const crossPrefKey=()=>'bay.sign-focus.v1.'+spaceTag;
 function crossNames(){return {listing:tr('招聘页','招聘頁','Job ad'),chat:tr('HR 聊天','HR 對話','HR chat'),offer:'Offer',contract:tr('合同','合約','Contract')}}
 function crossTopics(){
  return {...signingCopy(),
@@ -16,8 +16,8 @@ function crossTopics(){
  };
 }
 function focusChoices(){const t=crossTopics();return {auto:tr('先看差异','先看差異','Differences first'),salary:t.salary[0],overtime:tr('工作强度','工作強度','Workload'),employer:t.employer[0],mobility:tr('工作地点','工作地點','Location'),growth:t.growth[0],insurance:tr('福利保障','福利保障','Benefits')}}
-function savedFocus(){try{const f=localStorage.getItem(crossPrefKey);return Object.hasOwn(focusChoices(),f)?f:''}catch{return ''}}
-function clearCrossPreference(){try{localStorage.removeItem(crossPrefKey)}catch{storageNotice()}}
+function savedFocus(){try{const f=localStorage.getItem(crossPrefKey());return Object.hasOwn(focusChoices(),f)?f:''}catch{return ''}}
+function clearCrossPreference(){try{localStorage.removeItem(crossPrefKey())}catch{storageNotice()}}
 function crossState(d){
  return d.cross??={docs:{},notes:{},key:'listing',focus:savedFocus()||'auto',checks:{},sample:false};
 }
@@ -141,10 +141,10 @@ function paintCross(d){
  byId('crossUpload').onclick=()=>byId('crossFiles').click();
  byId('crossFiles').onchange=e=>extractCross([...e.target.files]);
  const select=byId('crossFocus'),keep=byId('crossKeep');select.value=b.focus;keep.checked=savedFocus()===b.focus;
- const remember=()=>{try{localStorage.setItem(crossPrefKey,b.focus)}catch{keep.checked=false;storageNotice()}};
+ const remember=()=>{try{localStorage.setItem(crossPrefKey(),b.focus)}catch{keep.checked=false;storageNotice()}};
  keep.onchange=()=>keep.checked?remember():clearCrossPreference();
  select.onchange=()=>{b.focus=select.value;if(keep.checked)remember()};
- byId('crossAI').onclick=()=>{if(!hasProvider){switchTab('privacy');return}helpWithAI();paintCross(d)};
+ byId('crossAI').onclick=()=>{if(!hasProvider){openSettingsPage('model');return}helpWithAI();paintCross(d)};
  crossStatus(b);
 }
 function crossPoint(b,item){

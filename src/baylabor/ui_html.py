@@ -222,6 +222,10 @@ __PERSONAL_CSS__
 <body>
 <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>__BAY_SVG__</defs></svg>
 __SIDEBAR_HTML__
+<div id="sessionWait" role="status" hidden>
+  <p id="sessionWaitText"></p>
+  <button id="sessionRetry" class="sheetPrimary" onclick="location.reload()" hidden></button>
+</div>
 <div id="mainSurface">
 <header class="topbar">
   <div class="leftKit">
@@ -603,53 +607,28 @@ __PRACTICE_HTML__
   </div>
 </main>
 
-<!-- ==================== VIEW 5: PERSONAL PRIVACY ARCHIVE & REVOCABLE REMINDERS (ZERO ADS!) ==================== -->
+<!-- Settings subpages. Reminders live in the bell sheet. -->
 <main class="view" id="view-privacy">
   <div class="wrap">
+    <button class="btn btn-ghost" id="settingsBack" onclick="backFromSettings()"></button>
     __PERSONAL_HTML__
-    <div class="grid2">
-      <section class="card">
-        <h2 style="margin:0 0 8px;font-size:16px" id="privTitle">🔐 个人隐私与本地存储控制（零广告页）</h2>
-        <div class="item-box">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
-            <div>
-              <strong id="lblConsentTitle">是否将当前案卷摘要写入本地档案列表</strong>
-              <div style="font-size:12px;color:var(--soft)" id="lblConsentSub">
-                关闭后进入「临时会话模式」：本次核查与同步导出仍实时生效，但不再保留历史摘要，且旧存档金额立即失效，确保屏幕与导出一致。
-              </div>
-            </div>
-            <label style="display:inline-flex;align-items:center;gap:6px;font-weight:700;cursor:pointer">
-              <input type="checkbox" id="chkSaveConsent" onchange="toggleSaveConsent()"> <span id="lblSaveChk">开启本地摘要留存（默认关闭）</span>
-            </label>
-          </div>
-          <p id="casePrivacyNote" style="font-size:12px;color:var(--muted)"></p>
-          <div id="privLifecycleBox" style="margin-top:9px;padding:8px 10px;background:#f8fafc;border-radius:8px;font-size:12px;color:var(--muted)">
-            <strong>⏳ 存储期限与重启说明：</strong>当前本地版本采用进程内存存储，仅在本次本地服务运行期间有效，<strong>服务重启或点击下方清空按钮后全部记录即刻清除</strong>；个人案卷与原始凭证绝不用于广告定向。
-          </div>
-          <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
-            <button class="btn btn-rose btn-sm" id="btnClearAll" onclick="clearAllPersonalData()">🗑️ 一键清空全部个人案卷、工资与页面缓存</button>
-          </div>
-        </div>
-      </section>
-
-      <section class="card">
-        <h2 style="margin:0 0 8px;font-size:16px" id="remSecTitle">⏰ 个人重要日期提醒（可随时撤回删除）</h2>
-        <div class="grid2">
-          <div class="fld">
-            <label id="lblRemCat">提醒类型</label>
-            <select class="inp" id="remCat">
-              <option value="contract_expiry" id="optRemExp">合同到期 / 续签核对</option>
-              <option value="missing_evidence" id="optRemEv">待补凭证提醒</option>
-              <option value="review_date" id="optRemRev">复核 / 时效检查日</option>
-              <option value="paycheck_followup" id="optRemPay">下月工资单核对</option>
-            </select>
-          </div>
-          <div class="fld"><label id="lblRemDate">提醒日期（请自行选择） *</label><input class="inp" id="remDate" type="date"></div>
-        </div>
-        <div class="fld"><label id="lblRemTitle">提醒事项标题 *</label><input class="inp" id="remTitle" placeholder="例如：下载过去12个月个税应发收入明细并核对年假"></div>
-        <div class="fld"><label id="lblRemNotes">备注（选填）</label><input class="inp" id="remNotes" placeholder="仅个人备忘"></div>
-        <button class="btn btn-teal btn-sm" id="btnAddRem" onclick="addPersonalReminder()">➕ 添加提醒</button>
-        <div id="reminderListMount" style="margin-top:11px"></div>
+    <div class="settingsPages">
+      <section class="card" id="privacyControls">
+        <h2 id="privTitle">隐私与资料管理</h2>
+        <label class="privacyRow">
+          <span><b id="lblConsentTitle"></b><small id="lblConsentSub"></small></span>
+          <input class="prefSwitch" type="checkbox" id="chkSaveConsent" autocomplete="off" onchange="toggleSaveConsent()">
+        </label>
+        <label class="privacyRow">
+          <span><b id="privacyTextLabel"></b><small id="casePrivacyNote"></small></span>
+          <input class="prefSwitch" type="checkbox" id="privacyText" autocomplete="off" onchange="byId('caseKeep').click()">
+        </label>
+        <label class="privacyRow">
+          <span><b id="privacyMemoryLabel"></b><small id="privacyMemoryNote"></small></span>
+          <input class="prefSwitch" type="checkbox" id="privacyMemory" autocomplete="off" onchange="byId('bayMemory').click();this.checked=byId('bayMemory').checked">
+        </label>
+        <p class="sheetNote" id="privLifecycleBox"></p>
+        <button class="btn btn-rose btn-sm" id="btnClearAll" onclick="clearAllPersonalData()">清除对话、材料和偏好</button>
       </section>
     </div>
   </div>
@@ -669,7 +648,7 @@ __PRACTICE_HTML__
 
 <script>
 let currentLang = "zh-CN";
-const spaceTag = document.body.dataset.space || "guest";
+let spaceTag = document.body.dataset.space || "guest";
 __UI_I18N_JS__
 
 
@@ -728,7 +707,7 @@ function activateCase(d, keepDrawer=false){
   if(!keepDrawer)byId("caseFind").value="";
   syncAllViewsForDossier(d);
 }
-const transcriptPrefix=spaceTag==="guest"?"baylabor.text.v1.":"baylabor.account."+spaceTag+".";
+const transcriptPrefix=()=>spaceTag==="guest"?"baylabor.text.v1.":"baylabor.account."+spaceTag+".";
 function storageNotice(){
   showToast(caseText("浏览器无法更新记录，请检查存储设置。","瀏覽器無法更新記錄，請檢查儲存設定。","Could not update this browser's storage. Check site settings."));
 }
@@ -740,7 +719,7 @@ function storeText(d){
         currentLang==="en" && m.responseData ? enBuildAssistantReply(m.responseData) :
         currentLang==="zh-HK" ? hkReply(m.responseData,m.rawText) : m.rawText)
     }));
-    localStorage.setItem(transcriptPrefix+d.localKey,JSON.stringify({
+    localStorage.setItem(transcriptPrefix()+d.localKey,JSON.stringify({
       // A generated number is a list label, not a saved conversation title.
       title:hasDefaultTitle(d) ? "" : dossierDisplayTitle(d),messages,lastVisit:d.lastVisit||Date.now()
     }));
@@ -748,13 +727,13 @@ function storeText(d){
 }
 function forgetText(d){
   if(!d.localKey) return true;
-  try {localStorage.removeItem(transcriptPrefix+d.localKey); d.keepText=false; return true;}
+  try {localStorage.removeItem(transcriptPrefix()+d.localKey); d.keepText=false; return true;}
   catch(e){storageNotice();return false;}
 }
 window.addEventListener("storage",ev=>{
-  if(ev.newValue!==null || (ev.key && !ev.key.startsWith(transcriptPrefix))) return;
+  if(ev.newValue!==null || (ev.key && !ev.key.startsWith(transcriptPrefix()))) return;
   for(const d of Object.values(localDossiers)){
-    if(d.keepText && (!ev.key || ev.key===transcriptPrefix+d.localKey)) d.keepText=false;
+    if(d.keepText && (!ev.key || ev.key===transcriptPrefix()+d.localKey)) d.keepText=false;
   }
   renderDossierList();
   refreshExperience(localDossiers[activeDossierId]);
@@ -763,12 +742,12 @@ window.addEventListener("storage",ev=>{
 function loadLocalTexts(){
   try {
     for(const k of Object.keys(localStorage)){
-      if(!k.startsWith(transcriptPrefix)) continue;
+      if(!k.startsWith(transcriptPrefix())) continue;
       try{
         const x=JSON.parse(localStorage.getItem(k));
         if(!x || !Array.isArray(x.messages) || typeof x.title!=="string") continue;
         const d=ensureLocalDossier(freshCaseId());
-        d.localKey=k.slice(transcriptPrefix.length);
+        d.localKey=k.slice(transcriptPrefix().length);
         d.lastVisit=Number.isFinite(x.lastVisit)?x.lastVisit:0;
         d.keepText=true;d.readback=true;d.title=x.title.slice(0,80);
         d.messages=x.messages.filter(m=>m && typeof m.text==="string" && ["user","assistant"].includes(m.role))
@@ -801,10 +780,11 @@ function updateCaseLabels(){
   byId("caseFind").placeholder=caseText("搜索对话与案名","搜尋對話及個案名稱","Search conversations");
   byId("caseFind").setAttribute("aria-label",byId("caseFind").placeholder);
   byId("caseKeep").checked=!!d.keepText;
-  byId("casePrivacyNote").textContent=caseText(
-    "服务摘要与浏览器对话文字分开管理。若在个人案卷中主动保留文字，服务重启不会清除浏览器副本。取消该选项或删除对话即可移除本机副本。",
-    "伺服器摘要與瀏覽器對話文字分開管理。如在個案中選擇保留文字，服務重新啟動不會清除瀏覽器副本。取消該選項或刪除對話即可移除本機副本。",
-    "Browser transcripts are separate from server summaries. If enabled, chat text remains in this browser after server restarts. Uncheck the option for that chat or delete the chat to remove its copy.");
+  byId('privacyText').checked=!!d.keepText;
+  text('privacyTextLabel',caseText('在本机保留当前对话','在本機保留目前對話','Keep this chat on this device'));
+  text('casePrivacyNote',caseText('标题和已发送的文字会以明文保留，退出账号后仍可在本机找到。共用设备请勿开启。','標題及已傳送的文字會以明文保留，登出後仍可在本機找到。共用裝置請勿開啟。','Titles and sent messages remain on this device in plain text after sign-out. Avoid shared devices.'));
+  text('privacyMemoryLabel',caseText('跨对话记住偏好','跨對話記住偏好','Remember preferences across chats'));
+  text('privacyMemoryNote',caseText('在本机记住关注点、回答长短偏好和最近 32 次工具执行结果。关闭即删除。','在本機記住關注點、回答長短偏好和最近 32 次工具執行結果。關閉即刪除。','Keep priorities, reply length and 32 recent tool outcomes here. Turn off to erase.'));
   byId("caseKeepLabel").textContent=caseText("本机保留本案对话文字","在此裝置保留本案對話文字","Keep this chat on this device");
   byId("caseLocalNote").textContent=caseText("对话文字单独保存。关页后仅可回看，核算需重新提交资料。","對話文字另行儲存。關頁後只供重溫，核算須重新提交資料。","Saved text is for review only after reloading. Resubmit facts for a new calculation.");
   byId("caseRename").textContent=caseText("重命名","重新命名","Rename");
@@ -968,7 +948,7 @@ function syncHeaderWithDossier(){
     modePill.textContent = d.keepText
       ? caseText("对话文字保存在此浏览器","對話文字儲存在此瀏覽器","Chat text saved in this browser")
       : d.saveConsent
-      ? (currentLang==="en" ? "Archive Saved" : L("已开启本地留存"))
+      ? (currentLang==="en" ? "Archive Saved" : L("已开启服务端摘要"))
       : (currentLang==="en" ? "Temporary Mode (Unsaved)" : L("临时模式（未写档案）"));
     modePill.className = "pill " + (d.saveConsent || d.keepText ? "p-teal" : "p-gray");
   }
@@ -978,7 +958,8 @@ function syncHeaderWithDossier(){
     sb.style.display = d.isSampleDemo ? "inline-flex" : "none";
   }
   document.getElementById("pkDossierRo").value = d.dossier_id + " (" + rLabel + ")";
-  document.getElementById("chkSaveConsent").checked = Boolean(d.saveConsent);
+  byId("chkSaveConsent").checked = d.pendingConsent ?? Boolean(d.saveConsent);
+  byId("chkSaveConsent").disabled = d.pendingConsent!==undefined;
   document.getElementById("btnExportFormal").disabled = !d.canExportFormal;
   const pkExp = document.getElementById("btnPkExport");
   if(pkExp) pkExp.disabled = !d.canExportFormal;
@@ -1193,7 +1174,7 @@ function applyUiLang(lang, silent){
 
   // Privacy lifecycle HTML & Public Knowledge full body
   const plBox = document.getElementById("privLifecycleBox");
-  if(plBox && dict.privLifecycleHtml) plBox.innerHTML = dict.privLifecycleHtml;
+  if(plBox && dict.privLifecycleHtml) plBox.textContent = dict.privLifecycleHtml;
   renderPublicKnowledgeBody();
   drawGuidePage();
 
@@ -1208,8 +1189,8 @@ function toggleLargeFont(){
   const btn = document.getElementById("btnLargeFont");
   btn.classList.toggle("on", on);
   btn.setAttribute("aria-pressed",String(on));
-  refreshSidebar();
   btn.textContent = on ? I18N[currentLang].btnLargeFontOn : I18N[currentLang].btnLargeFontOff;
+  refreshSidebar();
 }
 
 function switchTab(name){
@@ -1221,6 +1202,7 @@ function switchTab(name){
   if(name==='paycheck'){byId('payRecords').open=false;paintSigning(activePractice())}
   ["advisor","paycheck","tools","knowledge","privacy"].forEach(t => {
     document.getElementById("view-"+t).classList.toggle("show", t===name);
+    if(t==="privacy")return;
     document.getElementById("tab-"+t).classList.toggle("active", t===name);
     byId("tab-"+t).setAttribute("aria-current",String(t===name));
   });
@@ -2378,58 +2360,73 @@ async function runOfferCompare(){
 
 /* ==================== PRIVACY CONSENT, CLEAR ALL & REMINDERS ==================== */
 async function toggleSaveConsent(){
-  const val = document.getElementById("chkSaveConsent").checked;
-  const d = ensureLocalDossier(activeDossierId);
-  d.saveConsent = val;
-  const r = await workerFetch("/api/v3/worker/dossiers/" + encodeURIComponent(activeDossierId) + "/consent?save_consent=" + (val?"true":"false"), {method:"POST"});
-  if(r.ok){
-    const j = await r.json();
-    if(j.dossier && j.dossier.version) d.dossierVersion = j.dossier.version;
-  }
+  const d = activePractice(), val=byId('chkSaveConsent').checked;
+  if(d.pendingConsent!==undefined)return;
+  d.pendingConsent=val;
   syncHeaderWithDossier();
-  showToastKey(val ? "consent_on" : "consent_off");
+  try{
+    const r = await workerFetch("/api/v3/worker/dossiers/"+encodeURIComponent(d.dossier_id)+"/consent?save_consent="+val,{method:"POST"});
+    const j = r.ok ? await r.json() : null;
+    if(j?.dossier?.save_consent!==val)throw Error();
+    d.saveConsent=val;
+    d.dossierVersion=Math.max(d.dossierVersion,j.dossier.version||0);
+    if(caseIsActive(d))showToastKey(val ? "consent_on" : "consent_off");
+  }catch{
+    if(caseIsActive(d))showToast(tr('未确认保存设置，请重试。','未能確認儲存設定，請重試。','Save preference not confirmed. Try again.'));
+  }finally{
+    delete d.pendingConsent;
+    if(caseIsActive(d))syncHeaderWithDossier();
+  }
 }
 
 async function clearAllPersonalData(){
-  clearCrossPreference();
-  personalAI.reset();
-  const items=Object.values(localDossiers);
-  const localOk=items.map(forgetText).every(Boolean);
-  items.forEach(d=>{resetPractice(d);delete localDossiers[d.dossier_id]});
-  createNewDossier(freshCaseId());
-  const res=await Promise.all(items.map(d=>workerFetch("/api/v3/worker/dossiers/"+encodeURIComponent(d.dossier_id),{method:"DELETE"}).catch(()=>null)));
-  if(!localOk || !res.every(r=>r && r.ok)){
-    showToast(caseText("部分记录未能确认清除。","部分記錄未能確認清除。","Some deletions could not be confirmed."));return;
+  const button=byId('btnClearAll'),items=Object.values(localDossiers);
+  if(button.disabled)return;
+  if(items.some(d=>d.busy||d.coachBusy||d.reviewBusy||d.pendingConsent!==undefined)){
+    showToast(tr('请先等待当前操作完成。','請先等候目前操作完成。','Wait for current operations to finish.'));return;
   }
-  showToastKey("cleared_all");
+  if(!confirm(tr('清除当前身份在此浏览器保存的对话、签约材料、工具偏好和服务端临时案卷？会断开个人模型，论坛内容保留。此操作无法撤销。','清除目前身份在此瀏覽器儲存的對話、簽約文件、工具偏好和伺服器臨時個案？個人模型會中斷，論壇內容保留。操作無法復原。','Erase this profile’s chats, signing materials and tool preferences in this browser and its temporary server cases? Your model will disconnect. Forum content stays. This cannot be undone.')))return;
+  button.disabled=true;
+  let localOk=true;
+  try{
+    personalAI.reset();
+    try{
+      bayAgent.clearSaved();
+      for(const key of Object.keys(localStorage)){
+        if(key.startsWith(transcriptPrefix())||key===crossPrefKey())localStorage.removeItem(key);
+      }
+    }catch{localOk=false}
+    items.forEach(d=>{resetPractice(d);delete localDossiers[d.dossier_id]});
+    createNewDossier(freshCaseId());
+    const r=await workerFetch("/api/v3/worker/dossiers",{method:"DELETE"});
+    const result=r.ok?await r.json().catch(()=>null):null;
+    if(!localOk || result?.ok!==true){
+      showToast(tr("部分记录未能确认清除，请重试。","未能確認部分紀錄已清除，請重試。","Some deletions could not be confirmed. Try again."));return;
+    }
+    showToastKey("cleared_all");
+  }finally{button.disabled=false}
 }
 
 async function addPersonalReminder(){
-  const d = ensureLocalDossier(activeDossierId);
-  const title = document.getElementById("remTitle").value.trim();
-  const due = document.getElementById("remDate").value;
-  if(!title || !due){ showToastKey("rem_need_fields"); return; }
-  const r = await workerFetch("/api/v3/worker/reminders", {
-    method:"POST", headers:{"Content-Type":"application/json"},
-    body: JSON.stringify({
-      dossier_id: activeDossierId,
-      category: document.getElementById("remCat").value,
-      title: title,
-      due_date: due,
-      notes: document.getElementById("remNotes").value.trim()
-    })
-  });
-  if(r.ok){
-    const j = await r.json();
-
+  const d=activePractice(), title=byId('remTitle').value.trim(), due=byId('remDate').value, button=byId('btnAddRem');
+  if(!title||!due){text('remStatus',tr('请填写事项和日期。','請填寫事項及日期。','Enter a title and date.'));return}
+  if(button.disabled)return;
+  const payload={dossier_id:d.dossier_id,category:byId('remCat').value,title,due_date:due,notes:byId('remNotes').value.trim()};
+  button.disabled=true;
+  try{
+    const r=await workerFetch("/api/v3/worker/reminders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+    const j=r.ok?await r.json().catch(()=>null):null;
+    if(!j?.reminder){
+      if(caseIsActive(d))text('remStatus',tr("未能添加提醒，请重试。","未能新增提醒，請重試。","Could not add reminder. Try again."));
+      return;
+    }
     d.reminders.push(j.reminder);
-    if(!caseIsActive(d)) return;
-    document.getElementById("remTitle").value = "";
-    document.getElementById("remDate").value = "";
-    document.getElementById("remNotes").value = "";
-    renderReminders(d);
-    showToastKey("rem_added");
-  }
+    if(caseIsActive(d)){
+      byId('reminderControls').reset();
+      showReminderForm(false);
+    }
+    refreshAlerts();
+  }finally{button.disabled=false}
 }
 
 function reminderCategoryLabel(cat){
@@ -2442,28 +2439,15 @@ function reminderCategoryLabel(cat){
   return (map[cat] && map[cat][currentLang]) || cat;
 }
 
-function renderReminders(d){
+function renderReminders(){refreshAlerts()}
+
+async function removeReminder(rid,d){
+  const r=await workerFetch("/api/v3/worker/dossiers/"+encodeURIComponent(d.dossier_id)+"/reminders/"+encodeURIComponent(rid),{method:"DELETE"});
+  const result=r.ok?await r.json().catch(()=>null):null;
+  if(result?.ok!==true){text('remStatus',tr("未能删除提醒，请重试。","未能刪除提醒，請重試。","Could not delete reminder. Try again."));return}
+  d.reminders=(d.reminders||[]).filter(r=>r.reminder_id!==rid);
+  text('remStatus','');
   refreshAlerts();
-  const isEn = currentLang === "en";
-  const mount = document.getElementById("reminderListMount");
-  const list = d.reminders || [];
-  if(!list.length){
-    mount.innerHTML = `<p style="font-size:12.5px;color:var(--soft)">${esc(isEn ? "No reminders saved for this dossier yet." : L("当前案卷暂无提醒。"))}</p>`;
-    return;
-  }
-  mount.innerHTML = list.map(r => `<div class="item-box" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-    <div><strong>${esc(r.title)}</strong><div style="font-size:11.5px;color:var(--soft)">${esc(r.due_date)} · ${esc(reminderCategoryLabel(r.category))}${r.notes ? " · " + esc(r.notes) : ""}</div></div>
-    <button class="btn btn-ghost btn-sm" onclick="removeReminder('${esc(r.reminder_id)}')">${esc(isEn ? "Remove" : L("撤回删除"))}</button>
-  </div>`).join("");
-}
-
-async function removeReminder(rid){
-  const d = ensureLocalDossier(activeDossierId);
-  await workerFetch("/api/v3/worker/dossiers/" + encodeURIComponent(activeDossierId) + "/reminders/" + encodeURIComponent(rid), {method:"DELETE"});
-
-  d.reminders = (d.reminders || []).filter(r => r.reminder_id !== rid);
-  if(caseIsActive(d)) renderReminders(d);
-  showToastKey("rem_removed");
 }
 
 function copyPlainText(txt){
@@ -2491,12 +2475,16 @@ __DECISIONS_JS__
 __CAREERS_JS__
 __PERSONAL_JS__
 __AGENT_JS__
+__ACCOUNT_JS__
+function startWorkspace(){
 renderPublicKnowledgeBody();
 loadLocalTexts();bayAgent.load();
 createNewDossier(activeDossierId);
-applyUiLang("zh-CN",true);
+applyUiLang(currentLang,true);
 initExperience();initStudio();initSidebar();refreshExperience(localDossiers[activeDossierId]);startMobile();
 if(location.pathname.replace(/\/$/,"")==="/guides")switchTab("knowledge");
+}
+accountUI.start(startWorkspace);
 </script>
 </body>
 </html>
@@ -2518,7 +2506,7 @@ for slot, filename in (("__PALETTE_CSS__", "palette.css"),
                        ("__SIGNING_JS__", "signing.js"), ("__LIBRARY_JS__", "library.js"), ("__GUIDE_JS__", "guide.js"), ("__DECISIONS_JS__", "decisions.js"), ("__CAREERS_JS__", "careers.js"),
                        ("__PRACTICE_HTML__", "practice.html"), ("__PRACTICE_CSS__", "practice.css"),
                        ("__PRACTICE_JS__", "practice.js"), ("__COACH_MIC_JS__", "coach_mic.js"),
-                       ("__SIDEBAR_HTML__", "sidebar.html"), ("__SIDEBAR_CSS__", "sidebar.css"),
+                       ("__ACCOUNT_JS__", "account.js"), ("__SIDEBAR_HTML__", "sidebar.html"), ("__SIDEBAR_CSS__", "sidebar.css"),
                        ("__PUBLIC_CODES_JS__", "public_codes.js"), ("__SIDEBAR_JS__", "sidebar.js"),
                        ("__MOBILE_JS__", "mobile.js"), ("__STAGE_JS__", "coach_stage.js"), ("__WORKER_CSS__", "experience.css"), ("__WORKER_JS__", "experience.js")):
     CONSOLE_HTML = CONSOLE_HTML.replace(slot, Path(__file__).with_name(filename).read_text(encoding="utf-8"))

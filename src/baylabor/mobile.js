@@ -102,6 +102,7 @@ async function workerFetch(url,options={}){
  if(!navigator.onLine)return unavailable();
  try{
   const r=await personalAI.request(url,options);
+  if(r.status===409)window.dispatchEvent(new Event("bay-session-changed"));
   if(r.status>=502){lastReady=0;return unavailable()}
   return r;
  }catch{if(!options.signal?.aborted)lastReady=0;return unavailable()}
@@ -145,8 +146,9 @@ function startMobile(){
  if(location.hash==='#coach'){switchTab('tools');selectStudio(false)}
  if(location.hash==='#offer')openJobs('offer');
  if(location.hash==='#resume')openJobs('resume');
- if(location.hash==='#reminders')jumpTo('privacy',true);
- if(location.hash==='#privacy')jumpTo('privacy');
+ if(location.hash==='#reminders')openReminders();
+ if(location.hash==='#privacy')openSettingsPage('privacy');
+ if(location.hash==='#model')openSettingsPage('model');
  mobileTexts();refreshNetwork();
 }
 
