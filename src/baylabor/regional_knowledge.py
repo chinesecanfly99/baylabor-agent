@@ -261,6 +261,11 @@ def describe(result, lang):
 
 
 QUESTIONS = {
+    "change": (
+        "先把原岗位、薪酬和拟调整的条件放在一起核对。公司提出了哪些具体变化，有书面通知吗？",
+        "先對照原職位、薪酬及擬調整的條件。公司提出了哪些改動，有書面通知嗎？",
+        "Compare the original duties and pay with the proposed terms. What would change, and was it put in writing?",
+    ),
     "wages": (
         "哪几个发薪期还没结清，已收到多少？",
         "邊幾個糧期未清，已經收到幾多？",

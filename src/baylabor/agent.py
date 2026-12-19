@@ -40,7 +40,10 @@ from .worker_schemas import WorkerConsultRequest
 
 MAX_CALLS, MAX_STEPS, MODEL_SECONDS = 6, 12, 40
 SIGN = {"compare", "clauses", "extract"}
-PLAN = """You are Bay's planning controller for workers. Select ONE next tool from allowed after reading
+PLAN = """Help workers check their rights before signing, at work and when leaving.
+A CV or offer mentioned as evidence in a dispute is not a request for a job search.
+Respect explicit career requests. Distinguish claims, missing records and verified terms.
+Select ONE next tool from allowed after reading
 the user's current goal, constraints, prior results and failures. "intent" is a tentative hint, you
 may choose a different goal. Use ask if ambiguity prevents useful work. For a signing discrepancy check
 the contract and compare as available, compute when eligible, find related sources and draft a question.
@@ -87,7 +90,77 @@ class Action(BaseModel):
     repair: Literal["wrong_priority", "unsupported", "unclear"] | None = None
 
 
-def guessed_kind(req, ctx, previous):
+def location_reply(message):
+    # Only a bare location may continue the previous question without an explicit topic.
+    match = re.fullmatch(
+        r"(?:我在|在|工作地是|工作地|I work in )?([a-z ]+|[\u4e00-\u9fff]{2,3})(?:工作|上班)?[。.!！]?",
+        message.strip(),
+        re.IGNORECASE,
+    )
+    if not match:
+        return False
+    place = match[1].translate(kb.TRAD).lower()
+    return place in {*kb.CITIES, *kb.CITIES.values(), "内地", "香港", "hong kong", "hk"}
+
+
+def issue_detail(topic, message):
+    if len(message) > 120 or re.search(
+        r"查合同|[签簽][约約]|[辞辭]退|解[雇僱]|[离離][职職]|裁[员員]|offer|[简簡][历歷]|转到|另外|仲裁|核[对對]|calculate|dismiss|resign",
+        message,
+        re.IGNORECASE,
+    ):
+        return False
+    if topic == "change":
+        return bool(
+            re.search(
+                r"口[头頭]|[书書]面|微信|[邮郵]件|未[收发發]|冇通知|verbal|in writing|written notice",
+                message,
+                re.IGNORECASE,
+            )
+        )
+    return topic == "wages" and bool(
+        re.search(
+            r"(?:[没沒]有?|[未冇无無])(?:拿到|收到|提供)?(?:工[资資][单單条條]|糧單|流水)|no pay\s*slip",
+            message,
+            re.IGNORECASE,
+        )
+    )
+
+
+def workplace_issue(message, ctx, previous):
+    """A short topic hint only, never evidence, location or an entitlement."""
+    if (
+        ctx.kind != "auto"
+        or ctx.docs
+        or previous.get("last_departure_check")
+        or case_turn.REQUEST.search(message)
+    ):
+        return ""
+    if ctx.issue in ("wages", "change") and ctx.region == "UNSET" and location_reply(message):
+        return ctx.issue
+    if re.search(
+        r"查合同|查合約|签约前|簽約前|入[职職]前|未入[职職]|[辞辭]退|解[雇僱]|裁[员員]|[离離][职職]|解除合同|"
+        r"核算|[计計]算|(?:查|核[对對])(?:工[资資][单單条條]|糧單)|before signing|dismiss|severance|calculate",
+        message,
+        re.IGNORECASE,
+    ):
+        return ""
+    if re.search(
+        r"欠薪|拖糧|欠糧|(?:拖欠|扣[发發]|欠了?).{0,8}(?:工[资資]|薪水|人工)|未出糧|unpaid wages|wage arrears",
+        message,
+        re.IGNORECASE,
+    ):
+        return "wages"
+    if re.search(
+        r"[调調][岗崗]降薪|(?:公司|雇主|僱主|老板|老闆|HR).{0,10}(?:[调調][岗崗]|降薪|減人工)|cut my pay|demoted me",
+        message,
+        re.IGNORECASE,
+    ):
+        return "change"
+    return ""
+
+
+def guessed_kind(req, ctx, previous, issue_hint=""):
     msg = req.message
     title = msg + " " + (req.file_name or "")
     if (
@@ -105,8 +178,26 @@ def guessed_kind(req, ctx, previous):
         re.IGNORECASE,
     ):
         return "coach"
-    if re.search(r"简历|簡歷|履歷|投递|投遞|选岗|選職|resume|\bcv\b|job fit", title, re.IGNORECASE):
+    career = re.search(
+        r"简历|簡歷|履歷|投递|投遞|选岗|選職|resume|\bcv\b|job fit",
+        title,
+        re.IGNORECASE,
+    )
+    if career and re.search(
+        r"(?:修改|优化|潤飾|润色|改|写|寫|分析).{0,4}(?:简历|簡歷|履歷)|投什么岗位|適合咩職位|"
+        r"(?:review|improve|rewrite) (?:my |this )?(?:cv|resume)|job fit",
+        msg,
+        re.IGNORECASE,
+    ):
         return "resume"
+    if issue_hint or (
+        not req.file_text
+        and ctx.kind == "auto"
+        and not ctx.docs
+        and not previous.get("last_departure_check")
+        and issue_detail(ctx.issue, msg)
+    ):
+        return "worker"
     if re.search(
         r"(?:两|兩|2|two|compare|[对對]比)\s*(?:份|个|個|the )?\s*offers?|(?:offer\s*)?A[：:].+B[：:]|哪份工作|选哪个",
         msg,
@@ -119,6 +210,12 @@ def guessed_kind(req, ctx, previous):
         re.IGNORECASE,
     ):
         return "departure"
+    if career and not re.search(
+        r"核[对對]工资|查合同|签合同|簽合約|仲裁|pay\s*slip|contract review",
+        msg,
+        re.IGNORECASE,
+    ):
+        return "resume"
     if (
         ctx.kind == "departure"
         and not req.file_text
@@ -144,7 +241,11 @@ def guessed_kind(req, ctx, previous):
         )
     ):
         return "departure"
-    if re.search(r"工资[条单]|工資[單條]|糧單|应发|實發|pay\s*slip|paycheck|pay stub", title, re.IGNORECASE):
+    if re.search(
+        r"工资[条单]|工資[單條]|糧單|应发|實發|pay\s*slip|paycheck|pay stub",
+        title,
+        re.IGNORECASE,
+    ):
         return "paycheck"
     if re.search(
         r"签[约字署前之]|簽[約字署前之]|签合同|簽合約|合同|合[約约]|offer|聘書|contract|before signing|[入就]职前|HR.{0,15}薪",
@@ -261,7 +362,13 @@ class Mission:
         self.ctx = req.agent.model_copy(deep=True)
         previous = get_dossier_if_exists(req.dossier_id) or {}
         self.hold = verification_required(previous)
-        self.intent = guessed_kind(req, self.ctx, previous)
+        hint = (
+            workplace_issue(self.msg, self.ctx, previous)
+            if req.task_focus == "auto" and not self.file
+            else ""
+        )
+        self.intent = guessed_kind(req, self.ctx, previous, hint)
+        self.issue_hint = hint if self.intent == "worker" and not self.hold else ""
         self.exit_context = {}
         if (self.intent == "departure" or self.ctx.kind == "departure" and self.intent == "worker") and (
             req.jurisdiction in ("UNSET", previous.get("jurisdiction")) and not self.hold
@@ -334,7 +441,7 @@ class Mission:
         ctx.common_pay = redact(ctx.common_pay, self.vault)
         ctx.pending_pay = redact(ctx.pending_pay, self.vault)
         ctx.docs = {k: redact(s, self.vault) for k, s in ctx.docs.items()}
-        if self.intent == "sign" or ctx.docs or evidence.LABEL.search(self.msg):
+        if self.intent == "sign" or ctx.docs or (not self.issue_hint and evidence.LABEL.search(self.msg)):
             self.region = evidence.ingest(ctx, self.msg, self.file, self.req.file_name, self.vault)
             if self.req.jurisdiction != "UNSET":
                 self.region = (
@@ -418,7 +525,7 @@ class Mission:
                 if scope == "conflict":
                     self.region = "conflict"
                 return
-            if self.intent != "worker" or DOMAIN.search(self.msg) or scope == "conflict":
+            if self.intent != "worker" or self.issue_hint or DOMAIN.search(self.msg) or scope == "conflict":
                 text = case_flow.wording(
                     self.lang,
                     "请先确认实际工作地是香港，还是内地的哪座城市？这次没有引用地区资料或改动案卷。",
@@ -434,7 +541,7 @@ class Mission:
         if self.intent != "sign":
             self.region = scope
         if (
-            case_turn.MESSAGE.search(self.msg)
+            (case_turn.MESSAGE.search(self.msg) and not self.issue_hint)
             or case_turn.RECAP.search(self.msg)
             or case_turn.OTHER.search(self.msg)
             or case_turn.WHAT_IF.search(self.msg)
@@ -443,12 +550,23 @@ class Mission:
         try:
             hit = kb.lookup(kb.active(scope), self.msg, scope, city, req.business_date)
         except (ValueError, OSError, KeyError, TypeError, IndexError):
-            self.knowledge = {"reason": "unavailable"}
-            return
-        if hit.get("topic") == "wages" and not re.search(
-            r"欠|拖|扣|少[发發付]|迟|遲|没|未|無|冇|不[给給付符够发發]|差[价額额]|[发發]了.{0,3}半|讨薪|出糧|unpaid|late|deduct|missing|short|withheld|owe",
-            self.msg,
-            re.IGNORECASE,
+            if not self.issue_hint:
+                self.knowledge = {"reason": "unavailable"}
+                return
+            hit = {
+                "reason": "unavailable",
+                "topic": self.issue_hint,
+                "city": city,
+                "region": scope,
+            }
+        if (
+            hit.get("topic") == "wages"
+            and not self.issue_hint
+            and not re.search(
+                r"欠|拖|扣|少[发發付]|迟|遲|没|未|無|冇|不[给給付符够发發]|差[价額额]|[发發]了.{0,3}半|讨薪|出糧|unpaid|late|deduct|missing|short|withheld|owe",
+                self.msg,
+                re.IGNORECASE,
+            )
         ):
             # Mentioning a salary in a termination case does not assert arrears.
             hit = {"reason": "no_pay_dispute", "version": hit["version"]}
@@ -463,39 +581,87 @@ class Mission:
             and self.intent == "worker"
             and not self.file
             and not previous.get("last_departure_check")
-            and hit.get("topic") in ("", last)
-            and re.search(
-                r"\d|[月日年钱錢元天班]|没有|沒有|冇|至今|是的|never|week|month", self.msg, re.IGNORECASE
+            and self.issue_hint in ("", last)
+            and (
+                issue_detail(last, self.msg)
+                or hit.get("topic") in ("", last)
+                and re.search(
+                    r"\d|[月日年钱錢元天班]|没有|沒有|冇|至今|是的|never|week|month",
+                    self.msg,
+                    re.IGNORECASE,
+                )
             )
         ):
-            follow = case_flow.wording(
-                self.lang,
-                "可以把这次补充和对应的书面记录放在一起。需要我帮你起草一段核对信息，还是继续核对文件？",
-                "可把這次補充與對應的書面紀錄放在一起。需要我起草核對訊息，還是繼續核對文件？",
-                "Keep these details with the relevant written record. Would you like help asking for confirmation or reviewing the document?",
-            )
-            self.local_response = case_flow.plain(req, follow)
+            if last == "change":
+                follow = case_flow.wording(
+                    self.lang,
+                    "把目前的沟通时间、对方原话和原合同条款放在一起。可以这样回复 HR。",
+                    "把溝通日期、對方原話和原合約條款放在一起。可以這樣回覆人事部。",
+                    "Keep the dates and exact wording with your original terms. Here is a reply for HR.",
+                )
+                self.local_response = case_flow.plain(req, follow)
+                self.local_response["action_plan"] = {
+                    "topic": "change",
+                    "mode": "rules",
+                    "lang": self.lang,
+                    "title": case_flow.wording(
+                        self.lang, "书面核对变更", "書面核對變動", "Confirm the changes"
+                    ),
+                    "evidence": case_flow.wording(
+                        self.lang,
+                        "原合同和沟通记录",
+                        "原合約及往來紀錄",
+                        "Contract and messages",
+                    ),
+                    "draft": case_flow.wording(
+                        self.lang,
+                        "请书面列出调整前后的岗位、工作地点、薪酬和拟生效日期，方便我核对后回复。",
+                        "請書面列明調整前後的職位、工作地點、薪酬及擬生效日期，讓我核對後回覆。",
+                        "Please confirm my current and proposed duties, work location, pay and effective date in writing so I can review them before responding.",
+                    ),
+                }
+            else:
+                follow = case_flow.wording(
+                    self.lang,
+                    "可以把这次补充和对应的书面记录放在一起。需要我帮你起草一段核对信息，还是继续核对文件？",
+                    "可把這次補充與對應的書面紀錄放在一起。需要我起草核對訊息，還是繼續核對文件？",
+                    "Keep these details with the relevant written record. Would you like help asking for confirmation or reviewing the document?",
+                )
+                self.local_response = case_flow.plain(req, follow)
             self.local_response["followed_up"] = True
             self.online = False
             return
+        # Keep a concrete pay/change question even if the regional index only
+        # recognised a document mentioned as evidence. Never cite a different topic.
+        if self.issue_hint and hit.get("topic") != self.issue_hint:
+            hit = {
+                "topic": self.issue_hint,
+                "region": scope,
+                "city": city,
+                "reason": "no_source",
+            }
         self.knowledge = hit
         if (
-            "source" in hit
+            ("source" in hit or self.issue_hint)
             and hit["topic"] in kb.QUESTIONS
             and not self.file
             and not req.agent.docs
             and not previous.get("last_departure_check")
             and req.task_focus == "auto"
             and self.intent in ("worker", "sign")
-            and not re.search(
-                r"核算|算一算|工资单|工资条|糧單|合同.{0,8}(?:月薪|工资.{0,3}\d|薪酬)|offer|聘書|HR.{0,8}说|pay ?slip|calculate",
-                self.msg,
-                re.IGNORECASE,
+            and (
+                self.issue_hint
+                or not re.search(
+                    r"核算|算一算|工资单|工资条|糧單|查合同|查合約|入[职職]前|before signing|contract review|合同.{0,8}(?:月薪|工资.{0,3}\d|薪酬)|offer|聘書|HR.{0,8}说|pay ?slip|calculate",
+                    self.msg,
+                    re.IGNORECASE,
+                )
             )
         ):
             self.local_response = case_flow.plain(req, kb.intake(hit, self.lang), "need_more")
             self.local_response["prioritized_questions"] = [self.local_response["assistant_reply"]]
-            self.local_response["tools_invoked"] = ["regional_search"]
+            if self.issue_hint and (scope == "HK" or city):
+                self.local_response.update(jurisdiction=scope, city=city or None)
             self.region = scope
             self.online = False
 
@@ -514,6 +680,8 @@ class Mission:
         if self.local_response.pop("followed_up", False):
             state.update(issue="", issue_city="")
         waiting = self.local_response["status"] == "need_region"
+        if waiting and self.issue_hint:
+            state.update(issue=self.issue_hint, issue_city="", region="UNSET")
         return {
             **self.local_response,
             "agent_report": {
