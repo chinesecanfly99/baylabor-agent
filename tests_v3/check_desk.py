@@ -1,0 +1,335 @@
+"""Offline end-to-end task desk checks, with optional sample downloads."""
+
+import email
+import io
+import os
+import sys
+from email.policy import default
+from pathlib import Path
+from unittest.mock import patch
+from urllib.parse import urlsplit
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+os.environ["PYTHON_DOTENV_DISABLED"] = "1"
+for key in list(os.environ):
+    if key.endswith("API_KEY") or key.startswith("BAYLABOR_MAIL"):
+        os.environ.pop(key, None)
+os.environ["BAYLABOR_MCP_PUBLIC_DIRECTORIES"] = "https://example.org/mcp"
+from docx import Document
+from fastapi.testclient import TestClient
+from playwright.sync_api import sync_playwright
+
+from baylabor.api import app
+
+
+def main():
+    os.environ.pop("BAYLABOR_MCP_PUBLIC_DIRECTORIES", None)
+    out = Path(os.environ["DESK_EXAMPLES"]) if os.getenv("DESK_EXAMPLES") else None
+    with (
+        TestClient(app) as api,
+        sync_playwright() as pw,
+        patch("urllib.request.urlopen", side_effect=AssertionError("Offline only")),
+    ):
+        edge = Path(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe")
+        b = pw.chromium.launch(
+            executable_path=os.environ.get("BROWSER_EXE")
+            or (str(edge) if edge.exists() else None),
+            headless=True,
+        )
+        width = int(os.environ.get("DESK_WIDTH", "390"))
+        p = b.new_page(
+            viewport={"width": width, "height": 844 if width < 700 else 950},
+            locale="zh-CN",
+            has_touch=width < 700,
+            is_mobile=width < 700,
+            service_workers="block",
+        )
+        errors, paths, directory = [], [], []
+        p.on("pageerror", lambda e: errors.append(str(e)))
+        p.on("dialog", lambda dialog: dialog.accept())
+
+        def route(r):
+            url = urlsplit(r.request.url)
+            if url.hostname == "example.org":
+                directory.append(r.request.post_data_json)
+                body = directory[-1]
+                result = (
+                    {"protocolVersion": "2025-06-18"}
+                    if body["method"] == "initialize"
+                    else {
+                        "tools": [
+                            {"name": "test_read"},
+                            {"name": "<script>ignored</script>"},
+                        ]
+                    }
+                )
+                return r.fulfill(
+                    status=200,
+                    json={"id": body.get("id"), "jsonrpc": "2.0", "result": result},
+                    headers={"access-control-allow-origin": "https://test.invalid"},
+                )
+            if url.hostname != "test.invalid":
+                return r.abort()
+            paths.append(url.path)
+            if url.path.endswith("/research"):
+                return r.fulfill(status=503, body="{}", content_type="application/json")
+            a = api.request(
+                r.request.method,
+                url.path,
+                content=r.request.post_data_buffer,
+                headers={
+                    "content-type": r.request.headers.get(
+                        "content-type", "application/json"
+                    )
+                },
+            )
+            if a.status_code >= 400:
+                print(url.path, a.status_code, a.text[:100])
+            r.fulfill(
+                status=a.status_code,
+                body=a.content,
+                content_type=a.headers.get("content-type", "application/json"),
+            )
+
+        p.route("**/*", route)
+        p.set_default_timeout(6500)
+
+        def screen(name):
+            if out:
+                p.screenshot(path=out / (name + ".png"))
+
+        def tab(key):
+            p.click("#deskOther summary")
+            p.click('[data-desk="' + key + '"]')
+            assert p.evaluate(
+                "document.querySelector('#taskDesk').scrollWidth<=document.querySelector('#taskDesk').clientWidth+2"
+            )
+
+        def download(selector, name):
+            with p.expect_download() as event:
+                p.click(selector)
+            if out:
+                event.value.save_as(out / name)
+            return Path(event.value.path()).read_bytes()
+
+        def region(value):
+            with p.expect_response("**/dossiers/region") as changed:
+                if p.is_visible("#compactArea"):
+                    p.select_option("#compactArea", value)
+                else:
+                    p.select_option("#regionSel", "PRC" if value == "深圳" else value)
+            changed.value.finished()
+            p.wait_for_timeout(150)
+
+        def txt(name, data):
+            return {
+                "name": name + ".txt",
+                "mimeType": "text/plain",
+                "buffer": data.encode(),
+            }
+
+        p.goto("https://test.invalid/")
+        try:
+            region("深圳")
+            screen("home")
+            if not p.is_visible("#mySettings"):
+                p.click("#caseHistoryJump")
+            p.click("#mySettings")
+            p.click("#connectionSettings")
+            assert not p.is_visible("#mcpAddress")
+            assert p.locator("#sheet-connections .toolGroup").count() == 3
+            p.click("#mcpSetup summary")
+            p.fill("#mcpAddress", "https://example.org/mcp?key=fake")
+            p.click("#mcpAdd")
+            assert not p.locator("#mcpList button").count()
+            p.fill("#mcpAddress", "https://example.org/mcp")
+            p.click("#mcpAdd")
+            p.locator("#mcpList button").first.click()
+            p.locator("#mcpList").get_by_text("阻止", exact=False).wait_for()
+            screen("connections")
+            assert not directory
+            with patch.dict(
+                os.environ,
+                {"BAYLABOR_MCP_PUBLIC_DIRECTORIES": "https://example.org/mcp"},
+            ):
+                p.locator("#mcpList button").first.click()
+                p.locator("#mcpList").get_by_text("test_read", exact=False).wait_for()
+            assert [x["method"] for x in directory] == [
+                "initialize",
+                "notifications/initialized",
+                "tools/list",
+            ]
+            assert "ignored" not in p.inner_text("#mcpList")
+            print("PASS custom directory opt-in, protocol allowlist, no invocation")
+
+            p.locator("#mcpList button").last.click()
+            p.click("#sheetClose")
+            p.keyboard.press("Escape")
+            if p.get_attribute("#caseHistoryJump", "aria-expanded") == "true":
+                p.click("#caseHistoryJump")
+            assert p.locator("#deskOpen").count() == 0
+            p.fill("#chatInput", "查找仲裁机构")
+            p.click("#btnSend")
+            p.wait_for_selector("#officeLinks a")
+            assert "深圳" in p.inner_text("#officeLinks")
+            p.click("#deskClose")
+            p.fill("#chatInput", "我被ai代替了 我在深圳工作1年怎么办 公司给我n2")
+            p.click("#btnSend")
+            p.wait_for_selector(".deskCard")
+            assert p.locator("[data-suggest]").count() == 1
+            p.click('[data-suggest="plan"]')
+            p.wait_for_selector("#deskPlan")
+            assert not p.is_visible(".deskTabs")
+            assert p.locator(".deskCheck li").count() > 0
+            screen("plan")
+            p.click("#deskOther summary")
+            assert p.locator(".deskTabs section").count() == 3
+            assert p.locator(".deskTabs button").count() == 6
+            assert not p.is_visible("#deskPlan")
+            screen("menu")
+            p.keyboard.press("Escape")
+            assert p.is_visible("#taskDesk") and not p.is_visible(".deskTabs")
+            plan = Document(io.BytesIO(download("#deskPlan", "checklist.docx")))
+            assert "N2" in str([x.text for x in plan.paragraphs])
+            print("PASS checklist", width)
+            assert not p.is_visible("#deskExtend")
+            tab("files")
+            docs = [
+                txt("劳动合同", "2025-11-01 约定月薪10000元"),
+                txt("十月考勤", "2026-10-31 考勤表"),
+                txt("十月工资单", "2026-11-03 工资应发明细"),
+                txt("银行流水", "2026-11-10 流水入账明细"),
+            ]
+            p.set_input_files("#deskFiles", [*docs, docs[0]])
+            p.wait_for_selector(".deskItems li:nth-child(4)")
+            assert p.locator(".deskItems li").count() == 4 and "重复 1" in p.inner_text(
+                "#deskStatus"
+            )
+            assert not any(x.endswith("/extract") for x in paths)
+            for i, (src, why) in enumerate(
+                [
+                    ("双方签署文本", "约定月薪及发放日"),
+                    ("考勤系统导出", "十月出勤日期及班次"),
+                    ("人事部邮件", "十月应发和扣款明细"),
+                    ("银行电子回单", "实际收款金额与日期"),
+                ]
+            ):
+                row = p.locator(".deskItems li").nth(i)
+                row.locator("summary").click()
+                row.locator("input").nth(2).fill(src)
+                row.locator("input").nth(3).fill(why)
+                row.locator("summary").click()
+            p.evaluate("document.querySelector('#taskDesk').scrollTop=0")
+            screen("files")
+            doc = Document(io.BytesIO(download("#deskIndex", "evidence.docx")))
+            assert len(doc.tables[-1].rows) == 5
+            p.click("#deskUse")
+            assert "N2" in p.input_value("#deskFacts")
+            screen("form")
+            p.fill(
+                "#deskRequest",
+                "【虚构演示】请求支付 2026 年 10 月工资差额人民币 3,000 元。计算方式为应付 10,000 元，扣除已付 7,000 元。",
+            )
+            p.fill(
+                "#deskFacts",
+                "2025 年 11 月 1 日入职，约定每月工资 10,000 元，次月 10 日发放（证据 1）。2026 年 10 月正常出勤（证据 2），工资单载明该月应付 10,000 元（证据 3）。11 月 10 日银行记录显示收到 7,000 元（证据 4）。如有其他付款或扣款，请对方提供明细及依据。",
+            )
+            appdoc = Document(
+                io.BytesIO(download("#deskApplication", "application.docx"))
+            )
+            assert "3,000" in str([x.text for x in appdoc.paragraphs])
+            print("PASS evidence, prefill and application")
+            tab("mail")
+            assert not p.is_visible("#mailSend")
+            screen("mail")
+            p.fill("#mailTo", "hr@example.org")
+            p.fill("#mailBody", "您好，请核对十月工资。")
+            p.fill("#mailSubject", "工资核实")
+            p.set_input_files(
+                "#mailFile",
+                {
+                    "name": "模拟.pdf",
+                    "mimeType": "application/pdf",
+                    "buffer": b"%PDF-mock",
+                },
+            )
+            msg = email.message_from_bytes(
+                download("#mailEML", "draft.eml"), policy=default
+            )
+            assert (
+                msg["Subject"] == "工资核实"
+                and msg["X-Unsent"] == "1"
+                and next(msg.iter_attachments()).get_payload(decode=True)
+                == b"%PDF-mock"
+            )
+            tab("reply")
+            p.fill("#mailReply", "HR说只给2N")
+            p.click("#mailAnalyse")
+            assert "基数" in p.inner_text("#mailAdvice")
+            assert not p.is_visible("#mailLoad")
+            assert not p.is_visible("#mailStop")
+            p.click("#mailReminder summary")
+            p.fill("#mailDay", "2027-01-23")
+            cal = download("#mailCalendar", "test.ics")
+            assert b"DTSTART;VALUE=DATE:20270123" in cal and b"example.org" not in cal
+            assert not any(x.endswith("/send") for x in paths)
+            print("PASS EML, attachment and follow-up without sending")
+            tab("files")
+            p.click("#deskClean")
+            many = [txt("=test" + str(n), "工资" + str(n)) for n in range(50)]
+            p.set_input_files("#deskFiles", many)
+            p.wait_for_selector(".deskItems li:nth-child(50)")
+            csv = download("#deskCsv", "bulk.csv").decode("utf-8-sig")
+            assert len(csv.splitlines()) == 51 and "\"'=test" in csv
+            bulk = Document(io.BytesIO(download("#deskIndex", "bulk.docx")))
+            assert len(bulk.tables[-1].rows) == 51
+            p.click("#deskClose")
+            region("HK")
+            assert p.locator("#deskOpen").count() == 0
+            p.fill("#chatInput", "查找仲裁机构")
+            p.click("#btnSend")
+            tab("files")
+            assert p.locator(".deskItems li").count() == 0
+            tab("form")
+            assert (
+                p.input_value("#deskRequest") == ""
+                and p.input_value("#deskFacts") == ""
+            )
+            assert "调停" in p.inner_text("#deskTitle")
+            p.click("#taskDesk .deskFold summary")
+            assert "調停" in p.inner_text(
+                "#officeLinks"
+            ) and "深圳" not in p.inner_text("#officeLinks")
+            p.click("#deskClose")
+            p.evaluate("""() => {
+              const d=activePractice();
+              d.jobMode='offer';
+              d.jobOffer={items:[{currency:'HKD',base:13500,hours:45,rate:69.23}]};
+            }""")
+            with p.expect_download() as result:
+                p.evaluate("jobSheet()")
+            assert "13500" in Path(result.value.path()).read_text(encoding="utf-8-sig")
+            if out:
+                result.value.save_as(out / "career.csv")
+            p.evaluate("""() => {
+               const d=activePractice();d.review={content:{goal:'模拟沟通',gap:'要求原文',plan_b:'暂缓签字'}};
+            }""")
+            with p.expect_download() as result:
+                p.evaluate("exportReview()")
+            assert "模拟沟通" in Path(result.value.path()).read_text(
+                encoding="utf-8-sig"
+            )
+            assert not errors, errors
+            print(
+                "PASS 50 items, CSV literal, Word, region isolation, no browser errors"
+            )
+        except Exception:
+            screen("failed")
+            print(errors, p.locator("body").inner_text()[:290])
+            raise
+        finally:
+            b.close()
+
+
+if __name__ == "__main__":
+    main()

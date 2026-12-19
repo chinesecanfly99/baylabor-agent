@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import json
+from contextvars import ContextVar
 import os
 import sqlite3
 import urllib.error
@@ -22,6 +23,9 @@ from .platform_settings import get_runtime_llm_credentials
 
 load_dotenv()
 
+agent_role = ContextVar("agent_role", default="interaction")
+call_record = ContextVar("call_record", default=None)
+
 
 def resolve_llm_config(tier: str = "flagship") -> dict[str, str] | None:
     """Resolve runtime BYOK UI config first, then SCNet.AI / DeepSeek / OpenAI env vars."""
@@ -31,8 +35,18 @@ def resolve_llm_config(tier: str = "flagship") -> dict[str, str] | None:
                 "model": "deepseek-flash" if tier == "fast" else "deepseek-v4-pro",
                 "api_key": key} if key else None
     if personal_ai.current.get() is not None:
-        return personal_ai.config()  # An expired personal session may never spend a site key.
-    return get_runtime_llm_credentials(tier=tier)
+        cfg = personal_ai.config()
+        if cfg and agent_role.get()=="execution":
+            executor = personal_ai.current.get().link.execution_model
+            if executor and executor!=cfg["model"]:
+                return dict(cfg,model=executor,think=False,custom=False)
+        return cfg  # An expired personal session may never spend a site key.
+    cfg = get_runtime_llm_credentials(tier=tier)
+    if cfg and agent_role.get()=="execution":
+        executor = os.getenv("BAYLABOR_EXECUTION_MODEL","").strip()
+        if executor and personal_ai.valid_selection(cfg["provider"],executor):
+            return dict(cfg,model=executor)
+    return cfg
 
 
 # One transport pool for official origins, no automatic redirects, proxy, auth or cookie jar.
@@ -147,6 +161,9 @@ def call_chat_json(system_prompt: str, user_payload: str, tier: str = "flagship"
             personal_ai.current.get().status = refused
         return None, refused
     started, result, usage = time.monotonic(), "unavailable", {}
+    trace = call_record.get()
+    if trace is not None:
+        trace["model"] = cfg["model"] if personal_ai.valid_selection(cfg["provider"], cfg["model"]) else "custom"
     try:
         payload = {
             "model": cfg["model"],

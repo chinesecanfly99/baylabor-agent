@@ -1,0 +1,90 @@
+/* Keep the answer lightweight. All editing happens in one dialog. */
+.deskCard{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;padding:12px 15px;background:linear-gradient(108deg,#f0f6ff,#f6f5ff);border-radius:18px;margin:14px 0;line-height:1.55}
+.deskNext div{flex:1 1 160px}
+.deskCard button,.deskRow button,#taskDesk button{font:inherit;font-size:14px;cursor:pointer;padding:9px 14px;color:var(--link);background:var(--control);border-radius:18px;border:none;font-weight:550;min-height:44px}
+.deskNext [data-suggest]{background:var(--card);border-radius:22px}
+.deskCard small,#taskDesk small,.deskSources small{display:block;font-size:13px;color:var(--muted);overflow-wrap:anywhere;font-weight:400}
+.deskSources{font-size:14px;margin:12px 0}
+.deskSources summary{cursor:pointer;color:var(--link)}
+.deskSources a{overflow-wrap:anywhere}
+#taskDesk{width:min(600px,94vw);max-height:88dvh;overscroll-behavior:contain;overflow:auto;padding:0;border:1px solid #ffffffbd;border-radius:26px;color:var(--ink);background:var(--card);box-shadow:0 18px 64px #0d284127;line-height:1.6;font-size:15px}
+#taskDesk::backdrop{background:#162c523b;backdrop-filter:blur(6px)}
+#taskDesk *{box-sizing:border-box;min-width:0;max-width:100%}
+#taskDesk [hidden]{display:none!important}
+#taskDesk h2,#taskDesk h3{color:var(--navy);margin:0;line-height:1.4}
+#taskDesk h2{font-size:20px;overflow-wrap:anywhere}
+#taskDesk h3{font-size:16px;margin:8px 0}
+#taskDesk p{margin:6px 0;overflow-wrap:anywhere}
+#taskDesk .deskHead{position:sticky;top:0;z-index:2;padding:16px 26px 14px;background:linear-gradient(115deg,#f0f8ff,#f8f9ff 56%,#f4f2ff);border-bottom:1px solid #e6ecf490}
+#taskDesk header{display:flex;align-items:center;gap:6px}
+#deskOther summary{position:absolute;right:76px;top:16px}
+#taskDesk #deskClose{margin-left:auto}
+#taskDesk h2{max-width:calc(100% - 98px)}
+#taskDesk:has(#deskOther[open]) :is(.deskPage,#deskStatus){display:none}
+#taskDesk:has(#deskOther[open]) .deskHead{position:relative;border-bottom:0;background:linear-gradient(160deg,#edf7ff,white 38%,#f9f8ff)}
+#taskDesk #deskClose,#deskOther summary{display:grid;place-items:center;width:44px;height:44px;flex:none;border-radius:50%;color:var(--copy);background:#ffffffc9;padding:0;line-height:1;list-style:none;font-size:23px}
+#deskOther summary::-webkit-details-marker{display:none}
+#deskOther summary span{font-size:16px;letter-spacing:1px}
+#deskOther[open] summary{color:var(--link);background:var(--selected)}
+#taskDesk .deskTabs{margin-top:14px;padding:1px 0 8px}
+#taskDesk .deskTabs section{display:grid;grid-template-columns:1fr 1fr;gap:7px 10px;margin-top:16px}
+#taskDesk .deskTabs small{grid-column:1/-1;padding-left:4px;letter-spacing:.025em}
+#taskDesk .deskTabs button{padding:9px 6px;color:var(--copy);background:#f0f4faaa;border-radius:16px}
+#taskDesk button[aria-pressed=true]{color:var(--link);background:#e4eeff}
+#taskDesk .deskMain{color:white;background:var(--action);box-shadow:var(--cta-shadow)}
+#taskDesk button:disabled{opacity:.56;cursor:default}
+#taskDesk .deskPage{padding:18px 26px 24px;overflow-wrap:anywhere}
+#taskDesk .deskBox{background:var(--tint);border-radius:15px;padding:12px 14px;margin:11px 0}
+#taskDesk .deskRow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0}
+#taskDesk .deskRow:has(> [hidden]):not(:has(> :not([hidden]))){display:none}
+#taskDesk input:not([type=checkbox]),#taskDesk textarea,#taskDesk select{color:var(--ink);padding:9px 11px;border:1px solid #e5ebf5;background:#f9fbff;border-radius:15px;font:inherit;width:100%;font-weight:400;font-size:16px}
+#taskDesk textarea{resize:vertical;margin-top:5px;min-height:88px;display:block}
+#taskDesk label{display:block;margin-top:14px;font-size:14px;font-weight:550}
+#taskDesk a{color:var(--link);display:block;font-weight:600;text-decoration:underline;text-underline-offset:3px;margin:6px 0}
+#taskDesk .deskRef{padding:12px 0;border-bottom:1px solid var(--divider)}
+#taskDesk .deskCheck,#taskDesk .deskItems{padding:0;list-style:none;margin:8px 0}
+#taskDesk .deskCheck li{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:13px 2px;border-bottom:1px solid #eef1f7}
+#taskDesk .deskCheck span{font-size:12px;color:var(--link);background:#f0f5ff;white-space:nowrap;flex:none;padding:3px 10px;border-radius:18px}
+#taskDesk .deskCheck span.done{color:var(--success);background:var(--success-soft)}
+#taskDesk summary,#sheet-connections summary{cursor:pointer;font-weight:600}
+#taskDesk .deskItems details{border-bottom:1px solid #eef1f7;padding:12px 2px}
+#taskDesk .deskItems small{padding-left:18px;margin-top:2px}
+#taskDesk .deskItems summary::marker,#taskDesk .deskFold summary::marker,#sheet-connections summary::marker{color:#8196b9;font-size:12px}
+#taskDesk .deskCheck b,#taskDesk .deskItems summary{font-weight:550}
+#taskDesk .deskCheck small{margin-top:2px}
+#taskDesk .deskCheck li:last-child{border:0}
+#taskDesk .deskItems input,#taskDesk .deskItems button{margin-top:6px}
+#taskDesk .deskOpt{display:flex;align-items:flex-start;gap:6px;font-size:13px;font-weight:400;color:var(--copy)}
+#taskDesk .deskOpt input{flex:none;accent-color:var(--action);width:16px;height:16px;margin:3px 1px}
+#taskDesk .deskPick{position:relative;display:flex;align-items:center;justify-content:center;gap:6px;background:var(--tint);color:var(--link);border-radius:14px;min-height:50px;overflow:hidden}
+#taskDesk .deskPick span{font-size:20px}
+#taskDesk .deskPick input{position:absolute;inset:0;opacity:0;height:100%;cursor:pointer}
+#taskDesk .deskPick:focus-within{outline:2px solid var(--focus)}
+#taskDesk #deskClean,#taskDesk #mailCopy{background:transparent;color:var(--muted)}
+#taskDesk .deskFold{border-top:1px solid #edf1f7;margin-top:14px}
+#taskDesk .deskFold:first-child{border-top:0;margin-top:0;border-bottom:1px solid var(--divider);padding-bottom:8px}
+#taskDesk .deskFold summary,#sheet-connections summary{color:var(--link);padding:12px 0;font-size:14px}
+#deskStatus:not(:empty){color:var(--link);background:var(--tint);border-radius:10px;padding:7px 11px;font-size:13px;margin-top:8px}
+#taskDesk .deskText{white-space:pre-wrap}
+#taskDesk .deskPage *{scroll-margin-top:165px}
+#sheet-connections input[type=url]{display:block;width:100%;font-size:16px;margin-bottom:10px}
+#sheet-connections .soft{padding:10px 14px;margin-bottom:8px}
+#sheet-connections .toolGroup{margin:10px 0 5px;font-size:13px;color:var(--muted)}
+#sheet-connections #mcpList{overflow-wrap:anywhere}
+.deskCard .deskVacancies{flex-basis:100%;color:var(--link)}
+.deskVacancies summary{cursor:pointer;font-weight:550}
+.deskVacancies small{margin:8px 0}
+#hkJobs{margin:8px 0}
+#hkJobs input{width:100%;margin:8px 0}
+.workflow{padding:8px 0}
+.workflow small{display:block;margin-bottom:4px}
+.workflow b{font-weight:600;color:var(--ink)}
+@media(max-width:570px){
+ #taskDesk{width:100%;max-width:100%;max-height:92dvh;margin:auto 0 0;border-radius:24px 24px 0 0;border:none}
+ #taskDesk .deskHead{padding:16px 20px 14px}
+ #taskDesk .deskPage{padding:16px 20px calc(18px + env(safe-area-inset-bottom))}
+ #taskDesk h2{font-size:18px}
+ #taskDesk button{padding:8px 12px}
+ #taskDesk .deskTabs{padding:0 0 calc(8px + env(safe-area-inset-bottom))}
+ #deskOther summary{right:70px}
+}

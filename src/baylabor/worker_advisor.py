@@ -1065,6 +1065,7 @@ def _compute_hk_departure_rights(
             "currency": "HKD",
             "policy_version": check_policy_freshness("HK", today=ref_dt)["policy_version"],
             "exact_engine_used": False,
+            "hours_only": True,
             "overall_status": overall_st,
             "what_we_can_judge_now": "当前已完成香港「468」逐周连续性合约工时门槛核对（独立工时核对，不涉及离职测算）。",
             "highest_value_missing_item": (unknown_facts[0] if unknown_facts else "同一雇主确认、应计缺勤与对应福利的受雇期门槛"),

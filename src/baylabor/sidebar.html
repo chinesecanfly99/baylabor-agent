@@ -44,10 +44,12 @@
       </div>
       <button class="drawerLink settingLink" onclick="openPersonal('account')"><i data-mark="account"></i><span id="accessLabel"></span></button>
       <button class="drawerLink settingLink" id="modelSettings" onclick="openSettingsPage('model')"><i data-mark="spark"></i><span id="modelSettingsLabel"></span></button>
+      <button class="drawerLink settingLink" id="connectionSettings" onclick="openPersonal('connections')"><i data-mark="settings"></i><span id="connectionLabel"></span></button>
       <button class="drawerLink settingLink" id="tab-privacy" onclick="openSettingsPage('privacy')"><i data-mark="lock"></i><span id="storageLabel"></span></button>
       <button class="drawerLink settingLink" onclick="closePersonal();setDrawer(false);openShare(byId('view-knowledge').classList.contains('show'))"><i data-mark="share"></i><span id="installLabel"></span></button>
       <p id="prefHint" class="sheetNote"></p>
     </section>
+    <section id="sheet-connections" hidden></section>
     <section id="sheet-account" hidden>
       <div class="profileHero"><svg viewBox="0 0 400 400" aria-hidden="true"><use href="#bayMark"/></svg><b id="guestName"></b></div>
       <p id="loginInfo" class="sheetNote"></p>

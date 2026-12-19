@@ -7,6 +7,7 @@ import zipfile
 
 from docx import Document
 
+from . import action_desk
 from .docx_exporter import build_missing_evidence_checklist_docx
 from .worker_guidance import ACTIONS, choose_action
 
@@ -82,4 +83,6 @@ def build_kit(case, lang):
         z.writestr("02-HR-drafts.docx", raw.getvalue())
         if rows:
             z.writestr("03-monthly-pay.csv", data.getvalue().encode("utf-8-sig"))
+        if action_desk.eligible(departure):
+            z.writestr("04-exit-plan.docx", action_desk.render(case, lang or "zh-CN"))
     return pack.getvalue()

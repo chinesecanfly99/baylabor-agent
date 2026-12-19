@@ -212,6 +212,7 @@ function refreshSidebar(){
  text('profileLabel',auth?tr('已登录','已登入','Signed in'):tr('访客','訪客','Guest'));
  text('profileDetail',auth?account:ready?tr('登录账号','登入帳戶','Sign in'):tr('账号与隐私','帳戶與私隱','Account & privacy'));
  text('guestName',byId('profileLabel').textContent);
+ text('connectionLabel',tr('工具与连接','工具與連接','Tools & connections'));
  text('modelSettingsLabel',tr('我的 AI 模型','我的 AI 模型','My AI model'));
  text('settingsBack','‹ '+settings);
  text('accessLabel',account);text('storageLabel',tr('隐私与资料管理','私隱與資料管理','Privacy & data'));
@@ -234,7 +235,7 @@ function refreshSidebar(){
  text('addAlert',tr('为当前对话添加提醒','為目前對話新增提醒','Add a reminder to this chat'));
  text('alertsNote',tr('仅列出当前页面中各对话的提醒，不发送系统通知。','只列出目前頁面內各對話的提醒，不會發送系統通知。','Reminders from chats on this page only. No push notifications.'));
  text('qrDescription',tr('用手机相机或微信扫一扫，直接打开所选功能。只传递公开网址，不带对话、文件或登录状态。','用手機相機或微信掃碼開啟功能。只包含公開網址，不含對話、檔案或登入狀態。','Scan with your camera or WeChat to open this tool. No conversations, files or sign-in data are included.'));
- if(sheetKind)text('sheetTitle',({settings,qr,account,alerts})[sheetKind]);
+ if(sheetKind)text('sheetTitle',({settings,qr,account,alerts,connections:byId('connectionLabel').textContent})[sheetKind]);
  refreshAlerts();
 }
 function alertRows(){
@@ -258,7 +259,10 @@ function refreshAlerts(){
   del.className='roundAction';del.innerHTML=stroke('trash');
   del.setAttribute('aria-label',tr('删除提醒','刪除提醒','Remove reminder')+' '+item.title);
   del.onclick=async()=>{del.disabled=true;try{await removeReminder(item.reminder_id,d)}finally{del.disabled=false}};
-  row.append(b,del);box.append(row);
+  const cal=document.createElement('button');cal.className='soft';cal.textContent=tr('存日历','存日曆','Calendar');
+  cal.title=tr('仅导出日期，标题为核对资料','只匯出日期，標題為核對資料','Export day using a private generic title');
+  cal.onclick=()=>connections.calendar(item.due_date,'check',cal);
+  row.append(b,cal,del);box.append(row);
  }
 }
 function showReminderForm(show){
@@ -308,6 +312,7 @@ function openPersonal(which){
  for(const part of modal.querySelectorAll('section'))part.hidden=part.id!=='sheet-'+which;
  refreshSidebar();
  if(which==='account')accountUI.show();else accountUI.reset();
+ if(which==='connections')connections.draw();
  if(which==='qr')setupQr();
  if(which==='alerts')showReminderForm(false);
  if(!modal.open)modal.showModal();

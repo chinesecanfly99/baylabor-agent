@@ -2,6 +2,61 @@ function openJobs(mode){
  const d=activePractice();if(mode&&!d.jobBusy)d.jobMode=mode;
  switchTab('tools');selectStudio(true);drawJobs(d);
 }
+function jobPortals(d){
+ const hk=d.jurisdiction==='HK',cn=d.jurisdiction==='PRC';
+ if(!hk&&!cn)return '<p>'+tr('先选择工作地区，再查岗位、企业登记和工资统计。','請先選工作地區，再查職位、公司登記及工資統計。','Choose a work region to check jobs, employers and earnings.')+'</p>';
+ const links=hk?[
+  ['https://www.jobs.gov.hk/',tr('香港 · 劳工处','香港 · 勞工處','Labour Department')],
+  ['https://www.cr.gov.hk/tc/electronic/e-servicesportal/faq/e-search.htm',tr('公司注册处 · 查册说明','公司註冊處 · 查冊說明','Companies Registry · Search guide')],
+  ['https://www.censtatd.gov.hk/sc/web_table.html?id=210-06316A',tr('政府统计处 · 行业月收入中位数','政府統計處 · 行業月收入中位數','C&SD · Median monthly earnings by industry')],
+  ['https://www.labour.gov.hk/tc/erb/smw_cal/smw_cal.html',tr('最低工资参考计算机','最低工資參考計算機','Minimum wage calculator')]
+ ]:[
+  ['https://www.jobonline.cn/',tr('内地 · 就业在线','內地 · 就業在線','Mainland · Job Online')],
+  ['https://www.gsxt.gov.cn/',tr('国家企业信用信息公示系统','國家企業信用信息公示系統','Enterprise Credit Information Publicity System')],
+  ['https://www.stats.gov.cn/sj/zxfb/202605/t20260515_1963707.html',tr('国家统计局 · 2025 城镇单位年平均工资','國家統計局 · 2025 城鎮單位年平均工資','NBS · 2025 urban unit average annual wages')]
+ ];
+ if(cn&&d.city==='深圳')links.push(['https://hrss.sz.gov.cn/szksy/zpxd/mindex.html',tr('深圳市考试院 · 招聘公告','深圳市考試院 · 招聘公告','Shenzhen · Public vacancies')]);
+ return '<div class="deskCard"><details class="deskVacancies"><summary>'+tr('核实岗位与雇主','核實職位及僱主','Check vacancies and employers')+'</summary><small>'+
+  tr('对照签约主体、职位和截止日期。统计口径各异，不能直接当作个人工资。以下链接不会附带简历。','核對簽約主體、職位和截止日。統計數字不能直接用作個人工資。連結不會附帶履歷。','Check the employer and deadline. Aggregate earnings are not personal entitlements. Links do not include your CV.')+'</small>'+
+  links.map(([url,name])=>'<p><a rel="noopener noreferrer" target="_blank" href="'+url+'">'+name+' ↗</a></p>').join('')+
+  (hk?'<button onclick="checkVacancies(this)">'+tr('查香港政府职位','查香港政府職位','Check government vacancies')+'</button><div id="hkJobs"></div>':'')+'</details>'+
+  '<button onclick="taskDesk.open(\'mail\',\'resume\')">'+tr('准备投递邮件','準備應徵電郵','Draft application email')+'</button>'+
+  '<button onclick="jobSheet()">'+tr('下载求职跟进表','下載求職跟進表','Save job tracker')+'</button></div>';
+}
+async function checkVacancies(button){
+ const d=activePractice(),area=byId('hkJobs');
+ if(d.jurisdiction!=='HK'||!area)return;
+ button.disabled=true;
+ area.textContent=tr('正在查询…','正在查詢…','Checking…');
+ try{
+  const r=await workerFetch('/api/v3/worker/desk/hk-jobs?lang='+(currentLang==='en'?'en':'tc'),{signal:AbortSignal.timeout(7000)});
+  const data=await r.json();
+  if(!caseIsActive(d)||!area.isConnected||d.jurisdiction!=='HK')return;
+  if(!r.ok||data.state!=='ok')throw Error();
+  area.innerHTML='<small>'+tr('香港公务员事务局 · 仅政府职位，以原文为准。请核对资格和申请途径。','香港公務員事務局 · 只列政府職位，請核對原文、資格及申請途徑。','Civil Service Bureau · government vacancies only. Verify eligibility and how to apply.')+' '+esc(data.as_of)+'</small>';
+  const q=document.createElement('input'),rows=document.createElement('div');
+  q.placeholder=tr('按职位或部门筛选','按職位或部門篩選','Filter by job or department');
+  q.setAttribute('aria-label',q.placeholder);q.className='inp';area.append(q,rows);
+  const norm=s=>s.toLowerCase().replace(/[职员务理药师计机护书级习医术资导处门]/g,c=>'職員務理藥師計機護書級習醫術資導處門'['职员务理药师计机护书级习医术资导处门'.indexOf(c)]);
+  q.oninput=()=>{
+   const list=data.jobs.filter(x=>norm(x.title+x.org).includes(norm(q.value.trim())));
+   rows.innerHTML='<small>'+list.length+tr(' 条 · 最多预览 10 条',' 項 · 最多顯示 10 項',' results · first 10 shown')+'</small>'+
+    list.slice(0,10).map(x=>'<p><a target="_blank" rel="noopener noreferrer" href="'+esc(x.url)+'">'+esc(x.title)+' ↗</a> · '+esc(x.org)+'<small>'+esc(x.pay)+'<br>'+tr('截止','截止','Closing')+' '+esc(x.end||'—')+'</small></p>').join('');
+  };q.oninput();
+ }catch{area.textContent=tr('未取得最新职位，请改查官方入口。','未能取得最新職位，請到官方網站查詢。','No fresh feed. Check the official portal.')}
+ finally{button.disabled=false}
+}
+function jobSheet(){
+ const d=activePractice(),offer=d.jobMode==='offer',r=offer?d.jobOffer:d.jobResume;
+ if(!r||r.engine==='pending')return;
+ const labels=offer?tr(['方案','币种','月薪','周工时','参考时薪'],['方案','幣別','月薪','週工時','參考時薪'],['Offer','Currency','Monthly','Hours/week','Hourly estimate']):
+    tr(['方向','简历线索','下一步'],['方向','履歷線索','下一步'],['Track','Evidence','Next']);
+ const tracks=jobTrack();
+ const rows=offer?r.items.map((x,i)=>['AB'[i]||String(i+1),x.currency,x.base,x.hours,x.rate]):
+  [...new Set([...r.choices.map(c=>c.track),...Object.keys(r.signals)])].slice(0,3).map(k=>[tracks[k][0],r.signals[k].join(' · '),r.choices.find(c=>c.track===k)?.exercise||tracks[k][1]]);
+ const extra=tr(['签约单位','岗位原文链接','截止日期','投递日期','回复','下一步日期'],['簽約公司','職位原文連結','截止日','申請日','回覆','下次跟進'],['Employer','Job URL','Deadline','Applied','Reply','Next date']);
+ taskDesk.table([[...labels,...extra],...rows.map(row=>[...row,...extra.map(()=>'')])],'BayLabor-career.csv');
+}
 function jobTrack(){
  return {
  cloud:[tr('云服务 · 软件开发','雲端服務 · 軟件開發','Cloud · Software development'),tr('用可运行的项目展示接口、测试和部署。','用可執行專案展示介面、測試及部署。','Show a working service, tests and deployment.'),'https://career.huawei.com/cn/job-details?advertisementId=36395',tr('华为 · 云服务开发（应届生）','華為 · 雲服務開發（應屆生）','Huawei · Graduate cloud developer')],
@@ -44,7 +99,7 @@ function drawJobs(d){
  byId('jobFocus').value=d.jobFocus||'balanced';
  if(!viewing){summary.textContent=busy?tr('正在看材料…','正在閱讀…','Reading…'):d.jobError||'';return}
  const notice=report.partial?tr('只分析了提取到的前 12,000 字。','只分析首 12,000 字。','Only the first 12,000 characters were used.'):'';
- summary.innerHTML='<div class="reportNav"><button '+(pending?'disabled':'')+' onclick="editJob()">← '+tr('换一份','換一份','Back')+'</button><span>'+(pending?tr('基础核对已完成 · AI 正在分析…','基本核對完成 · AI 分析中…','Initial results · AI is reviewing…'):report.example?tr('示例分析','例子分析','Example'):report.engine==='live'?tr('小湾 · AI 分析','小灣 · AI 分析','AI analysis'):report.engine==='fallback'?tr('AI 未返回可核实的分析 · 已用基础核对','AI 未有可核實分析 · 基本核對','AI unavailable · Basic review'):tr('小湾 · 基础核对','小灣 · 基本核對','Basic review'))+'</span></div><small>'+notice+'</small>'+(offer?offerInsights(report,d):resumeInsights(report))+forumLink('career',tr('去论坛聊选岗','到論壇聊選職','Discuss career choices'));
+ summary.innerHTML='<div class="reportNav"><button '+(pending?'disabled':'')+' onclick="editJob()">← '+tr('换一份','換一份','Back')+'</button><span>'+(pending?tr('基础核对已完成 · AI 正在分析…','基本核對完成 · AI 分析中…','Initial results · AI is reviewing…'):report.example?tr('示例分析','例子分析','Example'):report.engine==='live'?tr('小湾 · AI 分析','小灣 · AI 分析','AI analysis'):report.engine==='fallback'?tr('AI 未返回可核实的分析 · 已用基础核对','AI 未有可核實分析 · 基本核對','AI unavailable · Basic review'):tr('小湾 · 基础核对','小灣 · 基本核對','Basic review'))+'</span></div><small>'+notice+'</small>'+(offer?offerInsights(report,d):resumeInsights(report))+jobPortals(d)+forumLink('career',tr('去论坛聊选岗','到論壇聊選職','Discuss career choices'));
 }
 function editJob(){const d=activePractice();if(d.jobBusy)return;d[d.jobMode==='offer'?'jobOffer':'jobResume']=null;drawJobs(d);window.scrollTo(0,0)}
 function switchJobs(){

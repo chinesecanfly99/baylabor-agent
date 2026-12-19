@@ -3,6 +3,7 @@ const bayAgent=(()=>{
  const prefix=()=>'bay.agent.1.'+spaceTag+'.';
  const skillsKey=()=>'bay.skills.1.'+spaceTag;
  const names=()=>({
+  exit_sheet:tr('生成离职核对单','整理離職核對單','Build exit checklist'),
   brief:tr('准备签前面谈','準備簽署前面談','Prepare for HR'),rewrite:tr('重写询问稿','重寫查詢稿','Rebuild draft'),
   recall:tr('恢复本案进度','恢復個案進度','Resume case'),
   worker:tr('明确目标','釐清目標','Clarify goal'),sign:tr('签约前核对','簽署前核對','Before signing'),
@@ -57,11 +58,19 @@ const bayAgent=(()=>{
   target.replaceChildren(line,detail);
  }
  function trace(a){
+  const f=a.workflow;
+  const detail=f?'<div class="workflow">'+[
+   [tr('感知交互','感知互動','Input'),f.intake==='file'?tr('已提取材料','已提取資料','Extracted text'):tr('文字','文字','Text')],
+   [tr('推理规划','推理規劃','Planning'),f.plans?tr('采纳模型动作','採用模型動作','Model actions')+' × '+f.plans:tr('程序规则','程式規則','Rules')],
+   [tr('记忆','記憶','Memory'),tr('前文轮次','之前回合','Prior turns')+' '+f.prior_turns+' · '+tr('偏好工具记录','偏好工具記錄','Tool history')+' '+f.preference_records],
+   [tr('工具调度','工具調度','Dispatch'),f.operations+tr(' 次操作',' 次操作',' actions')+' · '+tr('本轮处理','本輪處理','Turn')+' '+f.elapsed_ms+' ms']
+  ].map(([k,v])=>'<small><b>'+k+'</b>　'+esc(v)+'</small>').join('')+'</div>':'';
   const n=names(),who={guard:tr('程序','程式','Check'),rules:tr('规则','規則','Rule'),model:tr('模型','模型','Model')};
   const status={unclear:tr('补足待确认条件','補充待確認條件','Clarify open terms'),wrong_priority:tr('恢复首要问题','恢復首要問題','Restore priority'),unsupported:tr('去除无依据内容','移除無依據內容','Remove unsupported text'),template:tr('措辞未通过，改用模板','措辭未通過，改用範本','Wording rejected, template used'),conflict:tr('发现冲突','發現衝突','Conflict'),empty:tr('未找到匹配项','未有相符資料','No match'),retry:tr('未通过，重新规划','未通過，重新規劃','Failed, replan'),
    failed:tr('已停止重试','已停止重試','Stopped retrying'),partial:tr('部分未完成','部分未完成','Partial'),blocked:tr('已拦截','已攔截','Blocked'),
    missing:tr('资料不足','資料不足','Missing data'),budget:tr('已到调用上限','已達呼叫上限','Limit reached'),invalid:tr('拒绝无效动作','拒絕無效動作','Rejected invalid action'),unavailable:tr('不可用','無法使用','Unavailable')};
-  return '<details class="bayTrace"><summary>'+tr('查看执行记录','查看執行記錄','Activity')+' · '+a.events.length+'</summary><ol>'+a.events.map(e=>
+  const roles=(a.model_steps||[]).map(step=>'<small>'+esc(step.role==='execution'?tr('执行','執行','Execution'):tr('交互','互動','Conversation'))+' · '+esc(step.model||'—')+' · '+step.ms+' ms'+(step.status==='accepted'?'':tr(' · 未采用',' · 未採用',' · Not used'))+'</small>').join('<br>');
+  return '<details class="bayTrace"><summary>'+tr('查看执行记录','查看執行記錄','Activity')+' · '+a.events.length+'</summary>'+detail+roles+'<ol>'+a.events.map(e=>
    '<li><small>'+who[e.by]+(e.requested_by==='model'?tr(' · 模型要求修订',' · 模型要求修訂',' · Model requested edit'):'')+(e.phase==='review'?tr('复核','覆核',' review'):'')+'</small> '+(e.instead_of?'<s>'+esc(n[e.instead_of])+'</s> → ':'')+esc(n[e.tool])+(status[e.status]?' · '+status[e.status]:'')+
    (e.revised_from?'<div>'+tr('调整计划','調整計劃','Revised plan')+' · <s>'+esc(n[e.revised_from])+'</s> → '+esc(n[e.then[0]])+'</div>':'')+
    (e.then?.length?'<div>'+tr('预计下一步','預計下一步','Plan')+' · '+e.then.map(k=>esc(n[k])).join(' → ')+'</div>':'')+'</li>').join('')+'</ol></details>'
@@ -169,7 +178,7 @@ const bayAgent=(()=>{
   for(const x of section.querySelectorAll('.bayGap,.bayDraft b,.bayDraft blockquote,.bayBrief h3,.bayBrief p,.bayBrief small,.bayBrief strong'))content.push('',x.textContent);
   const link=document.createElement('a');
   link.href=URL.createObjectURL(new Blob(['\ufeff'+content.join('\r\n')],{type:'text/plain;charset=utf-8'}));
-  link.download='BayLabor-HR.txt';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+  link.download=a.brief?'BayLabor-HR.txt':'BayLabor-signing.txt';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
  }
  function render(a,latest){
   const n=names(),msg=a.drafts?.[currentLang],p=a.practice;
@@ -191,6 +200,7 @@ const bayAgent=(()=>{
    output+=a.career.items.map((x,i)=>'<p><b>'+('AB'[i])+'</b> · '+esc([x.base?x.currency+' '+x.base:'',x.hours?x.hours+' h/w':'',x.rate?x.rate+' / h':'',...x.work,...x.benefits].filter(Boolean).join(' · ')||tr('资料不足','資料不足','Incomplete'))+'</p>').join('');
    if(latest)output+='<button class="soft" onclick="openJobs(\'offer\')">'+tr('看完整对比','查看完整比較','Full comparison')+' →</button>';
   }
+  if(a.legal_sources?.length)output+=taskDesk.sources(a);
   if(a.advice?.language===currentLang)output+='<p>'+esc(a.advice.text)+'</p>';
   output+=gaps(a);
   if(latest&&a.missing.includes('pay_source')&&a.state.pending_pay&&a.state.pending_pay!=='…'){
@@ -202,7 +212,9 @@ const bayAgent=(()=>{
   if(latest&&a.kind==='sign'&&msg&&!a.brief&&a.items.length){
    output+='<button class="bayJump" data-bay="prepare">'+tr('准备和 HR 面谈','準備與 HR 面談','Prepare for a meeting with HR')+' →</button>';
   }
-  if(latest)output+=briefing(a);
+  if(latest&&a.kind==='sign'&&a.items.length&&!a.brief&&!a.missing.includes('blocked'))
+   output+='<button class="bayJump" data-bay="export">'+tr('下载签约核对单 · TXT','下載簽約核對單 · TXT','Save signing checklist · TXT')+'</button>';
+  if(latest)output+=briefing(a)+taskDesk.card(a);
   if(p)output+='<div class="bayDraft"><b>'+tr('模拟对话','模擬對話','Rehearsal')+'</b><blockquote>'+esc(p.speech)+'</blockquote><p>'+esc(p.content.tip)+'</p><button class="soft" data-bay="practice">'+tr('继续演练','繼續演練','Practise')+' →</button></div>';
   return output+'</section>';
  }
@@ -222,8 +234,8 @@ const bayAgent=(()=>{
     sendWorkerConsult({message:tr('按这份核对结果准备签前面谈','按這份核對結果準備簽前面談','Prepare a meeting brief using these findings'),task_focus:'contract',agent:d.mission});
     return;
    }
-   if(!a.brief)return;
    if(b.dataset.bay==='export'){downloadBrief(b.closest('.bayRun'),a);return}
+   if(!a.brief)return;
    const issue=a.items.find(x=>x.topic===a.brief.topic),scenario=a.brief.scenarios[Number(b.dataset.item)];
    beginDrill(issue,{agent:true,style:scenario.style},a.drafts[currentLang].slice(0,240));
    return;

@@ -358,9 +358,16 @@ function renderReview(d){
   <dl>${Object.entries(reviewFields()).map(([k,v])=>'<div><dt>'+v+'</dt><dd>'+esc(r.content[k])+'</dd></div>').join('')}</dl>
   ${forumLink('coach',tr('到论坛交流谈判经验','到論壇交流談判經驗','Discuss negotiation'))}<div class="recapActions"><button onclick="speakReply(activePractice().review,true)">${glyph('sound')}${tr('听重点','聽重點','Listen')}</button>
   <button onclick="copyReview()">${tr('复制复盘','複製重溫','Copy review')}</button>
+  <button onclick="exportReview()">${tr('下载谈判准备表','下載談判準備表','Download prep sheet')}</button>
   <button onclick="continuePractice()">${tr('再练一句','再練一句','Practice again')}</button>
   ${hasProvider&&r.mode!=='live'&&r.mode!=='verify'&&!d.isSampleDemo&&!d.drill?.sample?'<button onclick="aiReview()">'+tr('AI 深入复盘','AI 深入重溫','AI review')+'</button>':''}</div>`;
  if(d.drill&&r.mode!=='verify')out.insertAdjacentHTML('beforeend',drillRecap(d,r));
+}
+function exportReview(){
+ const review=activePractice().review;
+ if(!review)return;
+ taskDesk.table([tr(['复盘项目','演练记录','实际回复（自填）'],['重溫項目','演練紀錄','實際回覆（自填）'],['Topic','Rehearsal','Actual response']),
+  ...Object.entries(reviewFields()).map(([key,label])=>[label,review.content[key]||'',''])],'BayLabor-practice.csv');
 }
 function continuePractice(){
  stopSpeaking();

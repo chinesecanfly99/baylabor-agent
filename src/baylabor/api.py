@@ -85,6 +85,11 @@ from .ui_html import CONSOLE_HTML
 from .war_room import run_three_agent_war_room
 from . import admin, accounts, personal_ai
 from .agent import run_agent
+from .action_desk import router as desk_router
+from .desk_jobs import router as jobs_router
+from . import deliverable_mcp
+from .desk_research import router as research_router
+from .desk_mail import router as mail_router
 from .case_kit import build_kit
 from .worker_guidance import guided_consult, guided_paycheck, follow_up
 from .worker_archive import (
@@ -146,6 +151,42 @@ app.include_router(promises_router)
 app.include_router(news_router)
 app.include_router(community_router)
 app.include_router(career_router)
+app.include_router(desk_router)
+app.include_router(jobs_router)
+
+
+@app.post("/api/v3/worker/desk/index")
+async def build_index(req: deliverable_mcp.IndexRequest):
+    from fastapi.responses import Response
+    try:
+        data = await deliverable_mcp.build(req)
+    except Exception:
+        # Pure function. Safe to retry locally, without a remote document service.
+        document = await asyncio.to_thread(deliverable_mcp.index_document, req)
+        document.headers["X-BayLabor-Builder"] = "local-fallback"
+        return document
+    return Response(data, media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    headers={"Content-Disposition":'attachment; filename="BayLabor-evidence.docx"',
+                             "X-BayLabor-Builder":"local-mcp"})
+
+
+@app.post("/api/v3/worker/desk/calendar")
+async def build_calendar(req: deliverable_mcp.FollowUp):
+    from fastapi.responses import Response
+    try:
+        raw = await deliverable_mcp.build(req)
+        builder = "local-mcp"
+    except Exception:
+        raw = deliverable_mcp.render_calendar(req)["ics"].encode()
+        builder = "local-fallback"
+    return Response(raw, media_type="text/calendar", headers={
+        "Content-Disposition": 'attachment; filename="BayLabor.ics"',
+        "X-BayLabor-Builder": builder,
+    })
+
+
+app.include_router(research_router)
+app.include_router(mail_router)
 _PUBLIC = Path(__file__).resolve().with_name("web")
 app.mount("/app", StaticFiles(directory=_PUBLIC), name="public_assets")
 
@@ -186,6 +227,17 @@ async def security_and_rate_limit_middleware(request: Request, call_next):
     if request.url.path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store, max-age=0"
     return response
+
+
+from fastapi.exceptions import RequestValidationError
+from fastapi.exception_handlers import request_validation_exception_handler
+
+
+@app.exception_handler(RequestValidationError)
+async def private_validation_error(request: Request, exc: RequestValidationError):
+    if request.url.path.startswith(("/api/v3/worker/desk/", "/api/v2/mcp/")):
+        return JSONResponse(status_code=422, content={"detail":"invalid_input"})
+    return await request_validation_exception_handler(request, exc)
 
 
 @app.exception_handler(Exception)
@@ -749,12 +801,12 @@ async def api_list_mcp_tools() -> dict[str, Any]:
 async def api_call_mcp_tool(payload: MCPCallRequest) -> dict[str, Any]:
     entry = MCP_TOOL_REGISTRY.get(payload.tool_name)
     if not entry:
-        raise HTTPException(status_code=404, detail=f"Unknown MCP tool: {payload.tool_name}")
+        raise HTTPException(status_code=404, detail="Unknown MCP tool")
     try:
         result = await asyncio.to_thread(entry["fn"], **payload.arguments)
         return {"tool_name": payload.tool_name, "ok": True, "result": result}
-    except TypeError as exc:
-        raise HTTPException(status_code=400, detail=f"Invalid tool arguments: {exc}")
+    except (TypeError, ValueError, KeyError):
+        raise HTTPException(status_code=400, detail="Invalid tool arguments") from None
 
 
 # ==================== Agent-Native Supervisor & Pre-Payroll Compliance Firewall ====================

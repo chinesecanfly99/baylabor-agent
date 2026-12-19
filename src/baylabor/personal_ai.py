@@ -47,6 +47,7 @@ class Connection:
     sealed: bytes
     think: bool = False
     custom: bool = False
+    execution_model: str = ""
 
 
 @dataclass(repr=False)
@@ -170,18 +171,27 @@ async def connect(req: Request):
         return failure("scope",403)
     if len(_links)>=2048 or sum(v.owner==ops.owner.get() for v in _links.values())>=5:
         return failure("busy",429)
+    execution = req.headers.get("x-baylabor-executor","")
+    if execution and not valid_selection(cfg["provider"], execution):
+        return failure("invalid")
     from .llm_router import verify_personal
+    checks = [cfg]
+    if execution and execution != cfg["model"]:
+        checks.append(dict(cfg,model=execution,think=False,custom=False))
     try:
-        status = await asyncio.wait_for(asyncio.to_thread(verify_personal, cfg), 8)
+        statuses = await asyncio.wait_for(asyncio.gather(
+            *(asyncio.to_thread(verify_personal, item) for item in checks)), 8)
+        status = next((s for s in statuses if s!="ok"),"ok")
     except TimeoutError:
         return failure("timeout", 504)
     if status != "ok":
         return failure(status, 422)
     handle = secrets.token_urlsafe(32)
     link = Connection(ops.owner.get(), time.monotonic()+LIFE, cfg["provider"], cfg["model"],
-                      _box.encrypt(cfg["api_key"].encode()), cfg["think"], cfg["custom"])
+                      _box.encrypt(cfg["api_key"].encode()), cfg["think"], cfg["custom"], execution)
     _remember(_links, hashlib.sha256(handle.encode()).hexdigest(), link, LIFE)
-    return {"handle":handle, "seconds":LIFE, "model":link.model, "think":link.think}
+    return {"handle":handle, "seconds":LIFE, "model":link.model, "think":link.think,
+            "executor":execution or link.model}
 
 
 @router.post("/disconnect")

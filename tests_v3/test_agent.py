@@ -458,7 +458,12 @@ def test_agent_stream_matches_json_and_keeps_drafts_private(client):
     assert "no-store" in result.headers["cache-control"]
     frames = [json.loads(line) for line in result.iter_lines()]
     assert frames[0] == {"type": "start", "kind": "sign"}
-    assert frames[-1] == {"type": "result", "data": plain.json()}
+    expected = {"type": "result", "data": plain.json()}
+    # Independent runs can take different amounts of time. Compare every other field.
+    for frame in (expected, frames[-1]):
+        elapsed = frame["data"]["agent_report"]["workflow"].pop("elapsed_ms")
+        assert type(elapsed) is int and elapsed >= 0
+    assert frames[-1] == expected
     assert frames[-2]["event"]["tool"] == "review"
     steps = [e["event"]["tool"] for e in frames if e["type"] == "step"]
     assert steps == path(plain.json()["agent_report"]) and "brief" in steps

@@ -287,3 +287,34 @@ def test_custom_id_validation_and_unsupported_model(rig,monkeypatch):
     r = connect(c,seal(c,key,"deepseek","new-model",False,True))
     assert r.status_code == 422 and r.json()["detail"] == "model"
     assert calls == ["https://api.deepseek.com/chat/completions"] and not personal_ai._links
+
+
+def test_dual_model_routing_is_session_scoped(rig,monkeypatch):
+    c,calls,_=rig
+    key="sk-"+secrets.token_hex(16)
+    def start(model):
+        return c.post(P+"connect",content=seal(c,key,"deepseek","deepseek-flash"),
+                      headers={**SPACE,"Content-Type":"text/plain","X-BayLabor-Executor":model})
+    assert start("https://other.invalid").status_code==400 and not calls
+    link=start("deepseek-v4-pro").json()
+    assert {r[2]["model"] for r in calls}=={"deepseek-v4-pro","deepseek-flash"}
+    observed=[]
+    def model(prompt,payload,tier,timeout):
+        role=llm_router.agent_role.get()
+        cfg=llm_router.resolve_llm_config(tier)
+        observed.append((role,cfg["model"]))
+        assert cfg["api_key"]==key
+        assert "Execution role" in prompt if role=="execution" else "Conversation role" in prompt
+        if len(observed)==1:return {"tool":"departure"},"live"
+        if len(observed)==2:return {"tool":"draft"},"live"
+        return {"tool":"ask","suggest":"form"},"live"
+    monkeypatch.setattr(llm_router,"call_chat_json",model)
+    data={"message":"我在深圳工作一年，公司提出离职，给我N2","city":"深圳","jurisdiction":"PRC",
+          "dossier_id":"dual","agent":{},"use_live_llm":True}
+    res=c.post(W+"consult",headers={"X-BayLabor-Model":link["handle"]},json=data)
+    assert res.status_code==200 and key not in res.text
+    report=res.json()["agent_report"]
+    assert ("interaction","deepseek-flash") in observed and ("execution","deepseek-v4-pro") in observed
+    assert len(observed)==report["model_calls"]<=6
+    assert report["suggestion"]["key"]=="plan"
+    assert llm_router.agent_role.get()=="interaction"

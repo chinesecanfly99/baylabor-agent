@@ -21,6 +21,7 @@ import hashlib
 import json
 from pathlib import Path
 from .model_catalog import CATALOG, DEEPSEEK_VERSIONS
+from .directory_policy import with_directories
 from .ui_i18n import UI_I18N_JS
 
 _CONSOLE_HTML_TEMPLATE = r"""<!doctype html>
@@ -216,6 +217,7 @@ __PRACTICE_CSS__
 __SIGNING_CSS__
 __CROSS_CSS__
 __AGENT_CSS__
+__DESK_CSS__
 __PERSONAL_CSS__
 </style>
 </head>
@@ -332,7 +334,7 @@ __SIDEBAR_HTML__
           </select>
         </div>
 
-        <dialog id="bayEditor"></dialog>
+        <dialog id="bayEditor"></dialog><dialog id="taskDesk" aria-labelledby="deskTitle"></dialog>
         <div id="caseBanner" hidden></div>
         <div class="chat-feed" id="chatFeed" aria-live="polite"></div>
         <div id="working" role="status" hidden></div>
@@ -1049,6 +1051,7 @@ async function removeChat(d){
   if(!bayAgent.forget(d)||!forgetText(d))return;
   const id=d.dossier_id,wasActive=caseIsActive(d);
   resetPractice(d);
+  taskDesk.clear(d);
   delete localDossiers[id];
   if(wasActive){
     let next=Object.values(localDossiers).sort((a,b)=>(b.lastVisit||0)-(a.lastVisit||0))[0];
@@ -1092,6 +1095,7 @@ async function syncDossierRegionToServer(juris, city, silentMsg){
   const hadResults = d.lastMeta || d.cards.length || d.lastPaycheckObj ||
     Object.keys(d.paychecks).length || d.messages.some(m => m.agent && !m.stale);
   if(d.jurisdiction!==juris || changed){
+    if(changed)taskDesk.clear(d);
     if(d.mission)d.mission.region="UNSET";
     d.agentEpoch=(d.agentEpoch||0)+1;
     bayAgent.expireDrill(d);
@@ -1319,6 +1323,7 @@ async function sendWorkerConsult(opts){
   if(/sk-[a-z0-9_-]{12,}/i.test(msg)){
     showToast(tr("请从消息中移除密钥，使用「连接模型」填写。","請從訊息移除密鑰，使用「連接模型」填寫。","Remove the key from your message and use Connect model."));return;
   }
+  if(!opts&&!pendingFile&&taskDesk.route(msg))return;
   const focus = o.task_focus || document.getElementById("taskFocusSel").value;
   if(!navigator.onLine){
     showToast(tr("暂时离线，草稿还在。","暫時離線，草稿仍然保留。","Offline. Your draft is still here."));return;
@@ -2391,7 +2396,7 @@ async function clearAllPersonalData(){
         if(key.startsWith(transcriptPrefix())||key===crossPrefKey())localStorage.removeItem(key);
       }
     }catch{localOk=false}
-    items.forEach(d=>{resetPractice(d);delete localDossiers[d.dossier_id]});
+    items.forEach(d=>{taskDesk.clear(d);resetPractice(d);delete localDossiers[d.dossier_id]});
     createNewDossier(freshCaseId());
     const r=await workerFetch("/api/v3/worker/dossiers",{method:"DELETE"});
     const result=r.ok?await r.json().catch(()=>null):null;
@@ -2470,6 +2475,9 @@ __DECISIONS_JS__
 __CAREERS_JS__
 __PERSONAL_JS__
 __AGENT_JS__
+__DESK_JS__
+__MAIL_JS__
+__CONNECTION_JS__
 __ACCOUNT_JS__
 function startWorkspace(){
 renderPublicKnowledgeBody();
@@ -2497,6 +2505,7 @@ for slot, filename in (("__PALETTE_CSS__", "palette.css"),
                        ("__PERSONAL_HTML__", "personal_ai.html"), ("__PERSONAL_CSS__", "personal_ai.css"),
                        ("__CROSS_JS__", "promises.js"), ("__CASES_JS__", "case_notes.js"),
                        ("__CROSS_CSS__", "promises.css"), ("__AGENT_CSS__", "agent.css"), ("__AGENT_JS__", "agent.js"),
+                       ("__DESK_CSS__", "action_desk.css"), ("__DESK_JS__", "action_desk.js"), ("__MAIL_JS__", "desk_mail.js"), ("__CONNECTION_JS__", "connections.js"),
                        ("__PERSONAL_JS__", "personal_ai.js"), ("__SIGNING_HTML__", "signing.html"), ("__SIGNING_CSS__", "signing.css"),
                        ("__SIGNING_JS__", "signing.js"), ("__LIBRARY_JS__", "library.js"), ("__GUIDE_JS__", "guide.js"), ("__DECISIONS_JS__", "decisions.js"), ("__CAREERS_JS__", "careers.js"),
                        ("__PRACTICE_HTML__", "practice.html"), ("__PRACTICE_CSS__", "practice.css"),
@@ -2514,4 +2523,4 @@ CONSOLE_HTML = CONSOLE_HTML.replace("__PERSONAL_MODELS__", json.dumps({
 # Pin the generated script while retaining the existing inline button handlers.
 _main_script = CONSOLE_HTML.split("<script>", 1)[1].split("</script>", 1)[0]
 _digest = base64.b64encode(hashlib.sha256(_main_script.encode()).digest()).decode()
-CONSOLE_HTML = CONSOLE_HTML.replace("__APP_HASH__", _digest)
+CONSOLE_HTML = with_directories(CONSOLE_HTML.replace("__APP_HASH__", _digest))

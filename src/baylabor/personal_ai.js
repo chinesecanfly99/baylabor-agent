@@ -55,6 +55,7 @@ const personalAI=(()=>{
   const entries=Array.from(groups.values());
   model.replaceChildren(...(entries.length===1?entries[0].children:entries),new Option('','__custom__'));
   model.value=models[provider.value][0];
+  $('pkExecutor').replaceChildren(new Option('',''),...models[provider.value].map(id=>new Option(modelName(id),id)));
   $('pkHelp').href=help[provider.value];
   modelDetails();
  }
@@ -82,7 +83,10 @@ const personalAI=(()=>{
   text('pkIntro',active?tr('密钥已从输入框清除。仅这个页面可用，刷新或断开后需重新连接。','輸入框已清空。只限此頁，重新載入或中斷後需重新連接。','The input has been cleared. This tab only. Reloading or disconnecting ends access.'):
    tr('用自己的额度咨询、查合同、选工作或练谈判。优先选 Flash，回复更快。','使用自己的額度諮詢、查合約、選工作或練習談判。優先選 Flash，回覆較快。','Use your own plan for advice, contracts, career decisions and practice. Start with Flash for speed.'));
   text('pkProviderLabel',tr('密钥来源','密鑰來源','Provider'));
-  text('pkModelLabel',tr('使用模型','使用模型','Model'));
+  text('pkModelLabel',tr('交互模型','互動模型','Conversation model'));
+  text('pkExecutorLabel',tr('执行模型 · 规划与选工具','執行模型 · 規劃及選工具','Execution model · planning and tools'));
+  if($('pkExecutor').options.length)$('pkExecutor').options[0].textContent=tr('沿用交互模型','沿用互動模型','Same as conversation');
+  text('pkExecutorNote',tr('同一平台共用密钥。每步只请求对应模型，未授权的工具不会执行。','同平台共用密鑰。每步只請求對應模型，未授權的工具不會執行。','One provider and key. Each step calls only its assigned model. Tools still require permission.'));
   provider.querySelector('[value=qianwen]').textContent=tr('千问 AI','千問 AI','Qianwen');
   provider.querySelector('[value=qwen]').textContent=tr('阿里云百炼','阿里雲百煉','Bailian');
   modelDetails();
@@ -96,9 +100,10 @@ const personalAI=(()=>{
   text('pkDisconnect',tr('断开并清除','中斷並清除','Disconnect'));
   text('pkEnableLabel',tr('在这段对话中使用个人模型','在此對話使用個人模型','Use my model in this chat'));
   text('pkHome',coachId?back:tr('开始咨询','開始諮詢','Start a chat'));
-  for(const node of [provider,model,think,custom,field,eye,$('pkConsent')])node.disabled=working||active;
+  if($('pkExecutor').value&&$('pkExecutor').value!==(manual()?custom.value:model.value))text('pkNotice',tr('同意为两个模型各发一次无个人资料的验证请求。当前对话将使用这两个模型处理已脱敏的问题和材料摘录，每轮合计最多 6 次规划调用，测试与使用均可能扣费。','同意各發一次不含個人資料的測試。兩個模型處理已遮蔽的問題及材料摘錄，每輪合計最多 6 次規劃，測試及使用均可能收費。','Test each model once without personal data and enable both for redacted chat and excerpts. Up to 6 planning calls total per turn. Charges may apply.'));
+  for(const node of [provider,model,$('pkExecutor'),think,custom,field,eye,$('pkConsent')])node.disabled=working||active;
   if(active){
-   text('pkChoice',provider.selectedOptions[0].textContent+' · '+(manual()?selectedName:modelName(selectedName))+(think.checked?tr(' · 已开启思考',' · 已開啟思考',' · Reasoning on'):''));
+   text('pkChoice',provider.selectedOptions[0].textContent+' · '+(manual()?selectedName:modelName(selectedName))+($('pkExecutor').value?' / '+modelName($('pkExecutor').value):'')+(think.checked?tr(' · 已开启思考',' · 已開啟思考',' · Reasoning on'):''));
    text('pkTime',tr('自动断开时间 ','自動中斷時間 ','Disconnects at ')+new Date(until).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}));
    $('pkUse').checked=!!activePractice()?.optIn;
   }
@@ -152,10 +157,11 @@ const personalAI=(()=>{
    erase();
    let encrypted;
    try{encrypted=await crypto.subtle.encrypt({name:'RSA-OAEP'},pub,plain)}finally{plain.fill(0)}
-   const ans=await fetch(root+'connect',{...opts,method:'POST',headers:{...scope(),'Content-Type':'text/plain'},
+   const executor=$('pkExecutor').value;
+   const ans=await fetch(root+'connect',{...opts,method:'POST',headers:{...scope(),'Content-Type':'text/plain',...(executor?{'X-BayLabor-Executor':executor}:{})},
       body:btoa(String.fromCharCode(...new Uint8Array(encrypted))),signal:ctrl.signal});
    const data=await ans.json();
-   if(!ans.ok||data.model!==choice||data.think!==analysis||!/^[\w-]{43}$/.test(data.handle||'')){code=data.detail;throw Error()}
+   if(!ans.ok||(executor&&data.executor!==executor)||data.model!==choice||data.think!==analysis||!/^[\w-]{43}$/.test(data.handle||'')){code=data.detail;throw Error()}
    if(v!==version||!caseIsActive(d)){revoke(data.handle);return}
    handle=data.handle;selectedName=choice;
    until=Date.now()+data.seconds*1000;expiry=setTimeout(()=>reset(expired(),true),data.seconds*1000);
@@ -203,9 +209,10 @@ const personalAI=(()=>{
  document.addEventListener('visibilitychange',()=>{if(document.hidden)reveal(false);else if(handle&&Date.now()>=until)reset(expired(),true)});
  window.addEventListener('pagehide',()=>reset());
  window.addEventListener('pageshow',()=>erase());
- provider.onchange=choose;
+ provider.onchange=()=>{choose();describe()};
+ $('pkExecutor').onchange=()=>{changed();describe()};
  function changed(){$('pkConsent').checked=false;reveal(false);say('')}
- model.onchange=()=>{changed();think.checked=false;custom.value='';modelDetails();if(manual())custom.focus()};
+ model.onchange=()=>{changed();think.checked=false;custom.value='';describe();if(manual())custom.focus()};
  think.onchange=changed;
  custom.oninput=()=>{
   changed();
