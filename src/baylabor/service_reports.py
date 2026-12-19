@@ -290,7 +290,7 @@ def payroll(q: Request):
         block(
             out,
             r.period,
-            f"应付 {r.due:,.2f} − 已付 {r.paid:,.2f} = {gap:,.2f} {cur}",
+            f"应付 {r.due:,.2f} - 已付 {r.paid:,.2f} = {gap:,.2f} {cur}",
             f"加班参考 {overtime:,.2f} {cur}" if hours else "未填加班时数",
         )
     if not q.wages:

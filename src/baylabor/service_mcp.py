@@ -368,6 +368,16 @@ async def run(q, case):
         for engine in q.engines:
             data = extra.get(engine, {})
             items = data.get("items", [])
+            reasons = {
+                "rate_limit": "外部检索暂时达到用量限制，请稍后再试。",
+                "auth": "外部检索服务需要有效授权。",
+                "denied": "外部检索服务拒绝了本次访问。",
+                "timeout": "外部检索等待超时。",
+                "network": "未能连接外部检索服务。",
+                "upstream": "外部检索服务暂时没有正常响应。",
+                "response": "外部检索没有返回可用的结果格式。",
+            }
+            reason = data.get("reason")
             log.append(
                 {
                     "name": {
@@ -377,6 +387,7 @@ async def run(q, case):
                         "tavily": "Tavily MCP",
                     }[engine],
                     "state": data.get("state", "failed"),
+                    **({"reason": reason} if reason in reasons else {}),
                     "count": len(items),
                     "cached": bool(data.get("cached")),
                 }
@@ -386,7 +397,7 @@ async def run(q, case):
                 engine.upper() + " · 外部检索",
                 f"通过来源筛选 {len(items)} 条，仅标题。请打开原文核实。"
                 if data.get("state") == "ok"
-                else "外部服务不可用，已保留站内与官方结果。",
+                else reasons.get(reason, "外部服务不可用。") + "已保留站内与官方结果。",
             )
             for row in items:
                 link(first, engine.upper() + " · " + row["title"], row["url"])

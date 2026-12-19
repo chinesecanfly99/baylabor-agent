@@ -163,6 +163,11 @@ def workplace_issue(message, ctx, previous):
         re.IGNORECASE,
     ):
         return "change"
+    if re.search(
+        r"申[请請].{0,4}年假|[请請]年假|想[休放]年假|年假.{0,6}(?:不批|怎[么樣麼][请請休])|(?:apply for|request|take) annual leave",
+        message, re.IGNORECASE,
+    ):
+        return "leave"
     return ""
 
 
@@ -448,7 +453,15 @@ class Mission:
             self.conversation=False
             self.online=False
         self.intake_chat=False
-        self.casual=self.conversation and self.intent not in ('coach','resume','offers') and (professional.listen(self.msg) or bool(professional.unusual(self.msg,self.lang)))
+        self.guidance = (
+            professional.unusual(self.msg, self.lang, self.history)
+            if self.conversation and self.intent not in ("coach", "resume", "offers")
+            else ""
+        )
+        self.casual = bool(self.guidance)
+        self.outside = self.casual and professional.outside(self.msg)
+        if self.outside:
+            self.online = False
         if self.casual:
             self.intent=self.kind="worker"
             self.issue_hint=""
@@ -1167,11 +1180,11 @@ class Mission:
             return "ok"
         if tool in ("ask", "finish"):
             if self.conversation and tool=="ask" and not self.done and self.intent=="worker":
-                reply=action.reply or professional.unusual(self.msg,self.lang)
+                reply=action.reply or self.guidance
                 if reply:
                     self.record["conversation"]={"language":self.lang,"text":reply,"by":"model" if action.reply else "rules"}
                     self.record["missing"]=[]
-                    self.ctx.dialogue=[*self.history,"Worker: "+self.msg[:270],"Xiaowan: "+reply]
+                    self.ctx.dialogue=self.history if self.outside else [*self.history,"Worker: "+self.msg[:270],"Xiaowan: "+reply]
                     self.ctx.dialogue=self.ctx.dialogue[-4:]
                     self.ctx.region=self.region
                     return "ok"
@@ -1474,7 +1487,7 @@ class Mission:
             plans=self.accepted,
             operations=sum(e["by"]!="guard" and e["tool"] not in ("ask","finish") for e in self.events),
         )
-        suggestion = action_desk.recommend(self.msg, report, result, getattr(self,"proposed",None))
+        suggestion = None if self.outside else action_desk.recommend(self.msg, report, result, getattr(self,"proposed",None))
         if suggestion:
             report["suggestion"] = suggestion
         if "regional_search" in result.get("tools_invoked",[]) and not self.req.business_date:

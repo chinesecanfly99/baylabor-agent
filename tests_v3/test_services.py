@@ -82,6 +82,7 @@ def test_pack(client):
             for p in Document(io.BytesIO(z.read("03-工资与加班核对表.docx"))).paragraphs
         )
         assert "3,000.00" in body and "690.00" in body and "3,690" not in body
+        assert "10,000.00 - 已付 7,000.00 = 3,000.00" in body
         with ZipFile(io.BytesIO(z.read("核对明细.xlsx"))) as sheets:
             xml = b"".join(sheets.read(n) for n in sheets.namelist())
             assert b"=1+2" in xml and b"<f>" not in xml and b"<v>690</v>" in xml
@@ -275,6 +276,93 @@ def test_open_chat_and_limits(client, monkeypatch):
     )
     assert send("老板让我明天别来了")["conversation"]["by"] == "rules"
     assert "verified evidence" in professional.style("execution", False)
+
+
+def test_domain_boundary_preserves_work_requests(client, monkeypatch):
+    def unexpected(*args):
+        pytest.fail("unrelated request reached the model")
+
+    monkeypatch.setattr(agent.llm_router, "call_chat_json", unexpected)
+    a = client.post(
+        C,
+        json=dict(
+            TEST,
+            message="帮我做一份云南旅游攻略",
+            use_live_llm=True,
+            source_mode="public",
+        ),
+    ).json()["agent_report"]
+    assert "劳动权益" in a["conversation"]["text"]
+    assert (
+        not a["state"]["dialogue"]
+        and "online_sources" not in a
+        and "suggestion" not in a
+    )
+    a = client.post(C, json=dict(TEST, message="去云南旅游，怎么请年假？")).json()
+    assert a["agent_report"]["kind"] == "worker" and "假期" in a["assistant_reply"]
+    assert not professional.accepted(
+        "公司给你推荐股票，跟我一起买吧", "zh-CN", agent.EphemeralPrivacyVault()
+    )
+
+
+def test_signing_is_not_resignation(client):
+    def talk(message, **options):
+        return client.post(C, json=dict(TEST, message=message) | options).json()[
+            "agent_report"
+        ]
+
+    a = talk("公司让我签一份空白的离职单，我不敢签")
+    assert "填完整" in a["conversation"]["text"] and not a["missing"]
+    b = talk("上面写的是个人自愿离职", agent=a["state"])
+    assert "核对提出方" in b["conversation"]["text"]
+    for report in (a, b):
+        assert "exit_sheet" not in report and report["workflow"]["operations"] == 0
+    assert "副本" in talk("昨天我签了公司给的空白离职单")["conversation"]["text"]
+    assert "文件" in talk("老板让我签空白合同，能签吗")["conversation"]["text"]
+    assert "副本" not in talk("HR让我签空白合同，我没签过")["conversation"]["text"]
+    assert (
+        "人事部" in talk("公司催我簽離職協議", ui_lang="zh-HK")["conversation"]["text"]
+    )
+    assert (
+        "copy"
+        in talk("My boss wants me to sign a blank resignation form", ui_lang="en")[
+            "conversation"
+        ]["text"]
+    )
+
+
+@pytest.mark.parametrize(
+    "message,expected",
+    [
+        ("公司想辞退我，我该怎么办", "原话"),
+        ("我被裁员了，给我算一下补偿", "平均应发工资"),
+    ],
+)
+def test_single_question_in_early_exit(client, message, expected):
+    a = client.post(C, json=dict(TEST, message=message)).json()["agent_report"]
+    assert a["opening"]["text"].count("？") == 1 and expected in a["opening"]["text"]
+
+
+def test_search_backoff_does_not_expose_remote_messages(monkeypatch):
+    monkeypatch.setattr(search, "_CACHE", {})
+    monkeypatch.setattr(search, "_RETRY_AFTER", {})
+    monkeypatch.setenv("BAYLABOR_EXA_MCP", "1")
+    calls = []
+
+    async def limited(*args):
+        calls.append(1)
+        httpx.Response(
+            429,
+            headers={"retry-after": "120"},
+            request=httpx.Request("POST", search.EXA),
+            text="untrusted",
+        ).raise_for_status()
+
+    monkeypatch.setattr(search, "mcp", limited)
+    for topic in ("wages", "leave"):
+        result = asyncio.run(search.search("exa", "HK", "", "policy", topic))
+        assert result == {"state": "unavailable", "items": [], "reason": "rate_limit"}
+    assert calls == [1]
 
 
 def test_live_scope_and_partial(client, monkeypatch):

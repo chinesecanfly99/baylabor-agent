@@ -78,6 +78,7 @@ CAREER_HOSTS = {
 }
 _CACHE = {}
 _PENDING = set()
+_RETRY_AFTER = {}
 
 
 def anonymous_exa():
@@ -225,6 +226,13 @@ async def mcp(c, engine, q, hosts):
     )
     result = await rpc(3, "tools/call", {"name": name, "arguments": params})
     if result.get("isError"):
+        # Translate an upstream tool error to a fixed category, never echo its text.
+        if re.search(
+            r"rate.limit|too many requests|quota exceeded",
+            str(result.get("content", ""))[:1200],
+            re.IGNORECASE,
+        ):
+            raise RateLimit()
         raise ValueError("tool")
     rows = []
     for item in result.get("content", [])[:10]:
@@ -284,6 +292,10 @@ def vetted(row, hosts, region, city, kind, value):
     return {"url": url, "title": title}
 
 
+class RateLimit(ValueError):
+    pass
+
+
 async def search(engine, region, city, kind, value):
     if engine not in providers():
         return {"state": "disabled", "items": []}
@@ -292,6 +304,8 @@ async def search(engine, region, city, kind, value):
     private = kind == "employer"
     if not private and key in _CACHE and _CACHE[key][0] > time.monotonic():
         return {**_CACHE[key][1], "cached": True}
+    if _RETRY_AFTER.get(engine, 0) > time.monotonic():
+        return {"state": "unavailable", "reason": "rate_limit", "items": []}
     if key in _PENDING or len(_PENDING) >= 6:
         return {"state": "busy", "items": []}
     _PENDING.add(key)
@@ -330,27 +344,48 @@ async def search(engine, region, city, kind, value):
             else:
                 rows = await mcp(c, engine, f"{query} site:{domain}", hosts)
             seen = set()
-            out = {"state": "ok", "items": []}
+            hits = []
             for row in rows[:12]:
                 hit = vetted(row, hosts, region, city, kind, value)
                 if hit and hit["url"] not in seen:
                     seen.add(hit["url"])
-                    out["items"].append(hit)
+                    hits.append(hit)
+            out = {"state": "ok", "items": hits}
+    except RateLimit:
+        out["reason"] = "rate_limit"
+    except httpx.HTTPStatusError as exc:
+        status = exc.response.status_code
+        out["reason"] = {401: "auth", 403: "denied", 429: "rate_limit"}.get(
+            status, "upstream"
+        )
+        if status == 429:
+            delay = exc.response.headers.get("retry-after", "")
+            _RETRY_AFTER[engine] = time.monotonic() + (
+                max(1, min(3600, int(delay)))
+                if re.fullmatch(r"[0-9]{1,6}", delay)
+                else 60
+            )
+    except (httpx.TimeoutException, TimeoutError):
+        out["reason"] = "timeout"
+    except (httpx.HTTPError, OSError):
+        out["reason"] = "network"
     except (
-        httpx.HTTPError,
         ValueError,
         RuntimeError,
-        TimeoutError,
         AttributeError,
         KeyError,
         TypeError,
         IndexError,
         RecursionError,
-        OSError,
     ):
-        out = {"state": "unavailable", "items": []}
+        out["reason"] = "response"
     finally:
         _PENDING.discard(key)
+    if (
+        out.get("reason") == "rate_limit"
+        and _RETRY_AFTER.get(engine, 0) <= time.monotonic()
+    ):
+        _RETRY_AFTER[engine] = time.monotonic() + 60
     if not private:
         if len(_CACHE) > 192:
             _CACHE.clear()
