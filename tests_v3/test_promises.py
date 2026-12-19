@@ -144,6 +144,18 @@ def test_large_forum_preserves_thread(monkeypatch,tmp_path):
     assert not second["before"] and len({p["id"] for p in first["posts"]+second["posts"]})==160
     assert not c.get(uri,params={"thread":f"{110:024x}"}).json()["posts"]
     assert c.get(uri,params={"thread":root}).json()["before"]
+    assert first["threads"][root]["total"]==159
+    assert first["threads"][root]["answered"] and first["threads"][root]["chosen"]
+    assert first["threads"][root]["updated"]
+    focus=f"{23:024x}"
+    assert focus not in {p["id"] for p in first["posts"]}
+    focused=c.get(uri,params={"thread":root,"focus":focus}).json()
+    assert [p["id"] for p in focused["posts"]].count(focus)==1
+    assert focused["before"]==first["before"]
+    lookup=c.post(uri+"/lookup",json={"ids":[root,root,focus]}).json()
+    assert [p["id"] for p in lookup["posts"]]==[root]
+    assert lookup["threads"]==first["threads"]
+    assert c.post(uri+"/lookup",json={"ids":[root]*61}).status_code==422
 
 
 def test_scenario_evidence_and_unreliable_pay():

@@ -179,6 +179,16 @@ button.flagOption{display:block;text-align:left;margin:8px 0;width:100%;backgrou
 .thread .pendingReply{padding:12px 14px;margin:12px 0;background:var(--tint);border:1px dashed var(--border);border-radius:14px;overflow-wrap:anywhere}
 .pendingReply small{display:block;color:var(--copy)}
 .pendingReply .link{margin-top:6px}
+.thread{scroll-margin-top:78px}
+.replyTools{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:7px 0 12px}
+.replyTools button,.olderReplies,#shelfRefresh{font-size:13px;min-height:38px;padding:8px 11px;color:var(--link);border-radius:20px}
+.replyTools .writeReply{display:inline-flex;align-items:center;gap:5px;background:var(--tint);font-weight:600}
+.olderReplies{display:block;margin:9px auto;background:var(--control)}
+.replyModes{margin-bottom:8px}
+#shelfRefresh{margin-left:auto;white-space:nowrap;padding-inline:5px}
+#shelfRefresh:disabled,.replyTools button:disabled,.olderReplies:disabled{opacity:.55;cursor:wait}
+#modal:has(#message:not(:empty)) #message{position:sticky;bottom:0;background:#fff7ea;border-radius:12px;padding:10px 12px}
+@media(max-width:390px){.replyTools{gap:0}.replyTools button{padding-inline:7px}}
 </style></head><body>
 <header><div><a href="/community" id="brand"><img src="/app/xiaowan.svg" alt=""><span id="name"></span></a><a id="return" href="https://baylabor.netlify.app/" rel="noreferrer"></a><button id="person" onclick="walletPage()"></button></div></header>
 <div class="frame">
@@ -192,7 +202,7 @@ button.flagOption{display:block;text-align:left;margin:8px 0;width:100%;backgrou
  </div>
  <p id="shelfHint"></p>
  <label id="shelfSearchBox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" id="shelfSearch" autocomplete="off"></label>
- <nav id="shelfTabs"></nav>
+ <div class="shelfTop"><nav id="shelfTabs"></nav><button type="button" id="shelfRefresh" hidden></button></div>
 </section>
 <div id="banner">
 <svg viewBox="0 0 234 178" fill="none" aria-hidden="true">

@@ -1,18 +1,63 @@
 let lens='all';
 const threadModes=new Map();
-let beforePost='',readingOlder=false;
+let beforePost='',readingOlder=false,beforeMine='',readingMine=false;
+let threadStats={},feedRevision=0,navigation=0;
+const threadCursors=new Map(),threadLoads=new Map(),shelfRows=new Map();
+let shelfRequest=null,shelfError=false;
+const replyCount=id=>threadStats[id]?.total??replies(id).length;
+const olderLabel=()=>tr('加载更早的回复','載入較早的回覆','Load earlier replies');
+function resetFeed(data){
+ feedRevision++;posts=data.posts;beforePost=data.before||'';threadStats=data.threads||{};
+ threadCursors.clear();threadLoads.clear();shelfRows.clear();shelfError=false;shelfRequest=null;
+}
+function includePage(data){
+ Object.assign(threadStats,data.threads||{});
+ mergePublic(data.posts);
+}
+// Fetch just the public titles missing from the current page, in bounded batches.
+function fillShelf(list){
+ if(!loaded||unavailable||shelfError||shelfRequest)return;
+ const have=new Set(list.map(p=>p.id));
+ const ids=page==='saved'?[...saved].reverse():mine.filter(p=>!p.thread_hidden&&p.state!=='hidden').map(p=>p.parent||p.id);
+ const batch=[...new Set(ids)].filter(id=>!have.has(id)&&!shelfRows.has(id)).slice(0,60);
+ if(!batch.length)return;
+ const token=shelfRequest={};
+ api('/api/public/community/lookup','POST',{ids:batch}).then(data=>{
+  if(token!==shelfRequest)return;
+  Object.assign(threadStats,data.threads||{});
+  batch.forEach(id=>shelfRows.set(id,null));
+  data.posts.forEach(post=>shelfRows.set(post.id,post));
+ }).catch(()=>{if(token===shelfRequest)shelfError=true}).finally(()=>{
+  if(token===shelfRequest){shelfRequest=null;if(privatePage())render()}
+ });
+}
+async function earlierMine(){
+ if(!beforeMine||readingMine||hold)return;
+ const cursor=beforeMine;
+ readingMine=true;el('earlier').disabled=true;
+ try{
+  const data=await api('stories?before='+cursor);
+  if(beforeMine!==cursor)return;
+  mine=[...new Map([...mine,...data.posts].map(p=>[p.id,p])).values()];
+  beforeMine=data.before||'';render();
+ }catch{notice(tr('列表已变化，请刷新后重试','列表已變更，請重新整理','Refresh to reload your posts'))}
+ finally{readingMine=false;el('earlier').disabled=false}
+}
 const threadHash=()=>location.hash.match(/^#thread-([0-9a-f]{24})$/)?.[1];
 function mergePublic(list){
  posts=[...new Map(posts.concat(list).map(r=>[r.id,r])).values()].sort((a,b)=>b.stamp-a.stamp)
 }
 async function earlierPosts(){
+ if(page==='mine')return earlierMine();
  if(!beforePost||readingOlder||hold)return;
+ const revision=feedRevision;
  readingOlder=true;
  const button=el('earlier');
  button.disabled=true;
  try{
   const a=await api('/api/public/community?before='+beforePost);
-  mergePublic(a.posts);beforePost=a.before;render();
+  if(revision!==feedRevision)return;
+  includePage(a);beforePost=a.before;render();
  }catch{notice(tr('列表已更新，请刷新后重试','列表已更新，請重新整理','Refresh to reload the current list'))}
  finally{readingOlder=false;button.disabled=false}
 }
@@ -27,16 +72,62 @@ async function copyDiscussion(id){
  try{await navigator.clipboard.writeText(address.href);notice(tr('已复制讨论链接','已複製討論連結','Discussion link copied'))}
  catch{dialog(tr('复制链接','複製連結','Copy link'),'<input readonly id="publicLink" />');el('publicLink').value=address.href;el('publicLink').select()}
 }
-async function locateThread(id){
+// Public feeds are paginated by recent activity. Opening a discussion must also
+// work for an old post, including editorial posts without a database parent row.
+async function loadThread(id,older=false,focus=''){
+ if(!isId(id))return false;
+ if(threadLoads.has(id))return threadLoads.get(id);
+ const revision=feedRevision,cursor=older&&threadCursors.get(id);
+ const load=async()=>{
+  try{
+   const data=await api('/api/public/community?thread='+id+(cursor?'&before='+cursor:isId(focus)?'&focus='+focus:''));
+   if(revision!==feedRevision)return false;
+   if(!cursor){
+    posts=posts.filter(x=>x.parent!==id&&x.id!==id);
+    delete threadStats[id];
+    shelfRows.delete(id);
+   }
+   includePage(data);
+   threadCursors.set(id,data.before||'');
+   if(!starters().some(p=>p.id===id)&&!posts.some(p=>p.id===id&&!p.parent)){
+    opened.delete(id);
+    notice(tr('帖子已撤回或暂时不可见','帖子已撤回或暫時無法查看','This post is no longer available'));
+    return false;
+   }
+   return true;
+  }catch{
+   if(revision===feedRevision)notice(tr('暂时无法刷新，请稍后重试','暫時未能重新整理','Could not update. Please retry.'));
+   return false;
+  }finally{if(revision===feedRevision)threadLoads.delete(id)}
+ };
+ const task=load();threadLoads.set(id,task);return task;
+}
+async function locateThread(id,push=true,focus=''){
  if(!isId(id))return;
- if(!starters().some(p=>p.id===id)&&!posts.some(p=>p.id===id&&!p.parent)){
-  try{mergePublic((await api('/api/public/community?thread='+id)).posts)}
-  catch{notice(tr('暂时无法打开，请稍后再试','暫時未能開啟，請稍後再試','Could not load this thread'));return}
+ const mark=++navigation;
+ const known=starters().some(p=>p.id===id)||posts.some(p=>p.id===id&&!p.parent);
+ if(!known||replyCount(id)>replies(id).length||focus&&!replies(id).some(r=>r.id===focus)){
+  const ok=await loadThread(id,false,focus);
+  if(mark!==navigation)return;
+  if(!ok&&!known){render();return}
  }
- if(!starters().some(p=>p.id===id)&&!posts.some(p=>p.id===id&&!p.parent)){
-  notice(tr('帖子已撤回或暂时不可见','帖子已撤回或暫時無法查看','This post is no longer available'));return
+ showThread(id,push);
+ const row=focus&&el('reply'+focus);
+ if(row){row.classList.add('justSent');row.scrollIntoView({block:'center'})}
+}
+async function updateThread(id,older=false){
+ const mark=navigation,button=el((older?'moreReplies':'reloadReplies')+id);
+ if(button)button.disabled=true;
+ if(older&&!threadCursors.has(id)){
+  if(!await loadThread(id)||mark!==navigation){if(button)button.disabled=false;return}
  }
- showThread(id);
+ const ok=await loadThread(id,older);
+ if(button)button.disabled=false;
+ if(mark!==navigation||!opened.has(id)){if(!ok&&mark===navigation)render();return}
+ if(!ok)return;
+ render();
+ if(older)el('moreReplies'+id)?.scrollIntoView({block:'nearest'});
+ else el('thread'+id)?.scrollIntoView({block:'start'});
 }
 function discussionPrompts(){
  return [
@@ -61,10 +152,11 @@ function discussionPrompts(){
 function toolLabel(k){return ({contract:tr('对照合同','核對合約','Check terms'),career:tr('比较 Offer','比較 Offer','Compare offers'),coach:tr('去演练','去演練','Practise'),pay:tr('核对工资','核對薪金','Check pay')})[k]||tr('问小湾','問小灣','Ask Bay')}
 function inLens(p,key){
  const thread=replies(p.id);
- if(key==='updates')return !!p.outcome&&!p.editor||thread.some(r=>r.own_update);
- if(key==='choice')return thread.some(r=>r.chosen);
- if(key==='files')return !!p.size||thread.some(r=>r.size);
- if(key==='ask')return !p.link&&!thread.some(r=>!r.own_update);
+ const stats=threadStats[p.id];
+ if(key==='updates')return !!p.outcome&&!p.editor||!!stats?.updated||thread.some(r=>r.own_update);
+ if(key==='choice')return !!stats?.chosen||thread.some(r=>r.chosen);
+ if(key==='files')return !!p.size||!!stats?.files||thread.some(r=>r.size);
+ if(key==='ask')return !p.link&&!stats?.answered&&!thread.some(r=>!r.own_update);
  if(key==='angles')return !!p.angles;
  return true;
 }
@@ -78,7 +170,7 @@ function renderLenses(list){
  el('topicLens').onchange=e=>{lens=e.target.value;render()};
 }
 function anglesHTML(p,thread){
- const picked=thread.find(r=>r.chosen),update=thread.find(r=>r.own_update);
+ const picked=threadStats[p.id]?.chosen||thread.find(r=>r.chosen),update=threadStats[p.id]?.updated||thread.find(r=>r.own_update);
  const angle=p.angles?`<details class="peerAngles"><summary>${tr('换个角度想 · 编辑提示','換個角度想 · 編輯提示','Two perspectives · editorial')}</summary>${p.angles.map((a,i)=>`<p><b>${i+1}</b>${safe(a)}</p>`).join('')}</details>`:'';
  const badge=(kind,v)=>`<button class="threadFlag" onclick="changeMode('${p.id}','${kind}')">${v} →</button>`;
  return angle+(update?badge('author',tr('楼主有后续','樓主有更新','Author update')):'')+(picked?badge('choice',tr('楼主采纳','樓主採納','Chosen reply')):'');
@@ -89,7 +181,7 @@ function changeMode(id,mode){
 async function chooseReply(id,reply){
  try{
   await api('stories/'+id+'/choice/'+reply,'POST');
-  threadModes.set(id,'all');await refresh();
+  threadModes.set(id,'all');await updateThread(id);
   notice(reply==='clear'?tr('已取消采纳','已取消採納','Selection removed'):tr('已标记为有帮助的回复','已標記為有用回覆','Reply highlighted'));
  }catch(e){notice(e.message)}
 }
@@ -107,5 +199,10 @@ function discussionReplies(p,thread){
  · ${new Date(r.stamp*1000).toLocaleDateString()} ${r.chosen?' · '+tr('楼主采纳','樓主採納','Chosen by author'):''}</small><p>${safe(r.situation)}</p>${attachment(r)}${flagButton(r)}
  ${own&&!r.own_update&&enabled?`<button class="pickReply" onclick="chooseReply('${p.id}','${r.chosen?'clear':r.id}')">${r.chosen?tr('取消采纳','取消採納','Undo choice'):tr('采纳这条回复','採納此回覆','Choose this reply')}</button>`:''}</div>`).join('');
  const label=enabled?(own?tr('补充进展','補充進展','Add an update'):tr('写评论','寫回覆','Reply')):tr('写一份回复草稿','寫一份回覆草稿','Draft a reply');
- return toolbar+rows+`<button onclick="writePost('${p.id}','${p.topic}')">${icon('create')} ${label}</button>`;
+ const refreshLabel=tr('刷新回复','更新回覆','Refresh replies');
+ const write=`<button class="writeReply" onclick="writePost('${p.id}','${p.topic}')">${icon('create')} ${label}</button>`;
+ const left=Math.max(0,replyCount(p.id)-thread.length);
+ const more=left?`<button class="olderReplies" id="moreReplies${p.id}" onclick="updateThread('${p.id}',true)">${olderLabel()} · ${left}</button>`:'';
+ const top=`<div class="replyTools">${write}<button id="reloadReplies${p.id}" onclick="updateThread('${p.id}')">${refreshLabel}</button></div>`;
+ return top+toolbar+(active==='latest'?rows+more:more+rows);
 }

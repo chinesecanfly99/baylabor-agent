@@ -122,6 +122,8 @@ async function workerResult(path,options,ms,ctrl=new AbortController()){
  try{return await Promise.race([load(),deadline])}finally{clearTimeout(timer)}
 }
 function startMobile(){
+ const forumLang=new URLSearchParams(location.search).get('lang');
+ if(['zh-CN','zh-HK','en'].includes(forumLang)&&forumLang!==currentLang)applyUiLang(forumLang,true);
  document.body.classList.toggle('in-wechat',isWeChat);
  byId('quickMenu').onclick=()=>{setDrawer(false);openShare(byId('view-knowledge').classList.contains('show'))};
  byId('publicDialog').addEventListener('click',e=>{if(e.target===byId('publicDialog'))closeShare()});

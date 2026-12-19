@@ -6,7 +6,7 @@ from html import escape as html_escape
 from fastapi.responses import HTMLResponse
 import secrets
 import time
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
@@ -77,8 +77,40 @@ def rows(db,where,values=(),limit=150):
     return output
 
 
+def thread_stats(db, roots):
+    """The counters cover public replies across pages, never the moderator queue."""
+    if not roots:
+        return {}
+    slots = ",".join("?" for _ in roots)
+    stats = db.execute(f"""SELECT c.parent, count(*) AS total, max(c.stamp) AS latest,
+        max(c.owner=t.owner) AS updated, max(t.id IS NULL OR c.owner<>t.owner) AS answered,
+        max(length(c.material)>0) AS files, max(s.reply IS NOT NULL) AS chosen
+        FROM community c LEFT JOIN community t ON c.parent=t.id
+        LEFT JOIN chosen_replies s ON s.thread=c.parent AND s.reply=c.id
+        WHERE c.parent IN ({slots}) AND c.state='visible'
+        AND (t.state='visible' OR t.id IS NULL) GROUP BY c.parent""", tuple(roots))
+    return {row["parent"]: dict(row) for row in stats}
+
+
+class ThreadLookup(BaseModel):
+    ids: list[Annotated[str, Field(pattern="^[a-f0-9]{24}$")]] = Field(min_length=1, max_length=60)
+
+
+@router.post("/api/public/community/lookup")
+def lookup(data: ThreadLookup, response: Response):
+    """Read public parent posts for a browser's shelf, without returning private replies."""
+    response.headers["Cache-Control"]="no-store"
+    ids = list(dict.fromkeys(data.ids))
+    with ops.ledger() as db:
+        table(db)
+        slots = ",".join("?" for _ in ids)
+        posts = rows(db, f"parent='' AND state='visible' AND id IN ({slots})", ids)
+        return {"posts": posts, "threads": thread_stats(db, [p["id"] for p in posts])}
+
+
 @router.get("/api/public/community")
 def listing(response: Response, thread:str=Query("",pattern="^(?:[a-f0-9]{24})?$"),
+            focus:str=Query("",pattern="^(?:[a-f0-9]{24})?$"),
             before:str=Query("",pattern="^(?:[a-f0-9]{24})?$")):
     response.headers["Cache-Control"]="no-store"
     with ops.ledger() as db:
@@ -96,6 +128,10 @@ def listing(response: Response, thread:str=Query("",pattern="^(?:[a-f0-9]{24})?$
         data=rows(db,where,values,151)
         more=data[149]["id"] if len(data)>150 else ""
         data=data[:150]
+        # Deep links from My posts can point to a reply older than the first page.
+        # Never let the optional focus cross a thread or expose a pending reply.
+        if thread and focus and not before and all(p["id"]!=focus for p in data):
+            data.extend(rows(db, PUBLIC+" AND parent=? AND id=?", (thread,focus),1))
         # Replies can be much newer than the original post. Preserve the context of each page.
         roots={p["parent"] or p["id"] for p in data}
         if roots:
@@ -109,18 +145,29 @@ def listing(response: Response, thread:str=Query("",pattern="^(?:[a-f0-9]{24})?$
             present={p["id"] for p in data}
             data.extend(p for p in context if p["id"] not in present)
         settings=mod.policy(db)
-        return {"posts":data,"enabled":enabled(),"before":more,"instant":settings.instant,
+        counts=thread_stats(db,roots if thread else roots | EDITORIAL_IDS)
+        return {"posts":data,"threads":counts,"enabled":enabled(),"before":more,"instant":settings.instant,
                 "semantic":mod.ai_state(db, settings) == "on"}
 
 
 @router.get("/api/v3/worker/stories")
-def mine(response: Response):
+def mine(response: Response, before:str=Query("",pattern="^(?:[a-f0-9]{24})?$")):
     response.headers["Cache-Control"]="no-store"
     with ops.ledger() as db:
         table(db)
-        posts=rows(db,"owner=?",(ops.owner.get(),))
+        owner=ops.owner.get()
+        where,values="owner=?",[owner]
+        if before:
+            cursor=db.execute("SELECT stamp,rowid FROM community WHERE id=? AND owner=?",(before,owner)).fetchone()
+            if not cursor:
+                raise HTTPException(404,"stale_cursor")
+            where+=" AND (stamp,rowid)<(?,?)"
+            values.extend(tuple(cursor))
+        posts=rows(db,where,values,151)
+        more=posts[149]["id"] if len(posts)>150 else ""
+        posts=posts[:150]
         mod.annotate(db, posts)
-        return {"posts":posts}
+        return {"posts":posts,"before":more}
 
 
 @router.post("/api/v3/worker/stories")

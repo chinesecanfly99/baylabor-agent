@@ -1,4 +1,5 @@
-const el=k=>document.getElementById(k),url=new URL(location.href),lang=url.searchParams.get('lang')||'zh-CN';
+const el=k=>document.getElementById(k),url=new URL(location.href);
+const lang=['zh-HK','en'].includes(url.searchParams.get('lang'))?url.searchParams.get('lang'):'zh-CN';
 const tr=(c,h,e)=>lang==='en'?e:lang==='zh-HK'?h:c;
 const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const topics={all:tr('全部','全部','All'),career:tr('求职与选岗','求職選崗','Jobs'),contract:tr('签约避坑','簽約提醒','Contracts'),pay:tr('工资福利','薪金福利','Pay'),coach:tr('沟通与仲裁','溝通與仲裁','Disputes'),other:tr('职场日常','職場日常','Work life')};
@@ -6,8 +7,9 @@ const tabs={hot:tr('讨论','討論','Discuss'),latest:tr('最新回复','最新
 const icons={hot:'M4 5h16v12H9l-5 4V5M8 9h8m-8 4h5',saved:'M6 4h12v17l-6-4-6 4z',mine:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0',wallet:'M3 6h17v14H3zM5 6l13-3v3m2 5h-6v4h6',create:'M4 20h4L20 8l-4-4L4 16zM13 7l4 4',more:'M5 12h14M12 5v14',reply:'M21 11a9 8 0 0 1-9 8q-2 0-4-.7L3 20l1-5A9 8 0 1 1 21 11z',search:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0m-2 5 6 6'};
 const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"><path d="'+icons[k]+'"/></svg>';
 let posts=[],mine=[],wallet={},enabled=false,lastNews={},selected=Object.keys(topics).includes(url.searchParams.get('topic'))?url.searchParams.get('topic'):'all',page='hot',opened=new Set(),saved=new Set(),hold=false;
-const modal=el('modal'),panel=el('panel'),base='/api/v3/worker/',app='https://baylabor.netlify.app/';
+const modal=el('modal'),panel=el('panel'),base='/api/v3/worker/',app='https://baylabor.netlify.app/'+(lang==='zh-CN'?'':'?lang='+lang);
 let toastTimer,semanticAvailable=false,instantAvailable=false;
+let walletTask=null,walletError=false,mineError=false;
 const forumErrors={
  muted:tr('当前身份暂时无法发言，可在我的发布中申诉被隐藏的内容。','暫時無法發言，可在我的發佈中申訴被隱藏的內容。','Posting is restricted. You can still appeal hidden content.'),
  repeated:tr('今天已发送过相同评论，请勿重复提交。','今天已發送過相同回覆。','You already sent this comment today.'),
@@ -53,9 +55,26 @@ function moderationNote(p){
 }
 function notice(t){const m=modal.open?'message':'status';el(m).textContent=t;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el(m).textContent='',4600)}
 function dialog(title,markup){el('message').textContent='';el('modalTitle').textContent=title;panel.innerHTML=markup;if(!modal.open)modal.showModal();modal.scrollTop=0}
-function api(path,method='GET',data){
- return fetch(path.startsWith('/')?path:base+path,{method,cache:'no-store',headers:{'X-BayLabor-Space':document.body.dataset.space||'guest',...(data?{'Content-Type':'application/json'}:{})},body:data?JSON.stringify(data):undefined}).then(async r=>{
- const j=await r.json();if(!r.ok)throw Error(({...forumErrors,insufficient:tr('体验积分不足','體驗積分不足','Not enough trial points'),private:tr('请移除个人资料、公司名及链接','請移除個人資料、公司名及連結','Remove identifiers, company names and links'),limit:tr('今天提交次数已达上限','已達每日上限','Daily limit reached')})[j.detail]||tr('暂未完成，请检查内容或稍后重试','未完成，請核對內容或稍後重試','Could not complete. Please check and retry.'));return j});
+async function api(path,method='GET',data){
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),method==='GET'?18000:30000);
+ const failed=()=>tr('服务暂未响应，请稍后重试。','服務暫未回應，請稍後重試。','Service unavailable. Try again shortly.');
+ try{
+  const publicPath=path.startsWith('/api/public/');
+  const r=await fetch(path.startsWith('/')?path:base+path,{method,signal:controller.signal,cache:'no-store',
+   credentials:publicPath?'omit':'same-origin',
+   headers:{...(publicPath?{}:{'X-BayLabor-Space':accountSpace}),...(data?{'Content-Type':'application/json'}:{})},
+   body:data?JSON.stringify(data):undefined});
+  const j=await r.json();
+  if(!r.ok)throw Error(({...forumErrors,insufficient:tr('体验积分不足','體驗積分不足','Not enough trial points'),private:tr('请移除个人资料、公司名及链接','請移除個人資料、公司名及連結','Remove identifiers, company names and links'),limit:tr('今天提交次数已达上限','已達每日上限','Daily limit reached')})[j.detail]||tr('暂未完成，请检查内容或稍后重试','未完成，請核對內容或稍後重試','Could not complete. Please check and retry.'));
+  return j;
+ }catch(e){
+  if(e.name==='AbortError'||e instanceof TypeError||e instanceof SyntaxError){
+   if(path==='stories'&&method==='POST')throw Error(tr('未能确认发送结果。请先查看我的发布，避免重复提交。','未能確認傳送結果。請先查看我的發佈，以免重複提交。','Delivery unconfirmed. Check your posts before resending.'));
+   throw Error(failed());
+  }
+  throw e;
+ }finally{clearTimeout(timer)}
 }
 function starters(){
  const topics=['pay','coach','contract','career','coach'];
@@ -97,15 +116,19 @@ window.addEventListener('storage',e=>{
  if(e.key===null||e.key===bookmarkKey||e.key===draftKey){restoreShelf();render()}
 });
 function openPage(next,push=true){
- lens='all';threadModes.clear();
+ navigation++;lens='all';threadModes.clear();
  if(privatePage()&&next==='cases')selected='all';
- if(push&&next!==page)history.pushState(null,'','#'+next);
+ if(push&&(next!==page||threadHash()))history.pushState(null,'','#'+next);
  page=next;el('search').value='';el('shelfSearch').value='';
  if(page==='saved')collection='all';
  if(page==='mine'&&loaded&&!mySection)mySection=defaultSection();
  render();window.scrollTo(0,0)
 }
-window.addEventListener('popstate',()=>{if(modal.open)modal.close();openPage(pageName(),false)});
+window.addEventListener('popstate',()=>{
+ if(modal.open)modal.close();
+ const id=threadHash();
+ if(id)locateThread(id,false);else openPage(pageName(),false);
+});
 function defaultSection(){
  return drafts.length?'drafts':mine.some(x=>!x.parent)?'posts':mine.length?'replies':'drafts'
 }
@@ -113,8 +136,9 @@ function pickShelf(k){
  if(page==='saved')collection=k;else mySection=k;
  el('shelfSearch').value='';render()
 }
-function showThread(id){
- opened.add(id);selected='all';openPage('hot');
+function showThread(id,push=true){
+ if(push&&threadHash()!==id)history.pushState(null,'','#thread-'+id);
+ opened.add(id);selected='all';openPage('hot',false);
  const node=el('p'+id);
  if(node)node.scrollIntoView({block:'start'});
 }
@@ -133,6 +157,7 @@ function shelfHeader(nav){
  tr('按收藏时间排序，仅在此浏览器保存。','按收藏時間排列，僅儲存在此瀏覽器。','Newest saves first. Stored in this browser.'):
  tr('管理草稿、跟进审核和讨论进展。','管理草稿、跟進審核和討論進展。','Edit drafts and follow your submissions.');
  el('shelfSearchBox').hidden=!library;
+ el('shelfRefresh').hidden=library;
  el('shelfSearch').placeholder=tr('搜索收藏的标题、内容或话题','搜尋收藏的標題、內容或話題','Search saved items and topics');
  el('shelfSearch').setAttribute('aria-label',el('shelfSearch').placeholder);
  el('shelfAction').innerHTML=icon(library?'hot':'create')+(library?tr('看讨论','看討論','Feed'):tr('写一篇','寫一篇','Write'));
@@ -142,8 +167,8 @@ function emptyShelf(title,hint,action,label){
  return `<div class="emptyShelf"><strong>${title}</strong><p>${hint}</p><button onclick="${action}">${label} →</button></div>`
 }
 function statusLine(){
- if(unavailable)return '<div class="shelfInfo">'+tr('未能更新论坛内容。','未能更新論壇內容。','Could not refresh the forum.')+' <button onclick="refresh()">'+tr('重试','重試','Retry')+'</button></div>';
- if(!loaded)return '<div class="shelfInfo">'+tr('正在同步…','正在同步…','Updating…')+'</div>';
+ if(unavailable||shelfError||page==='mine'&&mineError)return '<div class="shelfInfo">'+tr('未能更新论坛内容。','未能更新論壇內容。','Could not refresh the forum.')+' <button onclick="refresh()">'+tr('重试','重試','Retry')+'</button></div>';
+ if(!loaded||shelfRequest)return '<div class="shelfInfo">'+tr('正在同步…','正在同步…','Updating…')+'</div>';
  return '';
 }
 function renderSaved(publicRows){
@@ -159,7 +184,7 @@ function renderSaved(publicRows){
  collection==='cases'?emptyShelf(tr('还没收藏案例','尚未收藏案例','No saved cases'),tr('收藏感兴趣的案例，方便回来看处理经过。','收藏個案，方便重溫處理經過。','Save a case to return to its outcome.'),"openPage('cases')",tabs.cases):
  emptyShelf(collection==='all'?tr('还没有收藏','暫時沒有收藏','Nothing saved yet'):tr('还没收藏讨论','暫時沒有收藏討論','No saved discussions'),tr('在帖子或案例下点一下「收藏」，下次就能在这里找到。','在帖子或案例下點「收藏」，下次就可在這裏找到。','Tap Save on a discussion or case to find it here.'),"openPage('hot')",tr('去看看讨论','去看看討論','Explore discussions'));
  el('feed').innerHTML=statusLine()+(items.map(p=>{
-  if(p.missing&&(!loaded||unavailable))return '';
+  if(p.missing&&(!loaded||unavailable||shelfError||!shelfRows.has(p.id)))return '';
   const title=p.missing?tr('这条内容暂时无法查看','這項內容暫時無法查看','Item currently unavailable'):safe(p.subject);
   return `<article class="savedItem"><button class="savedRead" onclick="locateThread('${p.id}')">
    <small>${p.missing?'':(p.link?tr('案例研读','案例研讀','Case study'):tabs.hot)+' · '+topics[p.topic]}</small>
@@ -183,14 +208,14 @@ function renderMine(publicRows){
   const original=publicRows.find(x=>x.id===(p.parent||p.id)),pending=p.state!=='visible'||p.thread_hidden;
   const title=p.parent?tr('回复 · ','回覆 · ','Re: ')+(original?.subject||topics[p.topic]):p.subject||tr('未命名草稿','未命名草稿','Untitled draft');
   const state=drafting?tr('本机草稿','本機草稿','Local draft'):p.state==='hidden'||p.thread_hidden?tr('已隐藏','已隱藏','Hidden'):pending?tr('待审核','待審核','In review'):tr('已公开','已公開','Published');
-  const detail=drafting||pending||p.parent?'':replies(p.id).length+tr(' 条回复',' 則回覆',' replies');
+  const detail=drafting||pending||p.parent?'':replyCount(p.id)+tr(' 条回复',' 則回覆',' replies');
   return `<article class="ownRow">
    <div class="ownMeta"><span class="${drafting?'draftState':pending?'pendingState':'liveState'}">${state}</span><small>${topics[p.topic]} · ${new Date(p.stamp*1000).toLocaleDateString(lang==='en'?'en':'zh-CN')}</small></div>
    <h2>${safe(title)}</h2><p>${safe(p.situation)}</p>
    ${!drafting?moderationNote(p)+attachment(p):''}
    <div class="ownActions">
    ${drafting?`<button onclick="editDraft('${p.id}')">${icon('create')}${tr('继续编辑','繼續編輯','Edit draft')}</button>`:
-     original?`<button onclick="showThread('${original.id}')">${p.parent?tr('查看原帖','查看原帖','Original post'):tr('跟进讨论','跟進討論','Follow thread')} ${detail}</button>`:
+     original?`<button onclick="locateThread('${original.id}',true,'${p.parent&&!drafting?p.id:''}')">${p.parent?tr('查看原帖','查看原帖','Original post'):tr('跟进讨论','跟進討論','Follow thread')} ${detail}</button>`:
      `<button onclick="previewMine('${p.id}')">${tr('查看内容','查看內容','View submission')}</button>`}
    <button class="removeOwn" onclick="removeMine('${p.id}',${drafting})">${drafting?tr('删除草稿','刪除草稿','Delete draft'):tr('撤回并删除','撤回並刪除','Withdraw')}</button></div></article>`
  }).join('');
@@ -219,9 +244,14 @@ function render(){
  const cards=starters(),rows=posts.filter(x=>!x.parent);
  let list=[...rows,cards[5],cards[3],cards[0],cards[6],cards[4],cards[7],cards[1],cards[8],cards[2]];
  el('lensBar').hidden=privatePage()||page==='notes'||page==='cases';
- el('earlier').hidden=!beforePost||el('lensBar').hidden;
- if(page==='saved')return renderSaved(list);
- if(page==='mine')return renderMine(list);
+ const earlier=el('earlier');
+ earlier.hidden=page==='mine'?!beforeMine||mySection==='drafts':!beforePost||el('lensBar').hidden;
+ earlier.textContent=page==='mine'?tr('加载更早的发布','載入較早的發佈','Load older submissions'):tr('加载更早的讨论和回复','載入較早的討論和回覆','Load earlier discussions and replies');
+ if(privatePage()){
+  fillShelf(list);
+  const shelf=list.concat([...shelfRows.values()].filter(Boolean));
+  return page==='saved'?renderSaved(shelf):renderMine(shelf);
+ }
  el('tabs').innerHTML=Object.entries(tabs).map(([k,v])=>`<button onclick="openPage('${k}')" class="${page===k?'on':''}">${v}</button>`).join('')+'<button onclick="findPost()" aria-label="Search">'+icon('search')+'</button>';
  el('topics').innerHTML=Object.entries(topics).map(([k,v])=>`<button class="${k===selected?'on':''}" onclick="selected='${k}';render()">${v}</button>`).join('');
  el('topics').hidden=page==='notes';
@@ -232,19 +262,19 @@ function render(){
  const empty='<div class="blank">'+tr('这里还没有相关帖子。可以发个问题，邀请大家分享做法。','這裏還未有相關帖子。歡迎提問。','Nothing here yet. Start a discussion.')+'</div>';
  if(page==='notes'){
   const items=reads(),offset=Math.floor(Date.now()/21600000)%items.length;
-  el('feed').innerHTML=[...items.slice(offset),...items.slice(0,offset)].map(([q,v])=>'<article class="read"><small>'+tr('小湾手记','小灣手記','Field notes')+'</small><h2>'+q+'</h2><p>'+v+'</p></article>').join('')+'<article class="read"><a href="'+app+'guides">'+tr('更多指南','更多指南','More guides')+' ↗</a></article>';return;
+  el('feed').innerHTML=[...items.slice(offset),...items.slice(0,offset)].map(([q,v])=>'<article class="read"><small>'+tr('小湾手记','小灣手記','Field notes')+'</small><h2>'+q+'</h2><p>'+v+'</p></article>').join('')+'<article class="read"><a href="'+new URL('/guides',app).href+'?lang='+lang+'">'+tr('更多指南','更多指南','More guides')+' ↗</a></article>';return;
  }
  const hits=list.filter(match);
  if(!el('lensBar').hidden)renderLenses(hits);
  const visible=el('lensBar').hidden?hits:hits.filter(p=>inLens(p,lens));
- el('feed').innerHTML=visible.map(postView).join('')||empty;
+ el('feed').innerHTML=(!loaded||unavailable?statusLine():'')+(visible.map(postView).join('')||empty);
 }
 function replies(id){return posts.filter(x=>x.parent===id)}
 function myPending(id,thread){
  if(unavailable)return [];
  return mine.filter(r=>r.parent===id&&r.state==='pending'&&!r.thread_hidden&&!thread.some(x=>x.id===r.id));
 }
-function last(p){return Math.max(p.stamp,...replies(p.id).map(r=>r.stamp))}
+function last(p){return Math.max(p.stamp,threadStats[p.id]?.latest||0,...replies(p.id).map(r=>r.stamp))}
 function where(k){return app+({contract:'#verify',career:'#offer',pay:'#paycheck',coach:'#coach'}[k]||'')}
 function attachment(p){
  if(!p.size||p.thread_hidden||p.state!=='visible')return '';
@@ -253,7 +283,7 @@ function attachment(p){
 }
 function postView(p){
  const id=p.id,t=p.topic,thread=replies(id),expanded=opened.has(id);
- const pending=myPending(id,thread);
+ const pending=myPending(id,thread),total=replyCount(id);
  const name=p.editor?(p.link?tr('案例研读','案例研讀','Case notes'):tr('小湾提问','小灣提問','Open question')):tr('湾友 ','灣友 ','Peer ')+safe(p.author);
  const desc=p.editor?(p.link?tr('最高人民法院','最高人民法院','SPC')+' · '+p.date:tr('编辑话题','編輯話題','Editorial')):tr('个人自述','個人自述','Personal account')+' · '+new Date(p.stamp*1000).toLocaleDateString();
  const info=(title,body)=>body?'<b>'+title+'</b><p>'+safe(body)+'</p>':'';
@@ -266,7 +296,7 @@ function postView(p){
  ${info(tr('怎么处理','怎樣處理','What happened next'),p.steps)}${info(tr('最后怎样了','結果如何','Outcome'),p.outcome)}${info(tr('值得借鉴','值得參考','Takeaway'),p.tip)}
  ${p.link?'<a target="_blank" rel="noopener noreferrer" href="'+p.link+'">'+tr('核对原文','核對原文','Original')+' ↗</a>':''}</details>`:''}
  ${attachment(p)}
- <div class="act"><button onclick="${thread.length||pending.length?`toggleThread('${id}')`:`writePost('${id}','${t}')`}">${icon('reply')}${thread.length||(pending.length?'':tr('写评论','寫回覆','Reply'))}${pending.length?(thread.length?' · ':'')+tr('我的待审','我的待審','My pending')+' '+pending.length:''}</button>
+ <div class="act"><button onclick="${total||pending.length?`toggleThread('${id}')`:`writePost('${id}','${t}')`}">${icon('reply')}${total||(pending.length?'':tr('写评论','寫回覆','Reply'))}${pending.length?(total?' · ':'')+tr('我的待审','我的待審','My pending')+' '+pending.length:''}</button>
  <button class="${saved.has(id)?'on':''}" onclick="savePost('${id}')">${icon('saved')}${saved.has(id)?tr('已收藏','已收藏','Saved'):tr('收藏','收藏','Save')}</button>
  <a href="${where(t)}" rel="noreferrer">${toolLabel(t)} ↗</a></div>
  <div id="thread${id}" class="thread">${expanded?threadHTML(p,thread):''}</div></div></article>`
@@ -287,7 +317,15 @@ async function checkReply(parent,id){
  if(row)row.scrollIntoView({block:'center'});
  else{mySection='replies';openPage('mine')}
 }
-function toggleThread(id){if(opened.has(id))opened.delete(id);else opened.add(id);render();if(opened.has(id))el('thread'+id).scrollIntoView({block:'nearest'})}
+function toggleThread(id){
+ if(opened.has(id)){
+  opened.delete(id);
+  if(threadHash()===id)history.replaceState(null,'','#'+page);
+  render();return;
+ }
+ opened.add(id);render();el('thread'+id)?.scrollIntoView({block:'nearest'});
+ if(replyCount(id)>replies(id).length&&!threadCursors.has(id))updateThread(id);
+}
 function savePost(id){
  const list=new Set(saved),remove=list.has(id);
  if(remove)list.delete(id);else list.add(id);
@@ -309,14 +347,28 @@ async function refresh(){
  hold=loadForum();
  try{await hold}finally{hold=false}
 }
-async function loadForum(){
+async function loadWallet(){
+ const task=walletTask=api('community-wallet');
  try{
-  const [a,b,c]=await Promise.all([api('/api/public/community'),api('stories'),api('community-wallet')]);
-  loaded=true;unavailable=false;
-  posts=a.posts;beforePost=a.before||'';mine=b.posts;enabled=a.enabled;instantAvailable=!!a.instant;semanticAvailable=!!a.semantic;wallet=c;
+  const data=await task;
+  if(task===walletTask){wallet=data;walletError=false}
+ }catch{if(task===walletTask)walletError=true}
+ finally{if(task===walletTask)walletTask=null}
+}
+async function loadForum(){
+ // Wallet latency or failure cannot block public posts, replies or submissions.
+ loadWallet();
+ const [feed,own]=await Promise.allSettled([api('/api/public/community'),api('stories')]);
+ unavailable=feed.status!=='fulfilled'||!Array.isArray(feed.value?.posts);
+ mineError=own.status!=='fulfilled'||!Array.isArray(own.value?.posts);
+ if(!mineError){mine=own.value.posts;beforeMine=own.value.before||''}
+ if(!unavailable){
+  const a=feed.value;
+  loaded=true;resetFeed(a);
+  enabled=a.enabled;instantAvailable=!!a.instant;semanticAvailable=!!a.semantic;
   el('ask').innerHTML=icon('more')+' '+(enabled?tr('发个问题','發個問題','Ask a question'):tr('写个草稿','撰寫草稿','Draft a question'));
- }catch{unavailable=true;notice(tr('网络暂不可用，显示精选话题','暫時未能連線，顯示精選話題','Offline · editorial topics'))}
- finally{render()}
+ }
+ render();
 }
 function writePost(parent='',t=selected,editing=null){
  const replyingTo=parent&&[...starters(),...posts].find(x=>x.id===parent)?.subject;
@@ -384,7 +436,8 @@ function writePost(parent='',t=selected,editing=null){
     notice(result.state==='visible'?tr('评论已公开','回覆已公開','Reply published'):tr('已收到，待审核期间仅自己可见。','已收到，待審期間僅自己可見。','Received. Only you can see it until approved.'));
    }else{
     mySection=parent?'replies':'posts';openPage('mine');
-    notice(result.state==='hidden'?tr('评论未公开，可以申请复核。','回覆未公開，可申請覆核。','Not published. You may appeal.'):tr('已提交，等待管理员审核。','已提交，等待管理員審核。','Submitted for moderator review.'));
+    notice(result.state==='visible'?tr('评论已公开，列表暂未更新。','回覆已公開，列表暫未更新。','Reply published. The list is still updating.'):
+     result.state==='hidden'?tr('评论未公开，可以申请复核。','回覆未公開，可以申請覆核。','Not published. You may appeal.'):tr('已提交，等待管理员审核。','已提交，等待管理員審核。','Submitted for moderator review.'));
    }
    if(!clean)notice(tr('已提交，未能移除本机草稿','已提交，未能移除本機草稿','Submitted. Could not remove local draft.'));
   }catch(err){if(form.isConnected)notice(err.message)}
@@ -440,13 +493,18 @@ async function readFile(id,price){
   el('materialBody').textContent=data.text;
   el('download').onclick=()=>{
    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data.text],{type:'text/plain;charset=utf-8'}));a.download='BayLabor-note.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
-  };await refresh();
+  };await loadWallet();render();
  }catch(err){notice(err.message)}
 }
 async function pointAction(k){
  try{await api('community-wallet/'+k,'POST');await refresh();walletPage()}catch(e){notice(e.message)}
 }
-function walletPage(){
+async function walletPage(){
+ if(walletTask)await walletTask.catch(()=>{});
+ if(walletError){
+  dialog(tr('交流积分','交流積分','Community points'),'<p>'+tr('积分暂时无法读取，仍可正常浏览和发言。','積分暫時無法讀取，仍可瀏覽及留言。','Points are temporarily unavailable. Discussions still work.')+'</p><button class="primary" id="retryPoints">'+tr('重试','重試','Retry')+'</button>');
+  el('retryPoints').onclick=async e=>{const button=e.currentTarget;button.disabled=true;await loadWallet();if(button.isConnected&&modal.open)walletPage()};return;
+ }
  const w=wallet;
  dialog(tr('交流积分 · 模拟体验','交流積分 · 模擬體驗','Community points · Demo'),`<p>${tr('不收真钱，不能兑换现金。访客积分仅用于当前浏览器，服务重建可能清空记录。','不收費，不能兌現。訪客和示範紀錄可能重設。','No real money or cash value. Guest and demo records may reset.')}</p>
  <div class="notice">${tr('奖励积分','獎勵積分','Rewards')} <b>${w.bonus||0}</b>　${tr('模拟充值','模擬充值','Test credits')} <b>${w.credit||0}</b></div>
@@ -464,6 +522,14 @@ async function news(){
  }catch{el('headlines').hidden=true}
 }
 function setup(){
+ document.documentElement.lang=lang;
+ el('brand').href='/community?lang='+lang;
+ el('return').href=app;
+ el('shelfRefresh').textContent=tr('刷新','更新','Refresh');
+ el('shelfRefresh').onclick=async e=>{
+  const button=e.currentTarget;button.disabled=true;
+  try{await refresh()}finally{button.disabled=false}
+ };
  el('name').textContent=tr('小湾职场论坛','小灣職場論壇','Bay Forum');
  el('headline').textContent=tr('工作里的事，一起聊聊','工作上的事，一起傾','Talk about work');
  el('dek').textContent=tr('多听一种经历，多一种解法。','多聽一段經歷，多一個方法。','Learn from each other’s experience.');
@@ -480,8 +546,7 @@ function setup(){
  el('sponsor').onclick=()=>count('click');
  const io=new IntersectionObserver(a=>{if(a[0].isIntersecting){count('view');io.disconnect()}});io.observe(el('sponsor'));
  }).catch(()=>{});
- el('earlier').textContent=tr('加载更早的讨论和回复','載入較早的討論和回覆','Load earlier discussions and replies');
- render();refresh().then(()=>{if(threadHash())locateThread(threadHash())});news();setInterval(()=>{if(!document.hidden)news()},300000);
+ render();refresh().then(()=>{if(threadHash())locateThread(threadHash(),false)});news();setInterval(()=>{if(!document.hidden)news()},300000);
  setInterval(()=>{if(!document.hidden&&!modal.open&&!opened.size&&!readingOlder&&!beforePost&&!document.querySelector('.post details[open]'))refresh()},60000)
 }
 setup();

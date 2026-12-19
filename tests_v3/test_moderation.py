@@ -137,6 +137,28 @@ def test_report_mute_appeal_and_restore(space):
     assert admin.get(ADMIN).json()["stats"]["reports"]==0
 
 
+def test_shelves_and_thread_counts_follow_moderation(space):
+    owner,peer,admin,_=space
+    def publish(uid):
+        assert admin.post(ADMIN+"/"+uid+"/publish").status_code==200
+    root=owner.post(STORIES,json=dict(subject="入职沟通",situation="想多了解工作时间",consent=True)).json()["id"]
+    def lookup():
+        return peer.post(PUBLIC+"/lookup",json={"ids":[root]}).json()
+    assert lookup()=={"posts":[], "threads":{}}
+    publish(root)
+    pending=reply(peer,"我的岗位还有后续安排。",parent=root,instant=False).json()["id"]
+    visible=reply(peer,"建议保留工资单。",parent=root).json()["id"]
+    assert lookup()["threads"][root]["total"]==1
+    assert set(p["id"] for p in owner.get(PUBLIC,params={"thread":root,"focus":pending}).json()["posts"])=={root,visible}
+    assert owner.get(STORIES,params={"before":pending}).status_code==404
+    assert [p["id"] for p in peer.get(STORIES,params={"before":visible}).json()["posts"]]==[pending]
+    publish(pending)
+    assert lookup()["threads"][root]["total"]==2
+    assert admin.post(ADMIN+"/"+root+"/hide").status_code==200
+    assert lookup()=={"posts":[], "threads":{}}
+    assert not peer.get(PUBLIC,params={"thread":root,"focus":visible}).json()["posts"]
+
+
 def test_hidden_thread_and_attachment(space):
     a,b,admin,_=space
     root=a.post(STORIES,json=dict(subject="试用期怎么算",situation="准备签约如何判断试用期",consent=True)).json()["id"]
