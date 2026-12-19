@@ -38,7 +38,7 @@ Windows 双击 `WatchTraining.bat`，保持窗口打开。每 15 秒扫描一次
 - 反馈：算错了
 - 反馈：重复追问
 
-反馈事件只含地区、城市、分类和时间，按近 30 天统计。问题标签用于安排人工复核，不会自动进入训练。训练室只读取同一台设备配置的运营数据库。云端 30 天内的汇总由已登录管理员查看 `GET /api/ops/training-feedback`，服务重建可能导致临时库提前清空。云端不会把记录自动发到电脑。把经过核实的问题另写成独立 regression 题，另外写训练样本。涉及计算、记忆或地区逻辑的错误要先在应用测试中复现，再改程序。
+反馈事件只含地区、城市、分类和时间，按近 30 天统计。问题标签用于安排人工复核，不会自动进入训练。Windows 启动器默认读取同一副本 tools/run_agent.py 使用的 .baylabor/agent.sqlite3。若使用命令行，请通过 BAYLABOR_OPS_DB 指向同一份运营库。云端 30 天内的汇总由已登录管理员查看 `GET /api/ops/training-feedback`，服务重建可能导致临时库提前清空。云端不会把记录自动发到电脑。把经过核实的问题另写成独立 regression 题，另外写训练样本。涉及计算、记忆或地区逻辑的错误要先在应用测试中复现，再改程序。
 
 ## 训练原理和边界
 
@@ -58,6 +58,7 @@ python training/engine.py train PRC --approved --feed training/PRC/sample.csv
 python training/engine.py activate PRC --version <候选版本号>
 python training/engine.py rollback PRC
 python training/watch.py --once
+python training/atlas.py BayLabor-Cases.html
 python training/engine.py feedback HK
 ```
 
