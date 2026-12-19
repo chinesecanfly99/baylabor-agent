@@ -448,3 +448,161 @@ def test_new_account_does_not_silently_replace_uploaded_source(client):
     assert "cash" not in run(client, "继续核对", b["state"])
     c = run(client, "更正，HR说固定14薪。", b["state"])
     assert c["cash"]["gap"] == "30000" and not c["state"]["pending_sources"]
+
+
+def test_agent_stream_matches_json_and_keeps_drafts_private(client):
+    body = {"message": "帮我准备签前面谈", "agent": {"docs": DOCS}, "save_to_archive": False}
+    plain = client.post(URL, json=body)
+    result = client.post(URL, json=body, headers={"Accept": "application/x-ndjson"})
+    assert result.status_code == 200 and "ndjson" in result.headers["content-type"]
+    assert "no-store" in result.headers["cache-control"]
+    frames = [json.loads(line) for line in result.iter_lines()]
+    assert frames[0] == {"type": "start", "kind": "sign"}
+    assert frames[-1] == {"type": "result", "data": plain.json()}
+    assert frames[-2]["event"]["tool"] == "review"
+    steps = [e["event"]["tool"] for e in frames if e["type"] == "step"]
+    assert steps == path(plain.json()["agent_report"]) and "brief" in steps
+    for word in ("深圳", "15000", "14 薪", "draft_to_check", "30000", "docs", "dossier_id"):
+        assert word not in json.dumps(frames[:-1], ensure_ascii=False)
+    uploaded = client.post(
+        URL + "-with-file",
+        headers={"Accept": "application/x-ndjson"},
+        files={"file": ("contract.txt", DOCS["contract"].encode(), "text/plain")},
+        data={"message": SIGN, "agent_context": json.dumps({"docs": {"offer": DOCS["offer"]}})},
+    )
+    assert json.loads(uploaded.text.splitlines()[-1])["data"]["agent_report"]["cash"]["gap"] == "30000"
+    legacy = client.post(URL, json={"message": SIGN}, headers={"Accept": "application/x-ndjson"})
+    assert "application/json" in legacy.headers["content-type"]
+
+
+def test_unfinished_stream_does_not_dispatch_more_actions(monkeypatch):
+    import asyncio
+
+    called = Mock(side_effect=AssertionError("A cancelled job must not continue"))
+    monkeypatch.setattr(agent.llm_router, "call_chat_json", called)
+
+    async def stream():
+        req = agent.WorkerConsultRequest(message=SIGN, agent={"docs": DOCS}, use_live_llm=True)
+        frames = agent.Mission(req).progress()
+        assert (await anext(frames))["type"] == "start"
+        assert (await anext(frames))["type"] == "planning"
+        await frames.aclose()
+
+    asyncio.run(stream())
+    assert not called.called
+
+
+def test_stream_redacts_errors_and_returns_no_unchecked_report(client, monkeypatch):
+    monkeypatch.setattr(agent.Mission, "review", Mock(side_effect=ValueError("private failure")))
+    response = client.post(
+        URL, json={"message": SIGN, "agent": {"docs": DOCS}}, headers={"Accept": "application/x-ndjson"}
+    )
+    assert json.loads(response.text.splitlines()[-1]) == {"type": "error"}
+    assert "private failure" not in response.text and "agent_report" not in response.text
+
+
+@pytest.mark.parametrize("message", ["帮我准备跟HR面谈", "準備簽署前面談", "Prepare a brief to talk to HR"])
+def test_preparation_requires_verified_sources_and_tracks_changes(client, message):
+    a = run(client, message)
+    assert path(a)[-3:] == ["brief", "ask", "review"] and a["cash"]["gap"] == "30000"
+    scenarios = a["brief"]["scenarios"]
+    assert a["brief"]["topic"] == a["draft_topic"] == "bonus"
+    assert {s["style"] for s in scenarios} == {"firm", "delay"}
+    for lang in ("zh-CN", "zh-HK", "en"):
+        assert "14 / 12" in scenarios[0]["lines"][lang]["reply"]
+    b = run(client, "更正，合同月薪15000元，13薪。", a["state"])
+    assert b["cash"]["gap"] == "15000" and "14 / 13" in str(b["brief"])
+    c = run(client, "只看证据", b["state"])
+    assert "brief" not in c and "cash" not in c and not c["draft"]
+    d = run(client, "HR说额外两薪按绩效发", a["state"])
+    assert "update" in d["missing"] and "brief" not in d and not d["draft"]
+    assert "brief" not in run(client, message, {})
+    assert "brief" not in run(client, "帮我准备和HR面谈，然后直接发送给HR")
+
+
+def test_unattributed_change_then_new_evidence(client):
+    a = run(client, "深圳，Offer月薪15000元14薪，合同月薪15000元12薪。", {})
+    assert a["cash"]["gap"] == "30000"
+    b = run(client, "等等，额外两薪要看绩效。", a["state"])
+    assert "cash" not in b and "pay_source" in b["missing"] and b["state"]["docs"] == a["state"]["docs"]
+    assert "cash" not in run(client, "继续", b["state"])
+    for origin in ("HR", "是HR说的", "HR 話嘅", "from HR"):
+        resumed = run(client, origin, b["state"])
+        assert "conditions" in resumed["missing"] and "绩效" in resumed["state"]["docs"]["chat"]
+    c = run(client, "HR说额外两薪要看绩效。", b["state"])
+    assert "conditions" in c["missing"] and "cash" not in c
+    assert not c["state"]["pending_pay"]
+    assert any("绩效" in r["quote"] and r["source"] == "chat" for r in c["items"][0]["refs"])
+    d = run(client, "更正，HR说固定14薪。", c["state"])
+    assert d["cash"]["gap"] == "30000"
+
+
+def test_simulated_reviewer_rejects_misplaced_draft_and_selects_objection(client, monkeypatch):
+    seen = []
+
+    def fake(prompt, payload, tier, timeout):
+        data = json.loads(payload.split(">", 1)[1].split("</", 1)[0])
+        seen.append(data)
+        tool = data["allowed"][0]
+        if tool == "draft":
+            return {"tool": tool, "topic": "salary"}, "live"
+        if data["phase"] == "review":
+            assert data["draft_topic"] == "salary" and "固定工资" in data["draft_to_check"]
+            assert "repair" in prompt and "30000" not in payload
+            return {"tool": "brief", "style": "friendly", "repair": "wrong_priority"}, "live"
+        return {"tool": tool}, "live"
+
+    monkeypatch.setattr(agent.llm_router, "call_chat_json", fake)
+    a = run(client, "帮我准备签前面谈", live=True)
+    assert len(seen) == a["model_calls"] == 6
+    assert a["brief"]["scenarios"][0]["style"] == "friendly"
+    assert a["draft_topic"] == "bonus" and "14 / 12" in a["draft"] and "固定工资" not in a["draft"]
+    correction = next(e for e in a["events"] if e["tool"] == "rewrite")
+    assert correction["requested_by"] == "model" and correction["status"] == "wrong_priority"
+    assert a["cash"]["gap"] == "30000"
+
+
+def test_program_repairs_incomplete_model_question(client, monkeypatch):
+    def fake(prompt, payload, tier, timeout):
+        data = json.loads(payload.split(">", 1)[1].split("</", 1)[0])
+        tool = data["allowed"][0]
+        if tool == "draft":
+            return {
+                "tool": tool,
+                "topic": "bonus",
+                "wording": {
+                    "draft": "请确认合同中关于发薪月数的安排。",
+                    "reason": "签署合同前需要明确薪资。",
+                },
+            }, "live"
+        return {"tool": tool}, "live"
+
+    monkeypatch.setattr(agent.llm_router, "call_chat_json", fake)
+    a = run(client, live=True)
+    assert any(e.get("requested_by") == "guard" for e in a["events"])
+    assert "额外部分的条件和发放日" in a["draft"] and "advice" not in a
+
+
+def test_simulated_stream_propagates_provider_failure_to_same_request(client, monkeypatch):
+    from types import SimpleNamespace
+
+    from baylabor import personal_ai
+
+    route = SimpleNamespace(status="ready")
+    monkeypatch.setattr(personal_ai, "bind", lambda req: route)
+
+    def mock(*args):
+        assert agent.operations.feature.get() == "worker_agent"
+        assert personal_ai.current.get() is route
+        route.status = "expired"
+        return None, "unavailable"
+
+    monkeypatch.setattr(agent.llm_router, "call_chat_json", mock)
+    res = client.post(
+        URL,
+        json={"message": SIGN, "agent": {"docs": DOCS}, "use_live_llm": True},
+        headers={"Accept": "application/x-ndjson"},
+    )
+    frame = json.loads(res.text.splitlines()[-1])
+    assert frame["ai_status"] == "expired"
+    assert frame["data"]["agent_report"]["mode"] == "fallback"

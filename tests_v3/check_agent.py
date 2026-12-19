@@ -1,6 +1,7 @@
 """Browser-through-ASGI checks. --live is opt-in, uses only a hidden prompt and synthetic inputs."""
 
 import getpass
+import json
 import os
 import sys
 import tempfile
@@ -44,11 +45,14 @@ def main(secret):
             headers = {
                 k: v
                 for k, v in r.request.headers.items()
-                if k in ("content-type", "x-baylabor-space", "x-baylabor-model")
+                if k in ("accept", "content-type", "x-baylabor-space", "x-baylabor-model")
             }
             res = api.request(r.request.method, url.path, content=r.request.post_data_buffer, headers=headers)
             if url.path.endswith("/consult") and res.is_success:
-                reports.append(res.json()["agent_report"])
+                assert "ndjson" in res.headers["content-type"]
+                frames = [json.loads(line) for line in res.iter_lines()]
+                assert frames[0]["type"] == "start" and frames[-1]["type"] == "result"
+                reports.append(frames[-1]["data"]["agent_report"])
             r.fulfill(
                 status=res.status_code,
                 body=res.content,
@@ -138,7 +142,10 @@ def main(secret):
             p.click("#bayApply")
             p.wait_for_selector("#working", state="hidden")
             assert reports[-1]["cash"]["gap"] == "15000"
+            assert "30,000 → 15,000" in p.inner_text(".bayRevision")
+            assert p.locator(".bayMath").count() == 1
             assert p.evaluate("localStorage.length") == 0
+            snap(p, "corrected")
             p.once("dialog", lambda d: d.accept())
             p.click("[data-task=save]")
             assert p.evaluate("localStorage.length") == 1
@@ -185,6 +192,64 @@ def main(secret):
             p.uncheck("#bayMemory")
             assert p.evaluate("localStorage.length") == 0
             print("Passed: opt-in cross-task recall and erasure")
+            p.click("[data-bay=prepare]")
+            p.wait_for_selector(".bayBrief")
+            assert (
+                reports[-1]["state"]["objective"] == "meeting" and len(reports[-1]["brief"]["scenarios"]) == 2
+            )
+            with p.expect_download() as download:
+                p.click("[data-bay=export]")
+            saved_note = download.value.path().read_text(encoding="utf-8-sig")
+            assert "30,000" in saved_note and "模拟回应" in saved_note and "L1" in saved_note
+            assert "14 / 12" in saved_note and "统一版本" in saved_note and "sk-" not in saved_note
+            p.locator(".bayBrief").scroll_into_view_if_needed()
+            snap(p, "meeting")
+            p.locator("[data-bay=scenario]").last.click()
+            assert p.input_value("#hrStyle") == "delay"
+            assert "14 / 12" in p.input_value("#coachInput") and "14 薪" in p.text_content("#practiceBrief")
+            p.evaluate("switchTab('advisor')")
+            uncertain = send(p, "额外两薪要看绩效。")
+            assert "pay_source" in uncertain["missing"] and "撤回" in p.inner_text(".bayRevision")
+            p.click("[data-bay=assign][data-key=chat]")
+            p.wait_for_selector(".bayBrief")
+            paused = reports[-1]
+            assert not paused.get("cash") and "conditions" in paused["missing"]
+            assert "绩效" in p.inner_text(".bayRun") and not p.locator(".bayMath").count()
+            assert p.evaluate("activePractice().drill===null")
+            assert not p.input_value("#coachInput")
+            print("Passed: meeting, download, drill handoff and invalidation")
+            # Deliver part of a real frame, split in the middle of a Chinese character.
+            p.evaluate(r"""async () => {
+              const d=activePractice(),enc=new TextEncoder();
+              let stream;
+              const r=new Response(new ReadableStream({start(c){stream=c}}),{headers:{"content-type":"application/x-ndjson"}});
+              d.busy=true;refreshExperience(d);
+              window.halfRun={stream,promise:bayAgent.consume(r,d,d.agentEpoch)};
+              stream.enqueue(enc.encode(JSON.stringify({type:'running',event:{tool:'compare',by:'model'}})+'\n'));
+            }""")
+            assert "对照多份材料" in p.inner_text("#working")
+            snap(p, "progress")
+            assert (
+                p.evaluate(r"""async () => {
+              const {stream,promise}=window.halfRun,d=activePractice();
+              const data={dossier_id:d.dossier_id,agent_report:{draft:'测试'}};
+              const raw=new TextEncoder().encode(JSON.stringify({type:'result',data})+'\n');
+              for(const v of raw)stream.enqueue(Uint8Array.of(v));
+              stream.close();const result=await promise;
+              delete window.halfRun;delete d.progress;d.busy=false;refreshExperience(d);
+              return result.agent_report.draft;
+            }""")
+                == "测试"
+            )
+            assert p.evaluate(r"""async ()=>{
+              const d=activePractice();
+              for(const line of ['{"type":"start"}','{"type":"error"}','{"type":"result","data":{"dossier_id":"wrong","agent_report":{}}}']){
+               const r=new Response(line+'\n',{headers:{"content-type":"application/x-ndjson"}});
+               try{await bayAgent.consume(r,d,d.agentEpoch);return false}catch{}
+              }
+              return true;
+            }""")
+            print("Passed: streamed progress, UTF-8 fragments, incomplete and foreign results")
             for width in (1366, 375):
                 for lang in ("zh-CN", "zh-HK", "en"):
                     q = page(width, lang)
@@ -198,6 +263,11 @@ def main(secret):
                     assert q.locator(".bayTrace li").count() >= 5
                     q.click(".bayJump")
                     expect(q.locator(".bayDraft")).to_be_in_viewport()
+                    q.click("[data-bay=prepare]")
+                    q.wait_for_selector(".bayBrief")
+                    assert q.locator(".bayBrief article").count() == 2
+                    q.locator(".bayBrief").scroll_into_view_if_needed()
+                    snap(q, f"meeting-{width}-{lang}")
                     q.close()
             print("Passed: desktop/mobile in Simplified Chinese, Traditional Chinese and English")
             assert not errors, errors

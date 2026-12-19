@@ -19,11 +19,12 @@ Tool = Literal[
     "calculate",
     "lookup",
     "draft",
+    "brief",
     "rank",
     "ask",
     "finish",
 ]
-Objective = Literal["review", "numbers", "message", "evidence"]
+Objective = Literal["review", "numbers", "message", "evidence", "meeting"]
 Kind = Literal["auto", "sign", "departure", "paycheck", "resume", "offers", "coach"]
 Topic = Literal[
     "auto",

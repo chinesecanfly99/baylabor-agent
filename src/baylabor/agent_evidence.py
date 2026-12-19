@@ -23,6 +23,10 @@ UNCERTAIN = re.compile(
     r"\d\s*薪?\s*[-–—~至到]\s*\d+\s*薪",
     re.IGNORECASE,
 )
+EXTRA_PAY = re.compile(
+    r"额外|額外|另外|多[发發]|[两兩二三四五六七八九]薪|[奖獎]金|花[紅红]|双薪|雙薪|bonus|extra (?:pay|months?)",
+    re.IGNORECASE,
+)
 TOPICS = {
     **promises.TOPICS,
     **{k: re.compile(p, re.IGNORECASE) for k, p in signing.PATTERNS.items() if k not in promises.TOPICS},
@@ -78,17 +82,53 @@ def ingest(ctx, message, file_text, file_name, vault):
     if shared:
         ctx.common_pay = message
     matches = [] if shared else list(LABEL.finditer(message))
+    # A short answer supplies attribution only. Never treat it as fresh document text.
+    if ctx.pending_pay and ctx.pending_pay != "…" and not file_text and len(matches) == 1:
+        label = matches[0]
+        if re.fullmatch(
+            r"(?:是|来自|來自|出自|from|the|it was|it’s|it's)?\s*",
+            message[: label.start()].strip(),
+            re.IGNORECASE,
+        ) and re.fullmatch(
+            r"(?:(?:[说說話写寫提]|承[诺諾]|[补補]充|讲|講|回[覆复]|聊天|[邮郵]件|[里裡中]){0,3}(?:的|嘅)?|said|chat|message)?[。.！!]*",
+            message[label.end() :].strip(),
+            re.IGNORECASE,
+        ):
+            captures[label.lastgroup] = [ctx.pending_pay]
     for i, match in enumerate(matches):
         end = matches[i + 1].start() if i + 1 < len(matches) else len(message)
         value = message[match.end() : end].strip(" \t\n,，。:：;；")
         if not (
             MONTH.search(value)
+            or EXTRA_PAY.search(value)
+            and UNCERTAIN.search(value)
             or any(p.search(value) for p in TOPICS.values())
             or re.search(r"^(?:写着|写明|寫明|[：:]|[说話說]|says?|states?)", value, re.IGNORECASE)
             and len(value) >= 5
         ):
             continue
         captures.setdefault(match.lastgroup, []).append(message[match.start() : end].strip(" \t\n,，;；"))
+    # A correction without a source can invalidate an estimate but cannot change a document.
+    if (
+        ctx.docs
+        and "contract" in ctx.docs
+        and not matches
+        and not shared
+        and not file_text
+        and (
+            (EXTRA_PAY.search(message) or MONTH.search(message))
+            and UNCERTAIN.search(message)
+            or re.search("更正|应[为為]|改[为成為]|其[实實]|correct|actually", message, re.IGNORECASE)
+            and (MONTH.search(message) or promises.money(message, False))
+        )
+    ):
+        ctx.pending_pay = message if len(message) <= 480 else "…"
+    if any(
+        MONTH.search(v) or (EXTRA_PAY.search(v) and UNCERTAIN.search(v)) or promises.money(v, False)
+        for parts in captures.values()
+        for v in parts
+    ):
+        ctx.pending_pay = ""
     for k, parts in captures.items():
         addition = "\n".join(parts)
         if (
@@ -106,7 +146,12 @@ def ingest(ctx, message, file_text, file_name, vault):
                 and not promises.money(old, False)
             ):
                 addition = old + "\n" + addition
-            if old and MONTH.search(old) and not MONTH.search(addition) and UNCERTAIN.search(addition):
+            if (
+                old
+                and MONTH.search(old)
+                and not MONTH.search(addition)
+                and (UNCERTAIN.search(addition) or k == "chat" and not promises.money(addition, False))
+            ):
                 addition = old + "\n" + addition
             ctx.docs[k] = addition
             ctx.common_pay = ""
@@ -128,6 +173,8 @@ def ingest(ctx, message, file_text, file_name, vault):
             if len(matches) == 1
             else "contract"
         )
+        if MONTH.search(file_text) or EXTRA_PAY.search(file_text) and UNCERTAIN.search(file_text):
+            ctx.pending_pay = ""
         ctx.docs[key] = vault.sanitize_and_mask(file_text.strip())
         reported.discard(key)
         pending.discard(key)
@@ -152,7 +199,9 @@ def ingest(ctx, message, file_text, file_name, vault):
         ctx.no_money = True
     elif re.search("算算|算一下|[计計]算|calculate", message, re.IGNORECASE):
         ctx.no_money = False
-    if re.search("简短|簡短|一句|brief|short", message, re.IGNORECASE):
+    if re.search(r"简短|簡短|一句|\bbrief(?:ly)?\b(?!\s*me)|short", message, re.IGNORECASE) and not re.search(
+        "meeting brief|negotiation brief", message, re.IGNORECASE
+    ):
         ctx.short = True
     elif re.search("详细|詳細|detail", message, re.IGNORECASE):
         ctx.short = False
@@ -242,10 +291,15 @@ def inspect(ctx, region, tool):
     counts, refs = terms(docs)
     if refs and (tool != "clauses" or len(docs) == 1):
         distinct = {v for values in counts.values() for v in values}
-        if len(distinct) > 1 or not any(r["topic"] == "bonus" for r in rows):
-            ambiguous = any(len(v) > 1 for v in counts.values()) or any(
-                UNCERTAIN.search(r["quote"]) for r in refs
-            )
+        qualifiers = pay_conditions(docs)
+        if qualifiers or len(distinct) > 1 or not any(r["topic"] == "bonus" for r in rows):
+            ambiguous = bool(qualifiers) or any(len(v) > 1 for v in counts.values())
+            for q in qualifiers:
+                if not any(
+                    r["source"] == q["source"] and r["line"] == q["line"] and UNCERTAIN.search(r["quote"])
+                    for r in refs
+                ):
+                    refs.append(q)
             state = (
                 "ambiguous"
                 if ambiguous
@@ -265,8 +319,23 @@ def rank(items, focus):
     return sorted(items, key=lambda x: (x["topic"] != focus, PRIORITY.index(x["state"])))
 
 
+def pay_conditions(docs):
+    refs = []
+    for k, doc in docs.items():
+        if not (MONTH.search(doc) or EXTRA_PAY.search(doc) or TOPICS["bonus"].search(doc)):
+            continue
+        for n, row in promises.lines(doc):
+            match = UNCERTAIN.search(row)
+            if match:
+                refs.append(
+                    {"source": k, "line": n, "quote": row[max(0, match.start() - 40) : match.end() + 70]}
+                )
+                break
+    return refs
+
+
 def uncertain_months(docs):
-    return any(UNCERTAIN.search(doc) and MONTH.search(doc) for doc in docs.values())
+    return bool(pay_conditions(docs))
 
 
 def inputs(docs, region, common_pay=""):

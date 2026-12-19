@@ -226,8 +226,8 @@ function beginDrill(item,b=null,ask=''){
  if((input.value||d.coachFile)&&!confirm(tr('替换当前演练草稿？','取代目前演練草稿？','Replace this practice draft?')))return;
  const question=ask||(b?crossPoint(b,item).question:crossTopics()[item.topic][2]);
  const sample=item.job?item.sample:b?b.sample:d.signing?.sample;
- d.drill={cross:!!b,job:!!item.job,sample:!!sample,payload:{topic:item.topic,ask:question,style:'open',
-    excerpts:item.job?item.excerpts:b?item.refs.map(x=>x.source+' · '+x.quote):[item.quote]}};
+ d.drill={agent:!!b?.agent,cross:!!b,job:!!item.job,sample:!!sample,payload:{topic:item.topic,ask:question,style:b?.agent?b.style:'open',
+    excerpts:item.job?item.excerpts:b?item.refs.slice(0,4).map(x=>x.source+' · '+x.quote):[item.quote]}};
  d.drillFrom=d.coachTurns.length;d.review=null;d.practiceRun=(d.practiceRun||0)+1;d.coachFile=null;d.failedLine=null;
  input.value=question;switchTab('tools');selectStudio(false);chooseRole('hr');renderCoachFeed(d);
  byId('practiceBrief').scrollIntoView({block:'start'});
@@ -256,7 +256,7 @@ function drillRecap(d,r){
  [tr('提出备选方案','提出替代方案','Proposed a fallback'),/如果|不行的话|否则|否則|替代|备选|備選|若|instead|if |alternative/i]];
  return `<div class="drillRecap"><b>${tr('从你的发言中识别到','從你的發言中辨識到','In your own words')}</b>${checks.map(([title,re])=>'<p>'+(re.test(words)?'✓ ':'○ ')+title+'</p>').join('')}
  <button class="soft" id="repeatGap" onclick="retryDrill()">${tr('针对不足再练','針對不足再練','Retry the gap')}</button>
- <button class="soft" onclick="${d.drill.job?"openJobs('offer')":"switchTab('paycheck')"}">${tr('回到原文核实','回到原文核實','Check the sources')}</button></div>`;
+ <button class="soft" onclick="${d.drill.agent?"switchTab('advisor')":d.drill.job?"openJobs('offer')":"switchTab('paycheck')"}">${tr('回到原文核实','回到原文核實','Check the sources')}</button></div>`;
 }
 function retryDrill(){
  const d=activePractice();if(!d.drill||!d.review)return;

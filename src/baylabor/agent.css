@@ -49,3 +49,15 @@ body:not(.blank-case) #bayExample{display:none}
 @media(max-width:415px){#uiBrand{font-size:12px;letter-spacing:0}}
 .bayJump{font:inherit;font-size:13px;font-weight:600;color:var(--link);background:none;border:0;padding:2px 0;cursor:pointer;margin-right:12px}
 .bayJump:hover{text-decoration:underline}
+
+#working strong,#working small{display:block;overflow-wrap:anywhere}
+#working small{color:var(--muted);margin-top:3px}
+.bayRevision{white-space:pre-line;color:#135c50;background:#edf8f4;border-left:3px solid #238372;padding:8px 12px;margin:10px 0;font-weight:550}
+
+.bayBrief{margin:15px 0 4px;padding:16px 18px;background:#f2f6fc;border-radius:15px}
+.bayBrief h3{font-size:17px;line-height:1.4;margin:0;color:var(--navy)}
+.bayBrief article{border-top:1px solid var(--border);margin-top:12px;padding:12px 0 3px}
+.bayBrief article strong{font-size:14px;color:var(--link)}
+.bayBrief article p{font-size:14px}
+.bayBrief>.bayJump{margin-top:10px}
+.bayAssign{padding:10px 12px;background:#fff8ec;border-radius:12px}.bayAssign q{display:block;margin-bottom:6px}.bayAssign div{display:flex;flex-wrap:wrap;gap:6px}\n

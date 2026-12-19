@@ -75,6 +75,7 @@ class AgentContext(BaseModel):
     focus: Topic = "auto"
     pending_sources: list[Literal["listing", "chat", "offer", "contract"]] = Field(default_factory=list, max_length=4)
     common_pay: str = Field("", max_length=240)
+    pending_pay: str = Field("", max_length=480)
     no_money: bool = False
     short: bool = False
     notes: str = Field("", max_length=12000)

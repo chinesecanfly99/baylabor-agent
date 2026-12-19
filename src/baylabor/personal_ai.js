@@ -177,9 +177,9 @@ const personalAI=(()=>{
   if(!request?.use_live_llm&&!url.endsWith('/follow-up'))return '';
   return handle;
  }
- function result(id,r){
+ const pendingStreams=new WeakMap();
+ function result(id,value){
   if(!id||handle!==id)return;
-  const value=r.headers.get('X-BayLabor-AI');
   if(['expired','auth','forbidden'].includes(value))reset(expired(),true);
   else if(value&&!['ok','ready'].includes(value))showToast(failure(value))
  }
@@ -189,7 +189,8 @@ const personalAI=(()=>{
   if(id&&id!==handle)throw Error('Personal connection changed');
   const response=await fetch(url,{...options,redirect:'error',headers:{...options.headers,...scope,
     ...(id?{'X-BayLabor-Model':id}:{})}});
-  result(id,response);
+  if(id&&response.headers.get('content-type')?.includes('ndjson'))pendingStreams.set(response,id);
+  result(id,response.headers.get('X-BayLabor-AI'));
   return response;
  }
  function leave(){coachId=null;$('pkReturn').hidden=true;if(controller)reset();else erase()}
@@ -223,5 +224,9 @@ const personalAI=(()=>{
  $('pkUse').onchange=e=>{const d=activePractice();d.optIn=e.target.checked&&!d.isSampleDemo;refreshExperience(d)};
  $('pkHome').onclick=$('pkReturn').onclick=returnToTask;
  choose();
- return {describe,reset,leave,request,fromCoach,site(value){siteModel=value;hasProvider=!!handle||siteModel}};
+ function settled(response,value){
+  result(pendingStreams.get(response),value);
+  pendingStreams.delete(response);
+ }
+ return {describe,reset,leave,request,settled,fromCoach,site(value){siteModel=value;hasProvider=!!handle||siteModel}};
 })();

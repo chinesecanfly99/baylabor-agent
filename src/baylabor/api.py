@@ -326,6 +326,7 @@ async def health() -> dict[str, Any]:
         "mcp_tools_count": len(MCP_TOOL_REGISTRY),
         "llm_mode": llm_pub["active_mode"],
         "llm_provider": llm_pub["provider"],
+        "agent_stream": True,
         "llm_configured": llm_pub["api_key_configured"],
         "llm_source": llm_pub["source"],
     }
@@ -939,14 +940,15 @@ def api_follow_up(req: FollowUpRequest):
 
 
 @app.post("/api/v3/worker/consult")
-async def api_v3_worker_consult(req: WorkerConsultRequest) -> dict[str, Any]:
+async def api_v3_worker_consult(req: WorkerConsultRequest, request: Request) -> dict[str, Any]:
     if req.agent is not None:
-        return await run_agent(req)
+        return await run_agent(req, request.headers.get("accept", ""))
     return await asyncio.to_thread(guided_consult, req)
 
 
 @app.post("/api/v3/worker/consult-with-file")
 async def api_v3_worker_consult_with_file(
+    request: Request,
     dossier_id: str = Form("wrk_default"),
     message: str = Form("请帮我核查这份上传的材料"),
     jurisdiction: str = Form("UNSET"),
@@ -1014,7 +1016,7 @@ async def api_v3_worker_consult_with_file(
             consult_req.agent = AgentContext.model_validate_json(agent_context)
         except ValueError:
             raise HTTPException(422, "agent_context") from None
-        return await run_agent(consult_req)
+        return await run_agent(consult_req, request.headers.get("accept", ""))
     res = await asyncio.to_thread(guided_consult, consult_req)
     res["extraction"] = {
         "extraction_status": ext["extraction_status"],

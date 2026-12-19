@@ -1110,6 +1110,7 @@ async function syncDossierRegionToServer(juris, city, silentMsg){
   if(d.jurisdiction!==juris){
     if(d.mission)d.mission.region="UNSET";
     d.agentEpoch=(d.agentEpoch||0)+1;
+    bayAgent.expireDrill(d);
     for(const m of d.messages)if(m.agent)m.stale=true;
   }
   if(d.jurisdiction!==juris && (d.signing||d.signBusy)){d.signing=null;d.signJob=(d.signJob||0)+1;d.signBusy=false}
@@ -1363,6 +1364,9 @@ async function sendWorkerConsult(opts){
   if(o.message == null) inp.value = "";
   renderChatFeed(d);
 
+  const accept=agent?{Accept:"application/x-ndjson"}:{};
+  const ctrl=new AbortController();
+  const deadline=setTimeout(()=>ctrl.abort(),75000);
   d.busy=true;refreshExperience(d);
   let data = null;
   try {
@@ -1380,9 +1384,9 @@ async function sendWorkerConsult(opts){
       if(reviewed)fd.append("file",new Blob([reviewed.text],{type:"text/plain"}),"screenshot.txt");
       else fd.append("file", pendingFile);
       clearPendingFile();
-      const r = await workerFetch("/api/v3/worker/consult-with-file", {method:"POST", body: fd});
+      const r = await workerFetch("/api/v3/worker/consult-with-file", {method:"POST", headers:accept,signal:ctrl.signal,body: fd});
       if(!r.ok)throw Error("request");
-      data = await r.json();
+      data = await bayAgent.consume(r,d,epoch);
     } else {
       const payload = {
         dossier_id: activeDossierId,
@@ -1403,14 +1407,16 @@ async function sendWorkerConsult(opts){
         payload.file_text = o.file_text;
       }
       const r = await workerFetch("/api/v3/worker/consult", {
-        method:"POST", headers:{"Content-Type":"application/json"},
+        method:"POST", headers:{"Content-Type":"application/json",...accept},signal:ctrl.signal,
         body: JSON.stringify(payload)
       });
       if(!r.ok)throw Error("request");
-      data = await r.json();
+      data = await bayAgent.consume(r,d,epoch);
     }
   } catch(err){
+    ctrl.abort();
     d.busy=false;
+    if(epoch!==d.agentEpoch||localDossiers[d.dossier_id]!==d){syncAllViewsForDossier(d);return}
     if(caseIsActive(d)){
       if(!inp.value&&o.message==null)inp.value=msg;
       if(!pendingFile&&fileAtSend)pendingFile=fileAtSend;
@@ -1418,11 +1424,18 @@ async function sendWorkerConsult(opts){
       if(!d.draft.fields.chatInput&&o.message==null)d.draft.fields.chatInput=msg;
       if(!d.draft.pendingFile&&fileAtSend)d.draft.pendingFile=fileAtSend;
     }
-    if(o.agent)d.mission=o.agent;
+    if(o.agent&&o.agent!==d.mission){
+      d.mission=o.agent;
+      bayAgent.expireDrill(d);
+      for(const m of d.messages)if(m.agent?.kind==="sign")m.stale=true;
+    }
     d.messages.push({role:"assistant", isSystemMsg:true, sysType:"network_error"});
     storeText(d);
     syncAllViewsForDossier(d);
     return;
+  }finally{
+    clearTimeout(deadline);
+    delete d.progress;
   }
 
   d.busy=false;
@@ -1430,6 +1443,7 @@ async function sendWorkerConsult(opts){
   if(epoch!==d.agentEpoch){syncAllViewsForDossier(d);return}
   const report=data.agent_report;
   if(report){
+    bayAgent.compareTurns(d,report);
     d.mission=report.state;
     if(report.kind==="sign")for(const m of d.messages)if(m.agent?.kind==="sign")m.stale=true;
     d.lastToolCount=report.events.filter(e=>e.by!=="guard"&&!["ask","finish"].includes(e.tool)).length;

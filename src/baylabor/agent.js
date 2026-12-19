@@ -3,6 +3,7 @@ const bayAgent=(()=>{
  const prefix='bay.agent.1.'+spaceTag+'.';
  const skillsKey='bay.skills.1.'+spaceTag;
  const names=()=>({
+  brief:tr('准备签前面谈','準備簽署前面談','Prepare for HR'),rewrite:tr('重写询问稿','重寫查詢稿','Rebuild draft'),
   recall:tr('恢复本案进度','恢復個案進度','Resume case'),
   worker:tr('明确目标','釐清目標','Clarify goal'),sign:tr('签约前核对','簽署前核對','Before signing'),
   compare:tr('对照多份材料','對照多份文件','Compare sources'),clauses:tr('筛查合同条款','檢查合約條款','Check clauses'),
@@ -17,19 +18,58 @@ const bayAgent=(()=>{
  function modes(){return {live:tr('模型规划','模型規劃','Model planned'),rules:tr('规则模式','規則模式','Rules only'),
   mixed:tr('模型规划 · 部分规则接管','模型規劃 · 部分規則接手','Model + rules fallback'),
   fallback:tr('模型未完成规划 · 规则接管','模型未完成規劃 · 規則接手','Planner unavailable · rules fallback')}}
+ // Only the terminal result can enter the case. Never replay an interrupted POST.
+ async function consume(response,d,epoch){
+  if(!response.headers.get('content-type')?.includes('ndjson'))return response.json();
+  const progress={events:[],current:null};
+  let result;
+  await readReports(response,f=>{
+   if(result||f.type==='error')throw Error('Invalid agent stream');
+   if(f.type==='result'){
+    personalAI.settled(response,f.ai_status);
+    if(!f.data?.agent_report||f.data.dossier_id!==d.dossier_id)throw Error('Unexpected result');
+    result=f.data;return;
+   }
+   if(epoch!==d.agentEpoch||localDossiers[d.dossier_id]!==d)return;
+   if(f.type==='step')progress.events.push(f.event);
+   else if(!['start','planning','running'].includes(f.type))throw Error('Unknown frame');
+   progress.current=f;d.progress=progress;
+   if(caseIsActive(d))paintProgress(d);
+  });
+  if(!result)throw Error('Incomplete agent stream');
+  return result;
+ }
+ function paintProgress(d){
+  if(!d.progress||!d.busy)return;
+  const target=byId('working'),n=names(),{events,current:f}=d.progress,e=f.event,last=events.at(-1);
+  const heading=f.type==='planning'?(f.phase==='review'?tr('模型复核','模型覆核','Model review'):n.planner):
+   e?n[e.tool]:tr('梳理任务','整理任務','Reading the task');
+  const line=document.createElement('strong'),detail=document.createElement('small');
+  const owner={model:tr('模型','模型','Model'),guard:tr('程序','程式','Check'),rules:tr('规则','規則','Rules')}[e?.by];
+  line.textContent=(owner?owner+' · ':'')+heading+(f.type==='step'?'':'…');
+  const list=[];
+  if(events.length)list.push(tr('已执行','已執行','Activity')+' · '+events.slice(-3).map(x=>n[x.tool]).join(' → '));
+  const prev=e?.instead_of||e?.revised_from;
+  if(prev)list.push(tr('调整计划','調整計劃','Revised')+' · '+n[prev]+' → '+n[e.instead_of?e.tool:e.then[0]]);
+  else if(last?.status==='retry'||last?.status==='failed')list.push(tr('工具未通过，调整计划','工具未通過，調整計劃','Tool failed, replanning'));
+  else if(last?.then?.length&&f.type!=='running')list.push(tr('预计下一步','預計下一步','Next')+' · '+n[last.then[0]]);
+  detail.textContent=list.join('　');
+  target.replaceChildren(line,detail);
+ }
  function trace(a){
   const n=names(),who={guard:tr('程序','程式','Check'),rules:tr('规则','規則','Rule'),model:tr('模型','模型','Model')};
-  const status={template:tr('措辞未通过，改用模板','措辭未通過，改用範本','Wording rejected, template used'),conflict:tr('发现冲突','發現衝突','Conflict'),empty:tr('未找到匹配项','未有相符資料','No match'),retry:tr('未通过，重新规划','未通過，重新規劃','Failed, replan'),
+  const status={unclear:tr('补足待确认条件','補充待確認條件','Clarify open terms'),wrong_priority:tr('恢复首要问题','恢復首要問題','Restore priority'),unsupported:tr('去除无依据内容','移除無依據內容','Remove unsupported text'),template:tr('措辞未通过，改用模板','措辭未通過，改用範本','Wording rejected, template used'),conflict:tr('发现冲突','發現衝突','Conflict'),empty:tr('未找到匹配项','未有相符資料','No match'),retry:tr('未通过，重新规划','未通過，重新規劃','Failed, replan'),
    failed:tr('已停止重试','已停止重試','Stopped retrying'),partial:tr('部分未完成','部分未完成','Partial'),blocked:tr('已拦截','已攔截','Blocked'),
    missing:tr('资料不足','資料不足','Missing data'),budget:tr('已到调用上限','已達呼叫上限','Limit reached'),invalid:tr('拒绝无效动作','拒絕無效動作','Rejected invalid action'),unavailable:tr('不可用','無法使用','Unavailable')};
   return '<details class="bayTrace"><summary>'+tr('查看执行记录','查看執行記錄','Activity')+' · '+a.events.length+'</summary><ol>'+a.events.map(e=>
-   '<li><small>'+who[e.by]+(e.phase==='review'?tr('复核','覆核',' review'):'')+'</small> '+(e.instead_of?'<s>'+esc(n[e.instead_of])+'</s> → ':'')+esc(n[e.tool])+(status[e.status]?' · '+status[e.status]:'')+
+   '<li><small>'+who[e.by]+(e.requested_by==='model'?tr(' · 模型要求修订',' · 模型要求修訂',' · Model requested edit'):'')+(e.phase==='review'?tr('复核','覆核',' review'):'')+'</small> '+(e.instead_of?'<s>'+esc(n[e.instead_of])+'</s> → ':'')+esc(n[e.tool])+(status[e.status]?' · '+status[e.status]:'')+
    (e.revised_from?'<div>'+tr('调整计划','調整計劃','Revised plan')+' · <s>'+esc(n[e.revised_from])+'</s> → '+esc(n[e.then[0]])+'</div>':'')+
    (e.then?.length?'<div>'+tr('预计下一步','預計下一步','Plan')+' · '+e.then.map(k=>esc(n[k])).join(' → ')+'</div>':'')+'</li>').join('')+'</ol></details>'
  }
  function gaps(a){
   const sources=(a.state.pending_sources||[]).map(k=>crossNames()[k]).join(' / ');
   const q={
+   pay_source:tr('这条补充可能改变金额。请注明是 HR、Offer 还是合同中的说法，例如“HR 说额外两薪按绩效发放”。','這項資料可能改變金額。請註明是 HR、聘書還是合約中的說法，例如「HR 話額外兩薪按績效發放」。','This may change the estimate. Label the source, for example “HR says extra pay depends on performance”.'),
    update:tr('新说法涉及已提交的材料，暂不计算。请点「核对或更正」确认下列原文。','新說法涉及已提交的文件，暫不計算。請點「核對或更正」確認以下原文。','New information affects existing sources. Calculation paused. Use Edit sources to confirm the text. ')+sources,
    sources:tr('能贴出最拿不准的那句承诺或合同原文吗？可直接写“HR 说…”或“合同写…”。','可以貼出最有疑問的承諾或合約原文嗎？可直接寫「HR 話…」或「合約寫…」。','Paste a promise or clause. Start with “HR said…” or “Contract says…”.'),
    contract:tr('请补充对应的合同原文或附件。','請補充相應的合約原文或附件。','Please add the matching contract wording.'),
@@ -65,15 +105,81 @@ const bayAgent=(()=>{
    '<small>'+tr('按全年、每薪等于所列月薪估算。差额不代表欠薪。','按全年、每薪等於所列月薪估算。差額不代表欠薪。','Full year, one monthly rate per payment. This is a scenario, not unpaid wages.')+'</small>'+
    '<details><summary>'+tr('核对计算依据','核對計算依據','Calculation evidence')+'</summary>'+c.refs.map(x=>quote(a,x)).join('')+'</details></div>'
  }
+ function expireDrill(d){
+  if(!d.drill?.agent)return;
+  const line=d.drill.payload.ask;
+  if(caseIsActive(d)){
+   if(byId('coachInput').value===line)byId('coachInput').value='';
+   stopCall();
+  }else if(d.draft?.fields?.coachInput===line)d.draft.fields.coachInput='';
+  d.drill=null;d.drillFrom=d.coachTurns.length;d.review=null;d.failedLine=null;
+  d.practiceRun=(d.practiceRun||0)+1;d.pendingCoach=null;d.reviewBusy=d.coachBusy=d.readingFile=d.endAfter=false;
+  if(caseIsActive(d))renderCoachFeed(d);
+ }
+ function compareTurns(d,a){
+  if(a.kind==='sign')expireDrill(d);
+  if(a.kind!=='sign'||a.missing.includes('blocked')||d.mission?.kind!=='sign')return;
+  const prev=d.messages.slice().reverse().find(m=>!m.stale&&m.agent?.kind==='sign')?.agent;
+  if(!prev||prev.missing.includes('blocked'))return;
+  const before=prev.state,after=a.state;
+  const sources=crossKeys.filter(k=>before.docs[k]!==after.docs[k]||before.reported.includes(k)!==after.reported.includes(k));
+  const changes={sources,rate:before.common_pay!==after.common_pay};
+  if(!after.no_money&&['numbers','review','meeting'].includes(after.objective)&&prev.cash){
+   if(!a.cash)changes.withdrawn=true;
+   else if(prev.cash.currency===a.cash.currency&&prev.cash.source===a.cash.source&&prev.cash.gap!==a.cash.gap)changes.prior=prev.cash.gap;
+  }
+  if(sources.length||changes.rate||changes.withdrawn||changes.prior)a.changes=changes;
+ }
+ function revision(a){
+  if(!a.changes)return '';
+  const {sources,rate,prior,withdrawn}=a.changes,parts=sources.map(k=>crossNames()[k]);
+  if(rate)parts.push(tr('共同基数','共同基數','Shared rate'));
+  let note=tr('本轮复核','本輪覆核','Rechecked')+(parts.length?' · '+parts.join(' / '):'');
+  if(prior){
+   const fmt=x=>Number(x).toLocaleString('en-US',{maximumFractionDigits:2});
+   note+='\n'+tr('全年情景差额','全年情景差額','Annual difference')+' · '+a.cash.currency+' '+fmt(prior)+' → '+fmt(a.cash.gap);
+  }
+  if(withdrawn)note+='\n'+tr('已撤回上次估算。请先核实下方待确认项。','上次估算已撤回。請先核對下方待確認項目。','Previous estimate withdrawn. Check the open questions below.');
+  return '<div class="bayRevision">'+esc(note)+'</div>';
+ }
+ function briefing(a){
+  if(!a.brief)return '';
+  const title=crossTopics()[a.brief.topic][0];
+  return '<section class="bayBrief"><h3>'+tr('签前面谈提纲','簽署前面談提綱','HR meeting brief')+'</h3>'+
+   '<p>'+tr('优先确认','優先確認','Priority')+' · '+esc(title)+'</p><small>'+
+   tr('以下为模拟回应，未联系 HR。','以下為模擬回應，未聯絡 HR。','Practice scenarios only. HR has not been contacted.')+'</small>'+
+   a.brief.scenarios.map(({style,lines},i)=>{
+    const x=lines[currentLang];
+    return '<article><strong>'+esc(drillStyles()[style])+'</strong><p>HR　'+esc(x.objection)+'</p><p>'+
+     tr('我','我','Me')+'　'+esc(x.reply)+'</p><button class="soft" data-bay="scenario" data-item="'+i+'">'+
+     tr('带原句演练','帶原文演練','Practise with excerpts')+' →</button></article>';
+   }).join('')+
+   '<button class="bayJump" data-bay="export">'+tr('下载提纲和引用原句 · TXT','下載提綱及引用原文 · TXT','Save brief with excerpts · TXT')+'</button></section>'
+ }
+ function downloadBrief(section,a){
+  const content=[section.querySelector('header b').textContent,modes()[a.mode]];
+  for(const node of section.querySelectorAll('.bayFinding,.bayMath')){
+   content.push('');
+   for(const x of node.querySelectorAll(':scope>summary,:scope>p,:scope>strong,:scope>div,:scope>small')){
+    if(!x.classList.contains('bayQuote'))content.push(x.textContent);
+   }
+   for(const x of node.querySelectorAll('.bayQuote'))content.push(x.firstElementChild.textContent+'  '+x.lastElementChild.textContent);
+  }
+  if(a.reference)content.push('',a.reference.url);
+  for(const x of section.querySelectorAll('.bayGap,.bayDraft b,.bayDraft blockquote,.bayBrief h3,.bayBrief p,.bayBrief small,.bayBrief strong'))content.push('',x.textContent);
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(new Blob(['\ufeff'+content.join('\r\n')],{type:'text/plain;charset=utf-8'}));
+  link.download='BayLabor-HR.txt';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+ }
  function render(a,latest){
   const n=names(),msg=a.drafts?.[currentLang],p=a.practice;
-  const target={numbers:tr('核算差额','核算差額','Compare amounts'),message:tr('起草询问','草擬查詢','Draft a question'),evidence:tr('核对证据','核對證據','Check evidence')};
+  const target={meeting:n.brief,numbers:tr('核算差额','核算差額','Compare amounts'),message:tr('起草询问','草擬查詢','Draft a question'),evidence:tr('核对证据','核對證據','Check evidence')};
   const title=(a.kind==='sign'&&target[a.state.objective])||n[a.kind]||n.worker;
   let output='<section class="bayRun"><header><b>'+title+'</b><span>'+modes()[a.mode]+'</span></header>';
   const path=a.events.filter(e=>e.by!=='guard'&&e.tool!=='planner').map(e=>n[e.tool]);
   if(path.length)output+='<div class="bayRoute">'+path.map(esc).join(' → ')+'</div>';
   if(a.recalled?.length)output+='<small>'+tr('已参考工具记录','已參考工具記錄','Reused tool history')+' · '+a.recalled.map(k=>n[k]).join(' / ')+'</small>';
-  output+=trace(a);
+  output+=trace(a)+revision(a);
   if(msg)output+='<button class="bayJump" data-bay="jump">'+tr('查看 HR 草稿','查看 HR 草稿','Go to HR draft')+' ↓</button>';
   if(a.kind==='sign'&&a.region!=='UNSET'&&a.region!=='conflict')output+='<small>'+(a.region==='HK'?tr('香港','香港','Hong Kong'):tr('内地','內地','Mainland China'))+'</small>';
   if(a.items.length)output+=a.items.slice(0,4).map((r,i)=>finding(a,r,i)).join('')+amounts(a);
@@ -87,8 +193,16 @@ const bayAgent=(()=>{
   }
   if(a.advice?.language===currentLang)output+='<p>'+esc(a.advice.text)+'</p>';
   output+=gaps(a);
+  if(latest&&a.missing.includes('pay_source')&&a.state.pending_pay&&a.state.pending_pay!=='…'){
+   output+='<div class="bayAssign"><q>'+esc(a.state.pending_pay)+'</q><div>'+
+    crossKeys.map(k=>'<button class="soft" data-bay="assign" data-key="'+k+'">'+esc(crossNames()[k])+'</button>').join('')+'</div></div>';
+  }
   if(msg)output+='<div class="bayDraft"><b>'+tr('给 HR 的草稿 · 未发送','給 HR 的草稿 · 未傳送','Draft to HR · unsent')+'</b><blockquote>'+esc(msg)+'</blockquote>'+
    '<button class="soft" data-bay="copy">'+tr('复制草稿','複製草稿','Copy draft')+'</button><button class="soft" data-bay="practice">'+tr('用这句演练','用這句演練','Practise this')+' →</button></div>';
+  if(latest&&a.kind==='sign'&&msg&&!a.brief&&a.items.length){
+   output+='<button class="bayJump" data-bay="prepare">'+tr('准备和 HR 面谈','準備與 HR 面談','Prepare for a meeting with HR')+' →</button>';
+  }
+  if(latest)output+=briefing(a);
   if(p)output+='<div class="bayDraft"><b>'+tr('模拟对话','模擬對話','Rehearsal')+'</b><blockquote>'+esc(p.speech)+'</blockquote><p>'+esc(p.content.tip)+'</p><button class="soft" data-bay="practice">'+tr('继续演练','繼續演練','Practise')+' →</button></div>';
   return output+'</section>';
  }
@@ -96,6 +210,23 @@ const bayAgent=(()=>{
   const b=e.target.closest('[data-bay]');if(!b)return;
   if(b.dataset.bay==='jump'){
    b.closest('.bayRun').querySelector('.bayDraft')?.scrollIntoView({block:'nearest'});return;
+  }
+  if(['scenario','prepare','export','assign'].includes(b.dataset.bay)){
+   const d=activePractice(),m=d.messages.at(-1),a=m?.agent;
+   if(d.busy||!a||m.stale||a.kind!=='sign')return;
+   if(b.dataset.bay==='assign'&&a.state.pending_pay&&crossKeys.includes(b.dataset.key)){
+    const label={offer:'Offer',chat:'HR',contract:tr('合同','合約','Contract'),listing:tr('招聘页','招聘頁','Job ad')};
+    sendWorkerConsult({message:label[b.dataset.key],task_focus:'contract',agent:d.mission});return;
+   }
+   if(b.dataset.bay==='prepare'){
+    sendWorkerConsult({message:tr('按这份核对结果准备签前面谈','按這份核對結果準備簽前面談','Prepare a meeting brief using these findings'),task_focus:'contract',agent:d.mission});
+    return;
+   }
+   if(!a.brief)return;
+   if(b.dataset.bay==='export'){downloadBrief(b.closest('.bayRun'),a);return}
+   const issue=a.items.find(x=>x.topic===a.brief.topic),scenario=a.brief.scenarios[Number(b.dataset.item)];
+   beginDrill(issue,{agent:true,style:scenario.style},a.drafts[currentLang].slice(0,240));
+   return;
   }
   const line=b.closest('.bayDraft').querySelector('blockquote').textContent;
   if(b.dataset.bay==='copy')copyPlainText(line);else practiceText(line);
@@ -132,6 +263,7 @@ const bayAgent=(()=>{
   try{localStorage.setItem(skillsKey,JSON.stringify({skills:[]}));remember(activePractice())}catch{e.target.checked=false;storageNotice()}
  };
  function paint(d){
+  paintProgress(d);
   text('bayMemoryLabel',tr('允许跨对话记住偏好与工具成败（本机）','允許跨對話記住偏好及工具成敗（本機）','Remember preferences and tool outcomes across chats on this device'));
   byId('bayMemory').checked=!!preferences();
   text('bayExample',tr('试试核对 14 薪','試試核對 14 薪','Try a pay discrepancy'));
@@ -215,7 +347,7 @@ const bayAgent=(()=>{
    dialog.close();
    const input=byId('chatInput'),message=input.value.trim()||tr('请核对签约材料','請核對簽約資料','Check these terms before signing');
    input.value='';
-   sendWorkerConsult({message,agent:{...state,docs:updated,reported,common_pay:'',pending_sources:[]},task_focus:'contract'});
+   sendWorkerConsult({message,agent:{...state,docs:updated,reported,common_pay:'',pending_sources:[],pending_pay:''},task_focus:'contract'});
   };
   if(files.length)add(files);
  }
@@ -223,5 +355,5 @@ const bayAgent=(()=>{
   if(hasProvider){if(byId('preferences').hidden)togglePrefs();byId('useAI').focus();return}
   switchTab('privacy');byId('personalAI').scrollIntoView({block:'center'});
  }
- return {render,paint,load,forget,edit,prompt,model,context,remember};
+ return {render,paint,consume,compareTurns,expireDrill,load,forget,edit,prompt,model,context,remember};
 })();
