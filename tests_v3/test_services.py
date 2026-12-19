@@ -342,3 +342,27 @@ def test_no_forced_activity(client):
     assert "小湾" not in a["agent_report"]["conversation"]["text"]
     assert not a.get("dossier_version")
     assert not a.get("tools_invoked") and a["agent_report"]["mode"] == "rules"
+
+
+def test_registry_timeout_preserves_local_comparison(client, monkeypatch):
+    from baylabor import service_mcp
+
+    async def slow():
+        raise TimeoutError
+
+    monkeypatch.setattr(service_mcp, "new_companies", slow)
+    a = client.post(
+        RUN,
+        json={
+            "kind": "employer",
+            "region": "HK",
+            "employer": "虚构样例有限公司",
+            "signer": "另一家公司",
+            "flags": ["advance"],
+        },
+    )
+    assert a.status_code == 200
+    data = a.json()
+    assert data["steps"][0]["state"] == "fallback"
+    assert "周报暂不可用" in str(data["reports"]) and "预付" in str(data["reports"])
+    assert data["zip"] and not any("完整查册已完成" in str(r) for r in data["reports"])

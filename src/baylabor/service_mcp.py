@@ -44,6 +44,7 @@ async def new_companies():
         )
         try:
             async with (
+                asyncio.timeout(4.3),
                 httpx.AsyncClient(
                     follow_redirects=False, trust_env=False, timeout=3
                 ) as c,
@@ -86,7 +87,11 @@ async def check_employer(task: Request) -> dict[str, Any]:
     out = employer_review(task)
     if task.region == "HK":
         matches = []
-        weeks = await new_companies()
+        try:
+            async with asyncio.timeout(5):
+                weeks = await new_companies()
+        except (OSError, httpx.HTTPError, ValueError):
+            weeks = []
         if not weeks:
             out["state"] = "fallback"
         elif len(weeks) < 2:
