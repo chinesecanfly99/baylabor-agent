@@ -1,6 +1,6 @@
 {
   "audit": {
-    "abstained": 2,
+    "abstained": 3,
     "confusion": [
       {
         "count": 1,
@@ -16,9 +16,19 @@
         "count": 1,
         "expected": "protected",
         "predicted": "none"
+      },
+      {
+        "count": 1,
+        "expected": "overtime",
+        "predicted": "relationship"
+      },
+      {
+        "count": 1,
+        "expected": "wages",
+        "predicted": "none"
       }
     ],
-    "correct": 7,
+    "correct": 11,
     "misses": [
       {
         "city": "",
@@ -43,11 +53,27 @@
         "next_step": "补充同义表达并核查是否缺少资料",
         "predicted": "none",
         "reason": "weak"
+      },
+      {
+        "city": "广州",
+        "expected": "overtime",
+        "id": "a04ce807414a",
+        "next_step": "复核标签并检查混淆主题",
+        "predicted": "relationship",
+        "reason": "hit"
+      },
+      {
+        "city": "广州",
+        "expected": "wages",
+        "id": "e5998428808d",
+        "next_step": "增加仅改变一个事实的对照样本",
+        "predicted": "none",
+        "reason": "ambiguous"
       }
     ],
-    "previous": 7,
+    "previous": 11,
     "regressed": [],
-    "total": 10
+    "total": 16
   },
   "blocked": [],
   "dev": {
@@ -73,9 +99,27 @@
     "total": 19
   },
   "eligible": true,
-  "epoch": 1,
-  "inputs": "22fbde1f8fc90c2a2cf86177bccb0812c037dec6cd707eb01e626a4adf2b6cf5",
+  "epoch": 2,
+  "inputs": "b0ad25b61235a497be8e311a217b13169f10975e99e250e4580e941e5c3bb44b",
   "iterations": [
+    {
+      "confusion": [
+        {
+          "count": 1,
+          "expected": "dismissal",
+          "predicted": "none"
+        },
+        {
+          "count": 1,
+          "expected": "relationship",
+          "predicted": "none"
+        }
+      ],
+      "dev_correct": 18,
+      "epoch": 0,
+      "mistakes": 2,
+      "train_correct": 138
+    },
     {
       "confusion": [
         {
@@ -85,21 +129,26 @@
         }
       ],
       "dev_correct": 18,
-      "epoch": 0,
+      "epoch": 1,
       "mistakes": 1,
-      "train_correct": 133
+      "train_correct": 139
     },
     {
       "confusion": [],
       "dev_correct": 18,
-      "epoch": 1,
+      "epoch": 2,
       "mistakes": 0,
-      "train_correct": 134
+      "train_correct": 140
     }
   ],
-  "new_rows": 3,
+  "new_rows": 0,
   "new_sources": 0,
-  "parent": "55dca81340ecc80b",
+  "official": {
+    "audit": 16,
+    "library": 35,
+    "train": 35
+  },
+  "parent": "115cc9572f28e7d9",
   "region": "PRC",
   "regression": {
     "abstained": 1,
@@ -116,11 +165,12 @@
     "unavailable": 0
   },
   "sizes": {
-    "audit": 10,
+    "audit": 16,
     "dev": 19,
+    "library": 35,
     "regression": 3,
     "test": 55,
-    "train": 134
+    "train": 140
   },
   "sources": 15,
   "tasks": [
@@ -149,6 +199,24 @@
       "next_step": "补充同义表达并核查是否缺少资料",
       "predicted": "none",
       "reason": "weak",
+      "split": "audit"
+    },
+    {
+      "city": "广州",
+      "expected": "overtime",
+      "id": "a04ce807414a",
+      "next_step": "复核标签并检查混淆主题",
+      "predicted": "relationship",
+      "reason": "hit",
+      "split": "audit"
+    },
+    {
+      "city": "广州",
+      "expected": "wages",
+      "id": "e5998428808d",
+      "next_step": "增加仅改变一个事实的对照样本",
+      "predicted": "none",
+      "reason": "ambiguous",
       "split": "audit"
     },
     {
@@ -258,10 +326,10 @@
   "train": {
     "abstained": 0,
     "confusion": [],
-    "correct": 134,
+    "correct": 140,
     "misses": [],
-    "total": 134
+    "total": 140
   },
   "unlearnable": [],
-  "version": "115cc9572f28e7d9"
+  "version": "6c9386fdf56f327f"
 }

@@ -181,6 +181,10 @@ class Studio:
             f"{c['city'] or r}   ·   {c['title']}    /    {c['topic']}    /    {c['kind']}    /    {c['review_by']} 前复审\n{c['checks'][0]}\n{c['url']}\n"
             for c in candidate["cards"]
         ]
+        cards += [
+            f"{item['city'] or r} · {item['topic']} · 公开问题改写\n{item['issue']}\n{item['url']}\n"
+            for item in candidate.get("examples", [])
+        ]
         queue = [f"{v['city']}    {v['label']}    {v['count']} 次    {v['review']}" for v in e.feedback(r)]
         about = [
             "先选择地区，使用下方输入框测试一句不含身份信息的话。",

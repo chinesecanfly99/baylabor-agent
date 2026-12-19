@@ -88,13 +88,17 @@ def load(region, extra=(), cards=None):
         text, city, split, topic, group, origin = (
             row[k] for k in ("text", "city", "split", "topic", "group", "origin")
         )
-        check(split in ("train", "dev", "test", "audit", "regression"), "用途无效")
+        check(split in ("train", "dev", "test", "audit", "regression", "library"), "用途无效")
         check(
             row["region"] == region
             and (not city or (region == "PRC" and city in kb.CITIES))
             and kb.places(text, region, city) == (region, city),
             "地区不明、冲突或城市错配",
         )
+        if split == "library":
+            check(
+                origin == "official" and topic in topics and len(text) <= 160, "仅可检索有出处的简短案例问题"
+            )
         check(topic in topics or (topic == "none" and split not in ("train", "dev")), "主题未登记")
         check(origin in ("official", "synthetic", "reviewed"), "样本类型未知")
         check(
@@ -118,9 +122,10 @@ def load(region, extra=(), cards=None):
         check(key and key not in seen, "内容重复或跨集泄漏")
         seen.add(key)
         group = group.rstrip("/")
-        check(splits.setdefault(group, split) == split, "同源材料跨集泄漏")
+        scope = "train" if split == "library" else split
+        check(splits.setdefault(group, scope) == scope, "同源材料跨集泄漏")
         if i > known:
-            check(split in ("train", "dev", "regression"), "新数据不得改写留出集")
+            check(split in ("train", "dev", "regression", "library"), "新数据不得改写留出集")
     counts = Counter(r["topic"] for r in rows if r["split"] == "train")
     if len(topics) < 2 or any(counts[t] < 4 for t in topics):
         raise ValueError("每个主题至少需要四条标注训练句")
@@ -218,6 +223,18 @@ def train(region, rows, cards):
                 weights[t][k] += 0.11 * v
                 weights[u][k] -= 0.07 * v
     model = best[1]
+    model["examples"] = [
+        {
+            "region": region,
+            "city": r["city"],
+            "topic": r["topic"],
+            "url": r["group"],
+            "issue": r["text"],
+            "id": kb.digest(r)[:12],
+        }
+        for r in rows
+        if r["split"] == "library"
+    ]
     model["data_version"] = kb.digest(rows)[:16]
     model["version"] = kb.digest(model)[:16]
     return model, history
@@ -237,6 +254,9 @@ def probe(model, rows):
             checks += 1
             if "source" in result:
                 wrong += int(result["region"] != region or result["source"]["city"] not in ("", city))
+            related = result.get("related_case")
+            if related:
+                wrong += int(related["region"] != region or related["city"] not in ("", city))
             if result["reason"] == "no_source":
                 no_source += 1
             foreign = "香港" if region == "PRC" else "深圳"
@@ -258,6 +278,7 @@ def build(region, rows, cards):
         "iterations": history,
         "sizes": dict(Counter(r["split"] for r in rows)),
         "sources": len(cards),
+        "official": dict(Counter(r["split"] for r in rows if r["origin"] == "official")),
         "routing": probe(model, rows),
     }
     reasons = []

@@ -22,6 +22,9 @@ HOSTS = {
         "hrss.sz.gov.cn": "深圳",
         "rsj.gz.gov.cn": "广州",
         "rsj.sh.gov.cn": "上海",
+        "www.hshfy.sh.cn": "上海",
+        "sfj.gz.gov.cn": "广州",
+        "www.pazjw.gov.cn": "杭州",
         "rsj.beijing.gov.cn": "北京",
         "www.zjwx.gov.cn": "杭州",
         "www.hangzhou.gov.cn": "杭州",
@@ -181,6 +184,26 @@ def active(region):
     return _read(path, path.stat().st_mtime_ns)
 
 
+def related_case(model, text, topic, region, city):
+    """Match only editorial questions, never a user's dossier or a held-out item."""
+    terms = features(text)
+    best = None
+    for item in model.get("examples", []):
+        if item["topic"] != topic or item["region"] != region or item["city"] not in ("", city):
+            continue
+        target = urlsplit(item["url"])
+        if target.scheme != "https" or HOSTS[region].get(target.netloc) != item["city"]:
+            continue
+        other = features(item["issue"])
+        overlap = len(terms & other)
+        if overlap < 4:
+            continue
+        score = overlap / math.sqrt(len(terms) * len(other))
+        if score >= 0.37 and (not best or score > best[0]):
+            best = score, item
+    return best[1] if best else None
+
+
 def lookup(model, text, region, city="", as_of=None):
     if region != model["region"] or places(text, region, city) != (region, city):
         return {"reason": "region"}
@@ -204,6 +227,9 @@ def lookup(model, text, region, city="", as_of=None):
     if not cards:
         return {**result, "reason": "no_source"}
     card = max(cards, key=lambda c: (bool(c["city"]), bool(c.get("pattern")), c["checked"]))
+    case = related_case(model, text, result["topic"], region, city)
+    if case:
+        result["related_case"] = case
     return dict(
         **result,
         source={k: card[k] for k in ("id", "kind", "title", "url", "city", "checked", "review_by")},
@@ -224,7 +250,14 @@ def describe(result, lang):
     if lang == "zh-HK":
         label = label.replace("广州", "廣州")
     title = ("资料核对", "資料核對", "Evidence check")[i]
-    return f"{label} · {title}　{result['checks'][i]} 〔{result['source']['title']}〕"
+    note = f"{label} · {title}　{result['checks'][i]} 〔{result['source']['title']}〕"
+    item = result.get("related_case")
+    if item and (
+        lang == "zh-CN" and result["region"] == "PRC" or lang == "zh-HK" and result["region"] == "HK"
+    ):
+        label = "公开案例中的相似问题" if lang == "zh-CN" else "公開個案中的相似問題"
+        note += f"　{label}「{item['issue']}」"
+    return note
 
 
 QUESTIONS = {

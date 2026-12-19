@@ -8,7 +8,7 @@
         "predicted": "continuous"
       }
     ],
-    "correct": 3,
+    "correct": 13,
     "misses": [
       {
         "city": "",
@@ -19,9 +19,9 @@
         "reason": "hit"
       }
     ],
-    "previous": 3,
+    "previous": 12,
     "regressed": [],
-    "total": 4
+    "total": 14
   },
   "blocked": [],
   "dev": {
@@ -48,7 +48,7 @@
   },
   "eligible": true,
   "epoch": 1,
-  "inputs": "fad9ec95348b28e62f1ee93c23492a5550278ca4fffef211bd2533bbde4d6aac",
+  "inputs": "cc4faab8bacf4dd7cecc24536984c46b1f45f41bf48e13f00ca43ad477d87a49",
   "iterations": [
     {
       "confusion": [
@@ -61,19 +61,24 @@
       "dev_correct": 17,
       "epoch": 0,
       "mistakes": 1,
-      "train_correct": 101
+      "train_correct": 107
     },
     {
       "confusion": [],
       "dev_correct": 17,
       "epoch": 1,
       "mistakes": 0,
-      "train_correct": 102
+      "train_correct": 108
     }
   ],
-  "new_rows": 3,
+  "new_rows": 0,
   "new_sources": 0,
-  "parent": "cd9910b70fbed832",
+  "official": {
+    "audit": 14,
+    "library": 20,
+    "train": 8
+  },
+  "parent": "edcb23eb5da00a0c",
   "region": "HK",
   "regression": {
     "abstained": 1,
@@ -90,11 +95,12 @@
     "unavailable": 0
   },
   "sizes": {
-    "audit": 4,
+    "audit": 14,
     "dev": 18,
+    "library": 20,
     "regression": 3,
     "test": 55,
-    "train": 102
+    "train": 108
   },
   "sources": 10,
   "tasks": [
@@ -129,10 +135,10 @@
   "train": {
     "abstained": 0,
     "confusion": [],
-    "correct": 102,
+    "correct": 108,
     "misses": [],
-    "total": 102
+    "total": 108
   },
   "unlearnable": [],
-  "version": "edcb23eb5da00a0c"
+  "version": "21c215663f0b1d16"
 }

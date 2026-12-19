@@ -272,3 +272,21 @@ def test_multiturn_contrast(client, city, start, turn):
         assert facts["employee_response"] == "not_agreed"
     if "回复" in turn:
         assert "未发送" in y["action_plan"]["title"]
+
+
+def test_public_cases_have_sources_and_are_isolated():
+    for region in kb.HOSTS:
+        rows, cards = e.load(region)
+        m = kb.active(region)
+        audit = {r["group"] for r in rows if r["split"] == "audit"}
+        assert audit.isdisjoint({r["url"] for r in m["examples"]} | {c["url"] for c in cards})
+        assert len(m["examples"]) == sum(r["split"] == "library" for r in rows)
+        for case in m["examples"]:
+            assert kb.related_case(m, case["issue"], case["topic"], region, case["city"]) == case
+            if case["city"]:
+                other = next(city for city in kb.CITIES if city != case["city"])
+                assert kb.related_case(m, case["issue"], case["topic"], region, other) != case
+            assert (
+                kb.related_case(m, case["issue"], case["topic"], "HK" if region == "PRC" else "PRC", "")
+                is None
+            )
