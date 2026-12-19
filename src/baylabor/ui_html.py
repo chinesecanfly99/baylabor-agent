@@ -1089,13 +1089,15 @@ async function onCityChange(){
 async function syncDossierRegionToServer(juris, city, silentMsg){
   const d = ensureLocalDossier(activeDossierId);
   const changed = (d.jurisdiction !== "UNSET" && d.jurisdiction !== juris) || (juris === "PRC" && d.city && city && d.city !== city);
-  if(d.jurisdiction!==juris){
+  const hadResults = d.lastMeta || d.cards.length || d.lastPaycheckObj ||
+    Object.keys(d.paychecks).length || d.messages.some(m => m.agent && !m.stale);
+  if(d.jurisdiction!==juris || changed){
     if(d.mission)d.mission.region="UNSET";
     d.agentEpoch=(d.agentEpoch||0)+1;
     bayAgent.expireDrill(d);
-    for(const m of d.messages)if(m.agent)m.stale=true;
+    for(const m of d.messages)if(m.agent || (changed && m.responseData))m.stale=true;
+    if(d.signing||d.signBusy){d.signing=null;d.signJob=(d.signJob||0)+1;d.signBusy=false}
   }
-  if(d.jurisdiction!==juris && (d.signing||d.signBusy)){d.signing=null;d.signJob=(d.signJob||0)+1;d.signBusy=false}
   d.jurisdiction = juris;
   d.city = juris === "PRC" ? city : null;
   if(changed){
@@ -1107,6 +1109,10 @@ async function syncDossierRegionToServer(juris, city, silentMsg){
     conflictChoices = {};
     conflictCustomDrafts = {};
   }
+  // Region selection is UI state. A synthetic chat turn would displace the welcome screen.
+  const epoch = d.agentEpoch;
+  syncAllViewsForDossier(d);
+  if(changed && hadResults && !silentMsg) showToastKey("region_switched");
   try {
     const r = await workerFetch("/api/v3/worker/dossiers/region", {
       method:"POST", headers:{"Content-Type":"application/json"},
@@ -1114,18 +1120,14 @@ async function syncDossierRegionToServer(juris, city, silentMsg){
     });
     if(r.ok){
       const res = await r.json();
-      if(res.dossier){
+      if(res.dossier && d.agentEpoch === epoch && localDossiers[d.dossier_id] === d){
         d.policy_version = res.dossier.policy_version;
         d.dossierVersion = res.dossier.version;
         d.business_date = res.dossier.business_date;
+        if(caseIsActive(d)) syncHeaderWithDossier();
       }
     }
   } catch(e){}
-  if(changed && !silentMsg && caseIsActive(d)){
-    d.messages.push({role:"assistant", isSystemMsg:true, sysType:"region_switched", sysParams:{juris:juris, city:d.city}});
-    showToastKey("region_switched");
-  }
-  syncAllViewsForDossier(d);
 }
 
 function applyUiLang(lang, silent){
@@ -1240,13 +1242,6 @@ function clearPendingFile(){
 }
 
 function renderSystemMsgText(m){
-  if(m.sysType === "region_switched"){
-    const rDisp = regionDisplay(m.sysParams.juris, m.sysParams.city);
-    if(currentLang === "en"){
-      return `🔄 **Region switched to ${rDisp}**. Previous region facts and monthly paychecks have been quarantined and stale totals invalidated. Please re-verify under the new region.`;
-    }
-    return L(`🔄 地区已切换为「${rDisp}」。原地区事实与月度工资记录已隔离，旧测算与确认项已失效，请按新地区重新核查。`);
-  }
   if(m.sysType === "network_error"){
     return currentLang==="en" ? "⚠️ Network or local service request failed. Please try again." : L("⚠️ 网络或服务调用失败，请稍后重试。");
   }
@@ -2011,8 +2006,8 @@ function renderRegionMismatchCard(title, rm){
 }
 
 async function switchRegionForMismatch(targetJuris){
-  await syncDossierRegionToServer(targetJuris, targetJuris === "PRC" ? "深圳" : null, false);
   showToastKey(targetJuris === "HK" ? "mismatch_switched_hk" : "mismatch_switched_prc");
+  await syncDossierRegionToServer(targetJuris, targetJuris === "PRC" ? "深圳" : null, true);
 }
 
 function renderExtractionWarnCard(title, ext){

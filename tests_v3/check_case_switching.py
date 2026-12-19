@@ -154,6 +154,16 @@ def main():
         check('erasure_reload',p.locator('.dos-item').count()==1)
         p.set_viewport_size({'width':1420,'height':945})
         click('#demoBtnSz')
+        user_turns=p.locator('#chatFeed .msg-u').all_text_contents()
+        with p.expect_response('**/dossiers/region') as switched:
+            p.select_option('#citySel','广州')
+        check('city_invalidates_results',switched.value.json()['dossier']['region_changed_invalidated']
+              and not p.is_visible('#panelCards') and not p.is_enabled('#btnExportFormal'))
+        check('city_keeps_user_turns',bool(user_turns) and p.locator('#chatFeed .msg-u').all_text_contents()==user_turns
+              and not p.locator('#chatFeed .msg-a').count())
+        check('city_temporary_notice',p.is_visible('#toast') and '重新核对' in p.inner_text('#toast'))
+        p.locator('#toast').wait_for(state='hidden')
+        check('city_notice_not_in_chat',not p.locator('#chatFeed .msg-a').count())
         click('#caseView')
         p.set_viewport_size({'width':390,'height':844})
         p.evaluate('scrollTo(0,0)')
@@ -201,9 +211,16 @@ def main():
         check('open_right_swipe',is_open() and mobile.is_visible('#caseFind'))
         swipe(248,55,y=260)
         check('close_left_swipe',not is_open())
-        mobile.select_option('#compactArea','深圳')
-        check('mobile_region',mobile.input_value('#regionSel')=='PRC' and mobile.input_value('#citySel')=='深圳')
         mobile.fill('#chatInput','private draft')
+        for i,area in enumerate(('HK','深圳','广州','HK','UNSET','深圳')):
+            with mobile.expect_response('**/dossiers/region') as switched:
+                mobile.select_option('#compactArea',area)
+            switched.value.finished()
+            check(f'mobile_home_after_region_{i}',mobile.is_visible('#heroTitle') and mobile.is_visible('#demoToggle')
+                  and mobile.input_value('#compactArea')==area and mobile.input_value('#chatInput')=='private draft'
+                  and not mobile.is_visible('#toast') and not mobile.locator('#chatFeed .msg').count()
+                  and mobile.evaluate('localDossiers[activeDossierId].messages.length===0'))
+        check('mobile_region',mobile.input_value('#regionSel')=='PRC' and mobile.input_value('#citySel')=='深圳')
         mobile.click('#newQuick')
         mobile.click('#caseHistoryJump')
         mobile.click('.drawerNew')

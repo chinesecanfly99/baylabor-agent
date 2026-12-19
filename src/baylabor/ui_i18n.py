@@ -1243,7 +1243,7 @@ function localizedToastText(key, arg){
   const map = {
     new_dossier:        {"zh-CN":"已开始新对话","zh-HK":"已開始新對話","en":"New chat started"},
     del_dossier:        {"zh-CN":"已删除案卷并清理关联页面状态", "zh-HK":"已刪除案卷並清理關聯頁面狀態", "en":"Deleted dossier and cleared associated UI state"},
-    region_switched:    {"zh-CN":"已切换地区，旧地区事实已隔离并使旧测算失效", "zh-HK":"已切換地區，舊地區事實已隔離並使舊測算失效", "en":"Region switched; prior region facts quarantined and stale totals invalidated"},
+    region_switched:    {"zh-CN":"地区已更改，请按新地区重新核对。", "zh-HK":"地區已更改，請按新地區重新核對。", "en":"Region changed. Recheck results for the new region."},
     lang_switched:      {"zh-CN":"已切换为简体中文（不改变案卷地区与已填内容）", "zh-HK":"已切換為香港繁體（不改變案卷地區及已填內容）", "en":"Switched UI to English (dossier region, data & drafts preserved)"},
     need_input:         {"zh-CN":"请先输入你的问题或选择要上传的文件", "zh-HK":"請先輸入你的問題或選擇要上載的文件", "en":"Please type a question or attach a file first"},
     need_conflict_pick: {"zh-CN":"请先点击选择或输入每一项要采信的数值", "zh-HK":"請先點擊選擇或輸入每一項要採信的數值", "en":"Please select or enter a confirmed figure for each conflict first"},
