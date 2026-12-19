@@ -86,6 +86,11 @@ const deskMail=(()=>{
    '<div class="deskRow"><small id="mailFilename"></small>'+button('mailRemove',t('移除附件','Remove PDF'))+'</div>'+
    '<div class="deskRow">'+button('mailEML',t('下载 EML','Save draft · EML'),true)+button('mailApp',t('打开邮箱','Open mail app'))+button('mailCopy',t('复制正文','Copy body'))+'</div>'+
    '<div id="mailAuth"></div>';
+  if(m.log?.length){
+    const log=document.createElement('details');log.className='deskFold';
+    log.innerHTML='<summary>'+t('本次投递记录','Session history')+'</summary>'+m.log.map(x=>'<p>'+esc(x.join(' · '))+'</p>').join('')+button('mailHistory',t('下载记录','Save history'));
+    node.append(log);byId('mailHistory').onclick=()=>taskDesk.table([[t('时间','Time'),t('收件人','Recipient'),t('主题','Subject'),t('状态','State')],...m.log],'BayLabor-sent.csv');
+  }
   const fields={to:byId('mailTo'),subject:byId('mailSubject'),body:byId('mailBody')};
   for(const [key,input] of Object.entries(fields)){input.value=m[key]||'';input.oninput=()=>m[key]=input.value}
   const fill=job=>{
@@ -109,6 +114,7 @@ const deskMail=(()=>{
   async function make(action){
    const f=m.file, data={to:(m.to||'').trim(),subject:(m.subject||'').trim(),body:(m.body||'').trim()};
    if(!/^[A-Za-z0-9_+.-]+@[A-Za-z0-9.-]+\.[a-zA-Z]{2,32}$/.test(data.to)||!data.body||!data.subject||/[\r\n]/.test(data.subject))return note(t('请填写一位收件人、主题和正文。','Check recipient, subject and body.'));
+   if(action!=='eml'&&f&&f===m.unfinished)return note(t('请先在本机补全姓名和联系方式，再上传核对后的简历。','Complete contact details offline, then upload your reviewed CV.'));
    if(action!=='eml'&&(/【[^】]+】/.test(data.subject+data.body)||(m.forJob&&!f)))return note(t('请填完模板并确认已选简历。','Fill placeholders and choose your CV.'));
    if(action==='app'){
     if(f&&!confirm(t('系统邮箱需再次手动添加附件，继续吗？','Attach the PDF again in the mail app. Continue?')))return;
@@ -130,7 +136,7 @@ const deskMail=(()=>{
     if(!confirm(t('确认立即发送这一封邮件？','Send this email now?')+'\n'+preview.sender+' → '+data.to+'\n'+preview.subject+'\n'+
       (f?f.name+' · '+f.size+' B':t('无附件','No attachment'))+'\n\n'+data.body))return;
     const sent=await request(s,'send',{...data,confirmation:preview.confirmation});
-    if(sent.accepted&&current()&&m.address===preview.sender){stop(s);m.received=false;m.incoming='';if(m.track)track(s);note(t('邮箱已受理，送达情况请到邮箱核实。','Accepted by your provider. Check delivery in your mailbox.'))}
+    if(sent.accepted&&current()&&m.address===preview.sender){stop(s);m.received=false;m.incoming='';(m.log??=[]).push([new Date().toISOString(),data.to,data.subject,t('邮箱受理，送达待核','Accepted, delivery unconfirmed')]);if(m.track)track(s);select('mail');text('deskStatus',t('邮箱已受理，送达情况请到邮箱核实。','Accepted by your provider. Check delivery in your mailbox.'))}
    }catch{note(t('未确认发送结果。请先检查已发送文件夹，不要重复发送。','Unconfirmed. Check Sent before retrying.'))}
    finally{m.sending=false}
   }

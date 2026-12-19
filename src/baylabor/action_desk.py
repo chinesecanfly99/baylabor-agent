@@ -30,7 +30,10 @@ LANG = Literal["zh-CN", "zh-HK", "en"]
 
 @router.get("/config")
 def config():
+    from .public_search import providers, anonymous_exa
     return {
+        "search_providers": providers(),
+        "anonymous_exa": anonymous_exa(),
         "directories": directories(),
         "providers": available(),
         "web_search": search_enabled(),
@@ -130,7 +133,7 @@ def plan(dep, lang):
     }
 
 
-SUGGEST = Literal["plan", "research", "files", "form", "mail", "reply"]
+SUGGEST = Literal["plan", "research", "files", "form", "mail", "reply", "pay", "employer", "jobs", "resume", "bundle", "policy", "letter", "timeline", "monitor"]
 
 
 def recommend(message, report, response, proposed=None):
@@ -158,6 +161,19 @@ def recommend(message, report, response, proposed=None):
         s,
     )
     eligible = []
+    if report.get("region") in {"PRC","HK"}:
+        needs = [
+            ("bundle", r"整套材料|律师咨询|咨询材料包|律師諮詢|case pack"),
+            ("letter", r"催付函|催薪函|payment letter"),
+            ("pay",r"工资差额表|加班费明细|补偿测算表|工資差額表|overtime breakdown"),
+            ("timeline", r"证据时间线|證據時間線|evidence timeline"),
+            ("employer", r"公司背景|企业风险|查公司|查雇主|核查雇主|查企业|employer check"),
+            ("jobs",r"岗位推荐|找岗位|薪资行情|职位推荐|vacancies"),
+            ("resume",r"定制简历|定制履歷|tailor cv"),
+            ("monitor",r"政策跟踪|政策监测|跟踪政策|policy alerts"),
+            ("policy",r"深度检索|法律分析报告|法规案例报告|research report"),
+        ]
+        eligible.extend(key for key,rx in needs if re.search(rx,affirmative))
     if re.search(
         r"hr.{0,5}(回复|回覆|说|說|回信)|收到.{0,4}(回信|回复)|hr replied", affirmative
     ):

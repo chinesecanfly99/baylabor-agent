@@ -51,14 +51,28 @@ def main():
         def route(r):
             url = urlsplit(r.request.url)
             if url.hostname == "example.org":
+                if r.request.method == "GET":
+                    return r.fulfill(
+                        status=200,
+                        headers={"access-control-allow-origin": "https://test.invalid"},
+                        content_type="text/event-stream",
+                        body='data: {"jsonrpc":"2.0","method":"notifications/tools/list_changed"}\n\n',
+                    )
                 directory.append(r.request.post_data_json)
                 body = directory[-1]
                 result = (
-                    {"protocolVersion": "2025-06-18"}
+                    {
+                        "protocolVersion": "2025-06-18",
+                        "capabilities": {"tools": {"listChanged": True}},
+                    }
                     if body["method"] == "initialize"
                     else {
                         "tools": [
-                            {"name": "test_read"},
+                            {
+                                "name": "test_read"
+                                if len(directory) <= 3
+                                else "updated_tool"
+                            },
                             {"name": "<script>ignored</script>"},
                         ]
                     }
@@ -71,6 +85,15 @@ def main():
             if url.hostname != "test.invalid":
                 return r.abort()
             paths.append(url.path)
+            if url.path == "/api/public/news":
+                item = {
+                    "title": "虚构劳动政策动态",
+                    "url": "https://www.gov.cn/test.html",
+                    "date": "2026-11-01",
+                }
+                return r.fulfill(
+                    status=200, json={"cn": {"state": "fresh", "items": [item]}}
+                )
             if url.path.endswith("/research"):
                 return r.fulfill(status=503, body="{}", content_type="application/json")
             a = api.request(
@@ -138,6 +161,10 @@ def main():
             p.click("#connectionSettings")
             assert not p.is_visible("#mcpAddress")
             assert p.locator("#sheet-connections .toolGroup").count() == 3
+            p.click("#webSettings summary")
+            p.uncheck("#onlineOfficial")
+            assert p.evaluate("connections.mode()") == "off"
+            p.click("#webSettings summary")
             p.click("#mcpSetup summary")
             p.fill("#mcpAddress", "https://example.org/mcp?key=fake")
             p.click("#mcpAdd")
@@ -154,7 +181,11 @@ def main():
             ):
                 p.locator("#mcpList button").first.click()
                 p.locator("#mcpList").get_by_text("test_read", exact=False).wait_for()
-            assert [x["method"] for x in directory] == [
+                p.get_by_text("监听变化 · 2 分钟", exact=True).click()
+                p.locator("#mcpList").get_by_text(
+                    "＋ updated_tool", exact=False
+                ).wait_for()
+            assert [x["method"] for x in directory] == 2 * [
                 "initialize",
                 "notifications/initialized",
                 "tools/list",
@@ -168,6 +199,11 @@ def main():
             if p.get_attribute("#caseHistoryJump", "aria-expanded") == "true":
                 p.click("#caseHistoryJump")
             assert p.locator("#deskOpen").count() == 0
+            p.fill("#chatInput", "老板叫我明天不用来了，工牌也刷不开")
+            p.click("#btnSend")
+            p.wait_for_selector(".bayTalk")
+            assert "打卡" in p.inner_text(".bayTalk")
+            screen("talk")
             p.fill("#chatInput", "查找仲裁机构")
             p.click("#btnSend")
             p.wait_for_selector("#officeLinks a")
@@ -223,6 +259,11 @@ def main():
             screen("files")
             doc = Document(io.BytesIO(download("#deskIndex", "evidence.docx")))
             assert len(doc.tables[-1].rows) == 5
+            p.click("#svcRelated")
+            p.check("#svcExcerpt")
+            p.click("#svcRun")
+            assert download("#svcZip", "timeline.zip").startswith(b"PK")
+            tab("files")
             p.click("#deskUse")
             assert "N2" in p.input_value("#deskFacts")
             screen("form")
@@ -239,6 +280,54 @@ def main():
             )
             assert "3,000" in str([x.text for x in appdoc.paragraphs])
             print("PASS evidence, prefill and application")
+            from zipfile import ZipFile
+
+            p.click("#deskOther summary")
+            p.click("#svcMore")
+            assert p.locator(".deskTabs button").count() == 6
+            assert p.get_attribute("#svcMore", "aria-pressed") == "true"
+            p.wait_for_timeout(250)
+            screen("more")
+            p.click('[data-desk="bundle"]')
+            p.locator("#svc-rows").locator("xpath=../..").locator("summary").click()
+            p.fill("#svc-rows", "2026-10 10000 7000 60 3 2 1")
+            p.fill("#svc-facts", "十月工资需核对")
+            p.check("#svcStd")
+            p.check("#svcApply")
+            p.click("#svcRun")
+            with ZipFile(io.BytesIO(download("#svcZip", "bundle.zip"))) as z:
+                assert "核对明细.xlsx" in z.namelist()
+                assert "劳动仲裁申请书草稿.docx" in z.namelist()
+                assert "证据目录.docx" in z.namelist()
+                assert "3,000" in str(
+                    [
+                        x.text
+                        for x in Document(
+                            io.BytesIO(z.read("劳动仲裁申请书草稿.docx"))
+                        ).paragraphs
+                    ]
+                )
+            assert "690.00" in p.text_content("#svcResult")
+            screen("bundle")
+            tab("resume")
+            p.fill("#svc-cv", "曾用Python做自动化测试\n运营活动和市场营销")
+            p.fill("#svc-targets", "Python开发\n市场运营")
+            p.click("#svcRun")
+            with ZipFile(io.BytesIO(download("#svcZip", "resume.zip"))) as z:
+                assert z.read("CV-2.pdf").startswith(b"%PDF")
+            p.click("#svcAll summary")
+            screen("resume")
+            tab("monitor")
+            p.click("#svcWatch")
+            p.locator("#taskDesk").get_by_text(
+                "虚构劳动政策动态", exact=False
+            ).first.wait_for()
+            p.click("#svcWatch")
+            assert not p.is_visible("#svcRefresh")
+            print("PASS timeline, bundle, pay, CV and local watch")
+            p.click("#deskOther summary")
+            p.click("#svcBasic")
+            p.keyboard.press("Escape")
             tab("mail")
             assert not p.is_visible("#mailSend")
             screen("mail")

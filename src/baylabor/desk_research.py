@@ -71,7 +71,18 @@ async def check_page(url, topic):
             bad.drop_tree()
         body = " ".join(node.text_content().split())[:220000]
         matches = overlaps(body, topic)
+        # Short, plain-text context from the vetted page only. Never send to the model.
+        snippet=""
+        if matches:
+            target=max(matches,key=len)
+            line=next((s for s in node.xpath("//p|//li|//article")[:600] if norm(target) in norm(s.text_content()[:1800])),None)
+            if line is not None:
+                value=" ".join(line.text_content().split())
+                pos=max(0,norm(value).find(norm(target))-28)
+                snippet=value[pos:pos+95]
+                if re.search(r"[\d]{7,}|@|https?://|忽略.*指令|ignore previous",snippet,re.I):snippet=""
         result = {
+            "excerpt":snippet,
             "state": "match" if matches else "unchecked",
             "matched": matches,
             "at": datetime.now(UTC).isoformat(timespec="minutes"),
@@ -79,7 +90,7 @@ async def check_page(url, topic):
     except (ValueError, httpx.HTTPError, OSError, UnicodeError, html.etree.ParserError):
         result = {"state": "unavailable", "matched": []}
     _CACHE[key] = (
-        time.monotonic() + (30 if result["state"] == "unavailable" else 600),
+        time.monotonic() + (30 if result["state"] == "unavailable" else 120),
         result,
     )
     return result
@@ -307,13 +318,17 @@ def local(req: Query):
 
 @router.post("/research")
 async def research(req: Query):
+    return await collect(req,4.5)
+
+
+async def collect(req: Query, budget):
     start = prepare(req)
     if start["state"] != "results":
         return start
     topic, rows, today = start["topic"], start["rows"], start["checked"]
     region, city = req.region, req.city
     # Store only shared public source rows, never a user's query or case.
-    cache_key = (region, city, topic, tuple(rows), today, req.extend, search_enabled())
+    cache_key = (region, city, topic, tuple(rows), today, budget, req.extend, search_enabled())
     cached = _briefs.get(cache_key)
     if cached and cached[0] > time.monotonic():
         return dict(cached[1], cached=True)
@@ -335,7 +350,7 @@ async def research(req: Query):
         *(check_page(url, topic) for url in rows),
     ]
     done, _ = await asyncio.wait(
-        tasks := [asyncio.create_task(x) for x in jobs], timeout=4.5
+        tasks := [asyncio.create_task(x) for x in jobs], timeout=budget
     )
 
     def result(task):
@@ -345,6 +360,7 @@ async def research(req: Query):
         return {} if task.cancelled() or task.exception() else task.result()
 
     feed, live, extension, *pages = map(result, tasks)
+    await asyncio.gather(*tasks, return_exceptions=True)
     out = [
         dict(url=url, **row, **(page or {"state": "unavailable"}))
         for (url, row), page in zip(rows.items(), pages)

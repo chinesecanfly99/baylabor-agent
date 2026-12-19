@@ -52,7 +52,17 @@ class Compare(BaseModel):
 
 @router.post("/extract")
 async def extract(file: UploadFile = File(...), lang: LANG = Form("zh-CN")):
-    text, kind, partial = await asyncio.to_thread(read_material, file.filename, await file.read(5*1024*1024+1), lang)
+    raw = await file.read(5*1024*1024+1)
+    try:
+        text, kind, partial = await asyncio.to_thread(read_material, file.filename, raw, lang)
+    except HTTPException as exc:
+        if exc.status_code == 422 and (file.filename or "").lower().endswith(".pdf"):
+            from .service_api import docling
+            try:
+                return await docling(raw)
+            except Exception:
+                pass
+        raise
     return dict(text=text, kind=kind, partial=partial)
 
 

@@ -88,3 +88,21 @@
  #taskDesk .deskTabs{padding:0 0 calc(8px + env(safe-area-inset-bottom))}
  #deskOther summary{right:70px}
 }
+
+#taskDesk .svcNav{display:flex;gap:5px;margin-top:12px;padding:4px;background:var(--control);border-radius:20px}
+#taskDesk .svcNav button{transition:none;flex:1;min-height:38px;padding:6px;color:var(--muted)}
+#taskDesk .svcNav button[aria-pressed=true]{background:white;color:var(--link);box-shadow:0 2px 7px #2035630d}
+#taskDesk .svcNav+.deskTabs{margin-top:0}
+#taskDesk .svcNote{margin-top:18px}
+#taskDesk .svcLink{background:none;padding:8px 2px}
+#taskDesk #svcResult:not(:empty){margin-top:20px;padding-top:12px;border-top:1px solid var(--divider)}
+#taskDesk #svcTrace p{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+#taskDesk #svcAll button{overflow-wrap:anywhere;text-align:left}
+
+#taskDesk .deskTabs button{white-space:normal}
+#webSettings{margin:16px 0;padding:10px 0}
+#webSettings summary,#svcPrefs summary{cursor:pointer;font-weight:600}
+#webSettings [hidden]{display:none}
+.bayTalk p,.deskSources span{white-space:pre-wrap;overflow-wrap:anywhere}
+.bayTalk small,.deskSources small{display:block;color:var(--muted);font-size:13px;margin-top:6px}
+.deskSources span{display:block;margin-top:5px;font-size:14px}

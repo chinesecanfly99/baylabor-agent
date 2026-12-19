@@ -254,7 +254,10 @@ def main(secret):
             send(q, "我被ai代替了 我在深圳工作1年怎么办 公司给我n2")
             send(q, "我月薪工资10000rmb 公司提出")
             send(q, "单方违法解除")
-            answer = q.locator(".msg-a").last.inner_text()
+            message=q.locator(".msg-a").last
+            assert "你认为" in message.inner_text() and "本案已记录" not in message.inner_text()
+            message.locator("details.formula-det").first.locator("summary").first.click()
+            answer = message.inner_text()
             assert all(
                 x in answer for x in ("本案已记录", "深圳", "工龄 1 年", "公司先提出", "10,000", "待核实")
             ), answer

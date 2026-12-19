@@ -87,7 +87,7 @@ from . import admin, accounts, personal_ai
 from .agent import run_agent
 from .action_desk import router as desk_router
 from .desk_jobs import router as jobs_router
-from . import deliverable_mcp
+from . import deliverable_mcp, service_api
 from .desk_research import router as research_router
 from .desk_mail import router as mail_router
 from .case_kit import build_kit
@@ -152,6 +152,7 @@ app.include_router(news_router)
 app.include_router(community_router)
 app.include_router(career_router)
 app.include_router(desk_router)
+app.include_router(service_api.router)
 app.include_router(jobs_router)
 
 
@@ -1012,6 +1013,7 @@ async def api_v3_worker_consult_with_file(
     defer_guidance: bool = Form(False),
     use_live_llm: bool = Form(False),
     guidance_goal: str = Form("next"),
+    source_mode: str = Form("off"),
     agent_context: str | None = Form(None, max_length=60000),
     file: UploadFile = File(...),
 ) -> dict[str, Any]:
@@ -1048,6 +1050,7 @@ async def api_v3_worker_consult_with_file(
     eff_j = jurisdiction if jurisdiction in ("UNSET", "HK", "PRC") else "UNSET"
     eff_focus = task_focus if task_focus in ("auto", "contract", "paycheck", "departure") else "auto"
     consult_req = WorkerConsultRequest(
+        source_mode=source_mode if source_mode in ("official","public") else "off",
         dossier_id=dossier_id,
         message=message,
         jurisdiction=eff_j,

@@ -11,7 +11,7 @@ WORKDIR /app
 
 # Local optical recognition and a speech fallback. No remote file conversion.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    tesseract-ocr tesseract-ocr-chi-sim tesseract-ocr-chi-tra tesseract-ocr-eng espeak-ng libgomp1 \
+    tesseract-ocr tesseract-ocr-chi-sim tesseract-ocr-chi-tra tesseract-ocr-eng espeak-ng libgomp1 fonts-wqy-zenhei \
     && rm -rf /var/lib/apt/lists/*
 ENV OMP_THREAD_LIMIT=1 OPENBLAS_NUM_THREADS=1 BAYLABOR_SPEECH_MODEL=/opt/coach-asr
 

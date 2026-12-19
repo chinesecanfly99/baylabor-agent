@@ -20,6 +20,8 @@ function jobPortals(d){
   tr('对照签约主体、职位和截止日期。统计口径各异，不能直接当作个人工资。以下链接不会附带简历。','核對簽約主體、職位和截止日。統計數字不能直接用作個人工資。連結不會附帶履歷。','Check the employer and deadline. Aggregate earnings are not personal entitlements. Links do not include your CV.')+'</small>'+
   links.map(([url,name])=>'<p><a rel="noopener noreferrer" target="_blank" href="'+url+'">'+name+' ↗</a></p>').join('')+
   (hk?'<button onclick="checkVacancies(this)">'+tr('查香港政府职位','查香港政府職位','Check government vacancies')+'</button><div id="hkJobs"></div>':'')+'</details>'+
+  '<button onclick="taskDesk.open(\'jobs\')">'+tr('岗位与薪资','職位與薪資','Vacancies')+'</button>'+
+  '<button onclick="taskDesk.open(\'resume\')">'+tr('定制简历','訂製履歷','Tailor CV')+'</button>'+
   '<button onclick="taskDesk.open(\'mail\',\'resume\')">'+tr('准备投递邮件','準備應徵電郵','Draft application email')+'</button>'+
   '<button onclick="jobSheet()">'+tr('下载求职跟进表','下載求職跟進表','Save job tracker')+'</button></div>';
 }

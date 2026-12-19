@@ -88,7 +88,7 @@ const bayAgent=(()=>{
    conditions:tr('有条件或不明确的发薪安排，暂不计算。请核实哪些月份固定发放，哪些取决于考核。','有條件或未明確的發薪安排，暫不計算。請確認哪些屬固定薪金、哪些視乎考核。','Calculation paused. Confirm which payments are fixed and which depend on performance or other conditions.'),
    amounts:tr('请确认两边的月薪及固定发薪月数。如基数相同，可回复“两边月薪都是…元”。','請分別補充兩邊明確的月薪及固定發薪月數。範圍或有條件的花紅暫不計入。','Confirm each monthly rate and fixed months. Ranges and conditional bonuses are excluded.'),
    written:tr('请 HR 在签署前书面确认差异，并标出适用条款。','簽署前請 HR 書面確認差異及適用條款。','Ask HR to reconcile the difference in writing before signing.'),
-   goal:tr('你想解决的是签约、核薪、离职、选岗，还是和 HR 沟通？','你想處理簽約、核薪、離職、選職，還是與 HR 溝通？','Are you checking terms, pay, departure, jobs or a reply to HR?'),
+   goal:tr('我能帮你处理求职和工作中的事。最近发生了什么？说说对方的原话，或者你最想争取的结果。','我可以陪你處理求職和工作上的事。最近發生了甚麼？可以說說對方的原話，或你最想爭取的結果。','I can help with a job search or a situation at work. What happened, or what outcome would you like?'),
    skills:tr('能补充用过的工具和一项具体项目吗？','可以補充用過的工具和一個項目嗎？','Which tools did you use on a recent project?'),
    offers:tr('请用 A 和 B 分别标出两份工作条件。','請用 A 和 B 分別列出兩份工作條件。','Label the two jobs A and B.'),
    retry:tr('有工具未完成，请核对材料后重试。','有工具未完成，請核對文件再試。','A tool failed. Check the sources and retry.'),
@@ -181,6 +181,7 @@ const bayAgent=(()=>{
   link.download=a.brief?'BayLabor-HR.txt':'BayLabor-signing.txt';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
  }
  function render(a,latest){
+  if(a.conversation)return '<div class="bayTalk"><p>'+esc(a.conversation.text)+'</p><small>'+esc(a.conversation.by==='model'?tr('小湾 · 模型对话','小灣 · 模型對話','Xiaowan · AI'):tr('小湾 · 基础模式','小灣 · 基礎模式','Xiaowan · Basic'))+'</small>'+(a.online_sources?taskDesk.sources(a):'')+'</div>';
   const n=names(),msg=a.drafts?.[currentLang],p=a.practice;
   const target={meeting:n.brief,numbers:tr('核算差额','核算差額','Compare amounts'),message:tr('起草询问','草擬查詢','Draft a question'),evidence:tr('核对证据','核對證據','Check evidence')};
   const title=(a.kind==='sign'&&target[a.state.objective])||n[a.kind]||n.worker;
@@ -200,9 +201,9 @@ const bayAgent=(()=>{
    output+=a.career.items.map((x,i)=>'<p><b>'+('AB'[i])+'</b> · '+esc([x.base?x.currency+' '+x.base:'',x.hours?x.hours+' h/w':'',x.rate?x.rate+' / h':'',...x.work,...x.benefits].filter(Boolean).join(' · ')||tr('资料不足','資料不足','Incomplete'))+'</p>').join('');
    if(latest)output+='<button class="soft" onclick="openJobs(\'offer\')">'+tr('看完整对比','查看完整比較','Full comparison')+' →</button>';
   }
-  if(a.legal_sources?.length)output+=taskDesk.sources(a);
-  if(a.advice?.language===currentLang)output+='<p>'+esc(a.advice.text)+'</p>';
-  output+=gaps(a);
+  if(a.online_sources||a.legal_sources?.length)output+=taskDesk.sources(a);
+  if(!a.opening&&a.advice?.language===currentLang)output+='<p>'+esc(a.advice.text)+'</p>';
+  if(!a.opening)output+=gaps(a);
   if(latest&&a.missing.includes('pay_source')&&a.state.pending_pay&&a.state.pending_pay!=='…'){
    output+='<div class="bayAssign"><q>'+esc(a.state.pending_pay)+'</q><div>'+
     crossKeys.map(k=>'<button class="soft" data-bay="assign" data-key="'+k+'">'+esc(crossNames()[k])+'</button>').join('')+'</div></div>';

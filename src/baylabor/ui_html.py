@@ -1286,6 +1286,10 @@ function renderChatFeed(d){
       bodyText = currentLang==="zh-HK" ? hkReply(m.responseData,m.rawText) : (m.rawText||"");
     }
 
+    if(m.agent?.opening?.language===currentLang&&m.agent.opening.text){
+      const detail=currentLang==="en"?"Review details and calculations":L("查看事实、测算与待核实项");
+      return '<div class="msg msg-a">'+formatRichText(m.agent.opening.text)+'<details class="formula-det"><summary>'+detail+'</summary>'+formatRichText(bodyText.split(/\n+/).filter(line=>!/^🎯/.test(line)).join('\n\n'))+origDetails+'</details>'+planHtml(m.responseData)+agent+'</div>';
+    }
     const seenQs = new Set();
     const qs = (m.rawQuestions || []).filter(q=>!m.responseData?.caseNotes||!bodyText.includes(currentLang==="en"?enTranslateQuestion(q,null):L(q)));
     let qHtml = "";
@@ -1362,7 +1366,7 @@ async function sendWorkerConsult(opts){
       fd.append("save_to_archive", d.saveConsent ? "true" : "false");
       fd.append("ui_lang", currentLang);
       addChoices(fd,d);
-      if(agent)fd.append("agent_context",JSON.stringify(agent));
+      if(agent){fd.append("agent_context",JSON.stringify(agent));fd.append("source_mode",connections.mode())}
       if(reviewed)fd.append("file",new Blob([reviewed.text],{type:"text/plain"}),"screenshot.txt");
       else fd.append("file", pendingFile);
       clearPendingFile();
@@ -1381,7 +1385,7 @@ async function sendWorkerConsult(opts){
         use_sample: Boolean(o.use_sample),
         resume_pending: Boolean(o.resume_pending),
         save_to_archive: Boolean(d.saveConsent),
-        ...choices(d),agent,
+        ...choices(d),agent,source_mode:connections.mode(),
         ui_lang: currentLang
       };
       if(o.file_name && o.file_text){
@@ -1436,7 +1440,7 @@ async function sendWorkerConsult(opts){
     delete d.vacant;
     if(!data.assistant_reply){
       if(!d.title&&d.titleKey==="default")d.title=msg.slice(0,24)||fileAtSend?.name;
-      d.messages.push({role:"assistant",agent:report,rawText:report.draft||report.practice?.speech||""});
+      d.messages.push({role:"assistant",agent:report,rawText:report.conversation?.text||report.draft||report.practice?.speech||""});
       d.cards=[];d.lastMeta=null;d.canExportFormal=false;
       storeText(d);syncAllViewsForDossier(d);return;
     }
@@ -2475,6 +2479,7 @@ __DECISIONS_JS__
 __CAREERS_JS__
 __PERSONAL_JS__
 __AGENT_JS__
+__SERVICE_JS__
 __DESK_JS__
 __MAIL_JS__
 __CONNECTION_JS__
@@ -2505,7 +2510,7 @@ for slot, filename in (("__PALETTE_CSS__", "palette.css"),
                        ("__PERSONAL_HTML__", "personal_ai.html"), ("__PERSONAL_CSS__", "personal_ai.css"),
                        ("__CROSS_JS__", "promises.js"), ("__CASES_JS__", "case_notes.js"),
                        ("__CROSS_CSS__", "promises.css"), ("__AGENT_CSS__", "agent.css"), ("__AGENT_JS__", "agent.js"),
-                       ("__DESK_CSS__", "action_desk.css"), ("__DESK_JS__", "action_desk.js"), ("__MAIL_JS__", "desk_mail.js"), ("__CONNECTION_JS__", "connections.js"),
+                       ("__DESK_CSS__", "action_desk.css"), ("__SERVICE_JS__", "service_ui.js"), ("__DESK_JS__", "action_desk.js"), ("__MAIL_JS__", "desk_mail.js"), ("__CONNECTION_JS__", "connections.js"),
                        ("__PERSONAL_JS__", "personal_ai.js"), ("__SIGNING_HTML__", "signing.html"), ("__SIGNING_CSS__", "signing.css"),
                        ("__SIGNING_JS__", "signing.js"), ("__LIBRARY_JS__", "library.js"), ("__GUIDE_JS__", "guide.js"), ("__DECISIONS_JS__", "decisions.js"), ("__CAREERS_JS__", "careers.js"),
                        ("__PRACTICE_HTML__", "practice.html"), ("__PRACTICE_CSS__", "practice.css"),

@@ -69,6 +69,7 @@ class AgentContext(BaseModel):
     kind: Kind = "auto"
     objective: Objective = "review"
     issue: str = Field(default="", max_length=32, pattern=r"^[a-z_]*$")
+    dialogue: list[Annotated[str,Field(max_length=520)]]=Field(default_factory=list,max_length=4)
     issue_city: str = Field(default="", max_length=12)
     memory: Memory = Field(default_factory=Memory)
     docs: dict[Literal["listing", "chat", "offer", "contract"], Annotated[str, Field(min_length=1, max_length=12000)]] = Field(default_factory=dict, max_length=4)
@@ -84,6 +85,7 @@ class AgentContext(BaseModel):
 
 
 class WorkerConsultRequest(AdviceOptions):
+    source_mode: Literal["off","official","public"] = "off"
     agent: AgentContext | None = None
     dossier_id: str = Field(default="wrk_default", min_length=1, max_length=80)
     message: str = Field(..., min_length=1, max_length=12000)
