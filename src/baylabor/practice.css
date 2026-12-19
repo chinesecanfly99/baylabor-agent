@@ -122,6 +122,7 @@
  html:lang(en) #composerButtons #holdCoach:after{content:'Hold'}
  html:lang(en) #composerButtons #holdCoach.pressed:after{content:'Release'}
  html:lang(en) #composerButtons #holdCoach.cancel:after{content:'Cancel'}
+ html:lang(en) #composerButtons #holdCoach[aria-busy="true"]:after{content:'Working'}
  html:lang(en) #composerButtons #micCoach:after{content:'Call'}
 }
 #micMessage{margin:0 auto 7px;max-width:33em;font-size:14px}

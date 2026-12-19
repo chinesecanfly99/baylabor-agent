@@ -2,6 +2,9 @@
 #personalAI [hidden],#pkStatus:empty{display:none!important}
 #personalAI button{font:inherit;cursor:pointer;border:0;background:none;color:var(--link);padding:0}
 #personalAI button:disabled{cursor:wait;opacity:.65}
+#personalAI #pkReturn{display:block;min-height:40px;margin-bottom:8px;font-size:14px;font-weight:600}
+#personalAI{scroll-margin-top:calc(90px + env(safe-area-inset-top))}
+@media(max-width:365px){#personalAI{scroll-margin-top:calc(120px + env(safe-area-inset-top))}}
 #personalAI .pkTop,.pkActive,.pkInput,.pkKeyHead,.pkAgree{display:flex;align-items:center;gap:10px}
 #personalAI .pkTop{flex-wrap:wrap}
 #personalAI .pkTop i,#personalAI #pkEye{display:grid;place-items:center;width:36px;height:36px;border-radius:13px;background:var(--selected);color:var(--link)}

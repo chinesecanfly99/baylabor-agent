@@ -16,10 +16,10 @@ function refreshExperience(d){
    if(guest){byId('identity').add(new Option(tr('手机号','手機號碼','Phone'),'phone'));byId('identity').add(new Option(tr('微信','微信','WeChat'),'wechat'))}
    else byId('identity').add(new Option(tr('退出登录','登出','Sign out'),'logout'));
  }
- const empty=!d.messages.length;stageLabels();byId('btnCoachSend').disabled=!!d.coachBusy;
+ const empty=!d.messages.length;stageLabels();
  document.body.classList.toggle('blank-case',empty);if(byId('examples')&&!empty)byId('examples').open=false;
  byId('panelCards').hidden=!(d.cards||[]).length && !d.lastMeta;
- byId('btnSend').disabled=!!d.busy;byId('working').hidden=!d.busy;
+ byId('working').hidden=!d.busy;
  byId('useAI').checked=!!d.optIn;byId('objective').value=d.goal||'next';
  text('tab-career',tr('简历与选岗','履歷與選職','Career fit'));
  text('optRegUnset',tr('工作地区','工作地區','Region'));
@@ -41,8 +41,8 @@ function refreshExperience(d){
  text('shareGuide',tr('分享 ↗','分享 ↗','Share ↗'));
  text('knwTitle',tr('职场论坛','職場論壇','Workplace community'));
  text('btnAttach',tr('上传文件','上載文件','Attach'));
- text('btnSend',tr('开始核对','開始核對','Check'));
- text('voice',listening?tr('停止','停止','Stop'):tr('语音','語音','Dictate'));
+ paintAttachment();
+ paintDictation();
  text('moreOptions',d.optIn?tr('AI 辅助已开','AI 輔助已開','AI on'):tr('AI 辅助','AI 輔助','AI options'));
  text('aiText',tr('开启本对话的 AI 辅助。脱敏后的问题、材料摘录、演练和核查摘要会发给模型服务商，可能产生费用。请先删除个人标识。','開啟後，遮蔽後的問題、履歷和文件節錄、近期演練及核對摘要可能傳送給模型供應商。請先移除個人資料。','Online AI may send masked questions, CV and document excerpts, recent practice and check summaries to the model provider. Remove personal details first.'));
  mobileTexts();
@@ -62,7 +62,7 @@ function refreshExperience(d){
  const examples=[['深圳离职报价','深圳離職方案','Shenzhen settlement'],['香港工时','香港工時','Hong Kong hours'],['入职合同','僱傭合約','Employment terms'],['工资有出入','薪金有出入','Pay discrepancy']];
  Array.from(byId('demoChips').children).forEach((b,i)=>{if(examples[i])b.textContent=tr(...examples[i])});
  byId('demoChips').dataset.label=tr('试试示例','試試例子','Examples');
- text('caseHint',tr('TXT、DOCX、文字版 PDF · 5 MB 内 · 请隐去身份信息','TXT、DOCX、文字版 PDF · 5 MB 內 · 請隱去身分資料','TXT, DOCX or text PDF · 5 MB max · Remove personal IDs'));
+ text('caseHint',tr('图片、TXT、DOCX、文字版 PDF · 5 MB 内 · 请隐去身份信息','圖片、TXT、DOCX、文字版 PDF · 5 MB 內 · 請隱去身分資料','Images, TXT, DOCX or text PDF · 5 MB max · Remove personal IDs'));
  for(const el of document.querySelectorAll('.kit'))el.textContent=tr('下载材料包','下載文件包','Download case pack');
  text('showBuddy',tr('找小湾','搵小灣','Ask Bay'));
  text('muteBuddy',tr('收起助手','收起助手','Hide'));
@@ -100,24 +100,100 @@ async function getFollowUp(d,data,pay){
  if(pay&&d.lastPaycheckObj?.data===data)renderPaycheckResult(d);
  if(!pay&&d.lastMeta===data)renderChatFeed(d);
 }
-function stopVoice(){
- stopCall();
- const old=listening;listening=null;if(old)old.abort();
- text('voice',tr('语音','語音','Dictate'));
+// An OCR preview belongs to its attachment, never the next file or conversation.
+const imageDrafts=new WeakMap();
+let imageRead=null;
+function consultRoute(msg,focus){
+ const f=pendingFile;
+ if(imageDrafts.has(f))return 'consult';
+ if(f){
+  const about=msg+' '+f.name;
+  if(/简历|簡歷|履歷|resume|\bcv\b/i.test(about))return 'resume';
+  if(/offer/i.test(about))return 'offer';
+ }
+ if((f||msg)&&focus==='contract')return 'contract';
+ if(f&&((!msg&&/合同|合[約约]|contract/i.test(f.name))||/查合同|看合同|看合約|有坑|签约前|簽約前|review (this |my )?contract/i.test(msg)))return 'contract';
+ return f&&/\.(png|jpe?g)$/i.test(f.name)?'image':'consult';
 }
-function dictate(target='chatInput'){
- if(listening){listening.stop();return}
- const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
- const hint=tr('此浏览器无法听写，请使用键盘麦克风。','此瀏覽器未能聽寫，請用鍵盤咪高峰。','Use your keyboard microphone if browser dictation is unavailable.');
- if(!Speech){showToast(hint);byId(target).focus();return}
- if(!confirm(tr('浏览器可能通过外部语音服务转写。请勿说出个人资料。文字会先放入草稿，确认后再发送。','瀏覽器可能透過外部語音服務轉寫。請勿讀出個人資料。文字只會加入草稿。','Your browser may send audio to a speech service. Avoid personal details. Check the draft before sending.')))return;
- const rec=new Speech(), did=activeDossierId;
- rec.lang=currentLang==='en'?'en-US':currentLang==='zh-HK'?'zh-HK':'zh-CN';
- rec.onresult=e=>{if(listening===rec&&did===activeDossierId){const el=byId(target);el.value+=e.results[0][0].transcript;el.focus()}};
- rec.onerror=e=>{if(e.error!=='aborted'&&listening===rec)showToast(hint)};
- rec.onend=()=>{if(listening===rec){listening=null;text('voice',tr('语音','語音','Dictate'))}};
- listening=rec;text('voice',tr('停止','停止','Stop'));
- try{rec.start()}catch{stopVoice();showToast(hint)}
+function paintAttachment(){
+ const draft=imageDrafts.get(pendingFile),field=byId('imageDraft');
+ const image=consultRoute(byId('chatInput').value.trim(),byId('taskFocusSel').value)==='image';
+ byId('fileBar').style.display=pendingFile?'flex':'none';
+ const name=draft?tr('原图','原圖','Source image'):tr('附件','附件','File');
+ text('fileBarText',pendingFile?name+' · '+pendingFile.name+' ('+Math.max(1,Math.round(pendingFile.size/1024))+' KB)':'');
+ byId('imageCheck').hidden=!draft&&!imageRead;
+ field.hidden=!draft;
+ if(field.value!==(draft?.text||''))field.value=draft?.text||'';
+ const notice=imageRead?tr('正在识别图片…','正在辨識圖片…','Reading image…'):draft?
+  (draft.partial?tr('只提取了部分文字。','只擷取了部分文字。','Only part of the text was read. '):'')+
+  tr('请核对金额和日期，删去个人信息。继续时只发送下方文字和你的问题。','請核對金額和日期，刪去個人資料。繼續時只傳送下方文字和你的問題。','Check amounts and dates and remove personal details. Only the edited text and your question will be sent for review.'):'';
+ text('imageStatus',notice);
+ labelButton('removePending',tr('移除附件','移除附件','Remove attachment'));
+ text('btnSend',image?tr('识别图片','辨識圖片','Read'):tr('开始核对','開始核對','Check'));
+ byId('btnSend').disabled=!!imageRead||!!listening||!!activePractice()?.busy;
+}
+async function readConsultImage(){
+ const file=pendingFile,d=activePractice(),form=new FormData();
+ const job=imageRead={controller:new AbortController()};
+ form.append('file',file,'image.'+file.name.split('.').pop().toLowerCase());
+ form.append('lang',currentLang);paintAttachment();
+ try{
+  const data=await workerResult('signing/extract',{method:'POST',body:form},22000,job.controller);
+  if(imageRead!==job||file!==pendingFile||!caseIsActive(d))return;
+  if(data.kind!=='ocr'||!data.text?.trim())throw Error();
+  imageDrafts.set(file,{text:data.text,partial:data.partial});
+ }catch{
+  if(imageRead===job)showToast(tr('图片未能识别。请换清晰截图，或移除图片后粘贴文字。','未能辨識圖片。請換清晰截圖，或移除圖片後貼上文字。','Image unreadable. Try a clearer screenshot or remove it and paste the text.'));
+ }finally{
+  if(imageRead===job){imageRead=null;paintAttachment()}
+ }
+}
+byId('imageDraft').addEventListener('input',e=>{
+ const draft=imageDrafts.get(pendingFile);if(draft)draft.text=e.target.value;
+});
+byId('chatInput').addEventListener('input',()=>{if(pendingFile)paintAttachment()});
+byId('taskFocusSel').addEventListener('change',paintAttachment);
+function stopVoice(){
+ stopCall();lastAudio=null;
+ stopDictation();
+}
+function paintDictation(){
+ const c=listening,recording=c?.phase==='listening';
+ const button=byId('voice'),bar=byId('draftVoice');
+ bar.hidden=!c;
+ button.setAttribute('aria-pressed',String(!!c));
+ paintAttachment();
+ text('voice',!c?tr('语音','語音','Dictate'):recording?tr('停止','停止','Stop'):tr('取消','取消','Cancel'));
+ if(!c){text('draftStatus','');return}
+ byId('discardVoice').hidden=!recording;
+ text('discardVoice',tr('取消','取消','Cancel'));
+ text('draftStatus',recording?tr('正在听写，停顿后填入草稿','正在聽寫，停頓後填入草稿','Listening · pause to fill the draft'):micStatus(c,c.phase));
+}
+function stopDictation(){
+ const c=listening;listening=null;
+ if(c){
+  try{c.mic?.abort()}catch{}
+  dropCapture(c);
+ }
+ paintDictation();
+}
+function dictate(){
+ if(listening){
+  if(listening.phase==='listening')listening.mic.stop();else stopDictation();
+  return;
+ }
+ const pcm=usesPCM();
+ if(!pcm&&!Recognition){
+  showToast(tr('这里无法录音，请用键盘麦克风听写。','這裡無法錄音，請用鍵盤咪高峰聽寫。','Use your keyboard microphone to dictate here.'));
+  byId('chatInput').focus();return;
+ }
+ const notice=pcm?
+  tr('本站将转写这段语音，不保存录音。文字只填入草稿，确认后再发送。请避免说出个人资料。','本站會轉寫這段語音，不保存錄音。文字只填入草稿，確認後再傳送。請避免讀出個人資料。','This site transcribes audio into your draft without saving the recording. Avoid personal details. Review before sending.'):
+  tr('浏览器可能通过外部语音服务转写。请勿说出个人资料。文字只填入草稿，确认后再发送。','瀏覽器可能透過外部語音服務轉寫。請勿讀出個人資料。文字只會加入草稿。','Your browser may send audio to a speech service. Avoid personal details. Review the draft before sending.');
+ if(!confirm(notice))return;
+ const c=listening={id:activeDossierId,kind:'draft',phase:'connecting'};
+ paintDictation();
+ if(pcm)startPCM(c);else startNativeMic(c);
 }
 async function downloadKit(){
  const d=localDossiers[activeDossierId];

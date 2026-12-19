@@ -334,15 +334,23 @@ __SIDEBAR_HTML__
         <div class="composer">
           <div class="file-bar" id="fileBar">
             <span id="fileBarText"></span>
-            <button class="btn btn-ghost btn-sm" onclick="clearPendingFile()">✕</button>
+            <button id="removePending" class="btn btn-ghost btn-sm" onclick="clearPendingFile()">✕</button>
+          </div>
+          <div id="imageCheck" hidden>
+            <label for="imageDraft" id="imageStatus" role="status"></label>
+            <textarea id="imageDraft" rows="4" maxlength="12000" hidden></textarea>
           </div>
           <div class="comp-row">
             <input type="file" id="workerFileInput" style="display:none" accept=".txt,.docx,.pdf,.png,.jpg,.jpeg" onchange="onWorkerFileSelect(event)">
             <button class="btn btn-ghost" id="btnAttach" title="Upload contract or payslip (.txt/.docx/.pdf)" onclick="document.getElementById('workerFileInput').click()">📎</button>
-            <button type="button" class="quiet" id="voice" onclick="dictate()"></button>
+            <button type="button" class="quiet" id="voice" onclick="dictate()" aria-describedby="draftStatus"></button>
             <button type="button" class="quiet" id="moreOptions" onclick="togglePrefs()" aria-expanded="false"></button>
             <textarea id="chatInput" placeholder="直接用大白话说，例如：我在深圳工作三年，月薪一万，公司提出给三万让我离职，应该接受吗？" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing&&event.keyCode!==229){event.preventDefault();sendWorkerConsult();}"></textarea>
             <button class="btn btn-teal" id="btnSend" onclick="sendWorkerConsult()">发送 ↵</button>
+          </div>
+          <div id="draftVoice" hidden>
+            <span id="draftStatus" role="status"></span>
+            <button type="button" id="discardVoice" onclick="stopDictation()"></button>
           </div>
           <div id="preferences" hidden>
             <select id="objective" class="inp"><option value="next"></option><option value="evidence"></option><option value="negotiation"></option></select>
@@ -797,7 +805,7 @@ function updateCaseLabels(){
   const chat=document.body.classList.contains("case-chat");
   byId("caseView").textContent=chat ? caseText("完整视图","完整檢視","Full view") : caseText("轻对话","輕對話","Chat view");
   byId("caseView").setAttribute("aria-pressed",String(chat));
-  byId("caseHint").textContent=caseText("可用键盘语音听写，也可拖入 TXT、DOCX 或文字版 PDF。","可用鍵盤語音輸入，亦可拖入 TXT、DOCX 或文字版 PDF。","Use keyboard dictation or drop a TXT, DOCX or text-based PDF.");
+  paintAttachment();
 }
 function toggleCaseView(){
   document.body.classList.toggle("case-chat");
@@ -810,7 +818,7 @@ function attachCaseFile(files){
   if(files.length!==1 || !/\.(docx|pdf|txt|png|jpe?g)$/i.test(f.name) || f.size>5*1024*1024){
     showToast(caseText("一次请选择一份支持的材料，最大 5 MB。","請每次選擇一份支援的文件，最大 5 MB。","Choose one supported file up to 5 MB."));return;
   }
-  pendingFile=f;
+  clearPendingFile();pendingFile=f;
   syncHeaderWithDossier();
 }
 byId("panelChat").addEventListener("dragover",ev=>{
@@ -963,12 +971,7 @@ function syncHeaderWithDossier(){
   document.getElementById("btnExportFormal").disabled = !d.canExportFormal;
   const pkExp = document.getElementById("btnPkExport");
   if(pkExp) pkExp.disabled = !d.canExportFormal;
-  // Refresh pending file bar label without touching pendingFile!
-  if(pendingFile){
-    document.getElementById("fileBar").style.display = "flex";
-    const pref = currentLang==="en" ? "📎 Attached file (ready to send): " : L("📎 待发送附件：");
-    document.getElementById("fileBarText").textContent = pref + pendingFile.name + " (" + Math.max(1, Math.round(pendingFile.size/1024)) + " KB)";
-  }
+  paintAttachment();
 }
 
 function syncAllViewsForDossier(d){
@@ -1234,8 +1237,8 @@ function onWorkerFileSelect(ev){
 }
 function clearPendingFile(){
   pendingFile = null;
-  document.getElementById("fileBar").style.display = "none";
-  document.getElementById("fileBarText").textContent = "";
+  if(imageRead){imageRead.controller.abort();imageRead=null}
+  paintAttachment();
 }
 
 function renderSystemMsgText(m){
@@ -1310,22 +1313,30 @@ async function sendWorkerConsult(opts){
   const o = opts || {};
   const d = ensureLocalDossier(activeDossierId);
   const inp = document.getElementById("chatInput");
-  if(d.busy) return;
+  if(d.busy||imageRead) return;
+  if(listening&&!o.message&&!o.use_sample){
+    if(listening.phase==='listening')listening.mic.stop();
+    return;
+  }
   stopVoice();
   const msg = (o.message != null ? o.message : inp.value).trim();
   const focus = o.task_focus || document.getElementById("taskFocusSel").value;
   if(!navigator.onLine){
     showToast(tr("暂时离线，草稿还在。","暫時離線，草稿仍然保留。","Offline. Your draft is still here."));return;
   }
-  if(!o.message && !o.use_sample && pendingFile && /简历|簡歷|履歷|resume|\bcv\b|offer/i.test(msg+' '+pendingFile.name)){
-    const file=pendingFile;const mode=/简历|簡歷|履歷|resume|\bcv\b/i.test(msg+' '+file.name)?'resume':'offer';
-    if(d.jobBusy)return;clearPendingFile();openJobs(mode);analyzeJob([file],'',true);return;
+  const route=!o.message&&!o.use_sample?consultRoute(msg,focus):'consult';
+  if(route==='resume'||route==='offer'){
+    const file=pendingFile;
+    if(d.jobBusy)return;clearPendingFile();openJobs(route);analyzeJob([file],'',true);return;
   }
-  if(!o.message && !o.use_sample && (pendingFile||msg) && (focus==='contract'||(pendingFile&&((!msg&&/合同|合[約约]|contract/i.test(pendingFile.name))||/查合同|看合同|看合約|有坑|签约前|簽約前|review (this |my )?contract/i.test(msg))))){
+  if(route==='contract'){
     const file=pendingFile;switchTab('paycheck');if(d.signBusy)return;clearSigning();
     if(file)clearPendingFile();else byId('contractText').value=msg;
     if(!file)inp.value='';checkSigning(file);return;
   }
+  if(route==='image'){await readConsultImage();return}
+  const reviewed=imageDrafts.get(pendingFile);
+  if(reviewed&&!reviewed.text.trim()){byId('imageDraft').focus();return}
   if(!msg && !pendingFile){
     showToastKey("need_input");
     return;
@@ -1351,7 +1362,8 @@ async function sendWorkerConsult(opts){
       fd.append("save_to_archive", d.saveConsent ? "true" : "false");
       fd.append("ui_lang", currentLang);
       addChoices(fd,d);
-      fd.append("file", pendingFile);
+      if(reviewed)fd.append("file",new Blob([reviewed.text],{type:"text/plain"}),"screenshot.txt");
+      else fd.append("file", pendingFile);
       clearPendingFile();
       const r = await workerFetch("/api/v3/worker/consult-with-file", {method:"POST", body: fd});
       if(!r.ok)throw Error("request");

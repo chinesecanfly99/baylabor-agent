@@ -104,7 +104,22 @@ async function workerFetch(url,options={}){
   const r=await personalAI.request(url,options);
   if(r.status>=502){lastReady=0;return unavailable()}
   return r;
- }catch{lastReady=0;return unavailable()}
+ }catch{if(!options.signal?.aborted)lastReady=0;return unavailable()}
+}
+// Cap the whole operation, including a shared session wake-up and response parsing.
+// A timed-out request must not post later or be retried automatically.
+async function workerResult(path,options,ms,ctrl=new AbortController()){
+ let timer;
+ const deadline=new Promise((_,reject)=>{
+  timer=setTimeout(()=>{ctrl.abort();reject(new Error('timeout'))},ms);
+ });
+ const load=async()=>{
+  const response=await workerFetch('/api/v3/worker/'+path,{...options,signal:ctrl.signal});
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.detail||'unavailable');
+  return data;
+ };
+ try{return await Promise.race([load(),deadline])}finally{clearTimeout(timer)}
 }
 function startMobile(){
  document.body.classList.toggle('in-wechat',isWeChat);

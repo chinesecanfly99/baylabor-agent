@@ -58,8 +58,23 @@ const personalAI=(()=>{
   $('pkHelp').href=help[provider.value];
   modelDetails();
  }
+ let coachId=null;
+ function fromCoach(){
+  switchTab('privacy');
+  coachId=activeDossierId;describe();
+  $('personalAI').scrollIntoView({block:'start'});
+ }
+ function returnToTask(){
+  if(!coachId||coachId!==activeDossierId){switchTab('advisor');return}
+  switchTab('tools');selectStudio(false);
+  $('coachComposer').scrollIntoView({block:'center'});
+ }
  function describe(){
   const active=!!handle,working=!!controller;
+  if(coachId!==activeDossierId)coachId=null;
+  const back=tr('返回谈判演练','返回談判演練','Back to practice');
+  $('pkReturn').hidden=!coachId||active;
+  text('pkReturn','← '+back);
   $('personalAI').dataset.linked=String(active);
   $('pkConnected').hidden=!active;$('pkSetup').hidden=active;
   text('pkTitle',tr('我的 AI 模型','我的 AI 模型','My AI model'));
@@ -80,7 +95,7 @@ const personalAI=(()=>{
   text('pkConnect',working?tr('取消验证','取消驗證','Cancel test'):tr('验证并启用','驗證並啟用','Test and enable'));
   text('pkDisconnect',tr('断开并清除','中斷並清除','Disconnect'));
   text('pkEnableLabel',tr('在这段对话中使用个人模型','在此對話使用個人模型','Use my model in this chat'));
-  text('pkHome',tr('开始咨询','開始諮詢','Start a chat'));
+  text('pkHome',coachId?back:tr('开始咨询','開始諮詢','Start a chat'));
   for(const node of [provider,model,think,custom,field,eye,$('pkConsent')])node.disabled=working||active;
   if(active){
    text('pkChoice',provider.selectedOptions[0].textContent+' · '+(manual()?selectedName:modelName(selectedName))+(think.checked?tr(' · 已开启思考',' · 已開啟思考',' · Reasoning on'):''));
@@ -177,7 +192,7 @@ const personalAI=(()=>{
   result(id,response);
   return response;
  }
- function leave(){if(controller)reset();else erase()}
+ function leave(){coachId=null;$('pkReturn').hidden=true;if(controller)reset();else erase()}
  eye.onpointerdown=e=>e.preventDefault();
  eye.onclick=()=>{if(field.value)reveal(field.type==='password');else field.focus()};
  field.oninput=()=>{if(!field.value)reveal(false);$('pkConsent').checked=false;say('')};
@@ -206,7 +221,7 @@ const personalAI=(()=>{
  $('pkConnect').onclick=connect;
  $('pkDisconnect').onclick=()=>reset(tr('已在本页断开。','已在本頁中斷。','Disconnected from this page.'));
  $('pkUse').onchange=e=>{const d=activePractice();d.optIn=e.target.checked&&!d.isSampleDemo;refreshExperience(d)};
- $('pkHome').onclick=()=>switchTab('advisor');
+ $('pkHome').onclick=$('pkReturn').onclick=returnToTask;
  choose();
- return {describe,reset,leave,request,site(value){siteModel=value;hasProvider=!!handle||siteModel}};
+ return {describe,reset,leave,request,fromCoach,site(value){siteModel=value;hasProvider=!!handle||siteModel}};
 })();

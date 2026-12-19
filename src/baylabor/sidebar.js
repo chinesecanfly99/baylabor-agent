@@ -119,6 +119,7 @@ function jumpTo(name,reminder=false){
  if(reminder)requestAnimationFrame(()=>byId('remSecTitle').scrollIntoView({block:'start'}));
 }
 function startChat(){
+ stopDictation();
  if(!byId('view-advisor').classList.contains('show'))switchTab('advisor');
  document.body.classList.remove('case-chat');
  const active=localDossiers[activeDossierId];

@@ -15,6 +15,7 @@ const activePractice=()=>localDossiers[activeDossierId];
 const inPractice=()=>!document.hidden&&!drawerShown()&&byId('view-tools').classList.contains('show')&&!byId('practice').hidden;
 const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
 let voiceOn=true,phone=null,voiceEpoch=0,player=null,audioSeq=0,playingLine=null,speechTimer=null;
+let audioRequest=null,lastAudio=null;
 function notePractice(msg=''){
  const el=byId('practiceNote');el.hidden=!msg;el.textContent=msg;
 }
@@ -65,6 +66,7 @@ function repaintVoice(){
 }
 function stopSpeaking(){
  ++audioSeq;clearTimeout(speechTimer);
+ audioRequest?.abort();audioRequest=null;
  const old=utterance;utterance=null;speaking=false;playingLine=null;
  if(old&&synth)synth.cancel();
  if(phone?.source){phone.source.onended=null;try{phone.source.stop()}catch{}phone.source=null}
@@ -90,7 +92,7 @@ function pauseCall(){
 }
 function listenNext(delay=200){
  const c=phone;
- if(!c||c.paused||c.mic||playingLine||!inPractice()||activePractice()?.coachBusy||activePractice()?.reviewBusy)return;
+ if(c?.kind!=='call'||c.paused||c.mic||playingLine||!inPractice()||activePractice()?.coachBusy||activePractice()?.reviewBusy)return;
  c.phase='connecting';repaintVoice();
  clearTimeout(c.timer);c.timer=setTimeout(()=>{if(c===phone&&!c.paused&&!playingLine&&!c.mic&&inPractice())startMic(c)},delay);
 }
@@ -100,7 +102,8 @@ function toggleCoachSound(){
  repaintVoice();
 }
 function speakReply(item,explicit=false){
- if(!item?.speech||!inPractice())return;
+ // A held recording owns the mic until release and transcription complete.
+ if(!item?.speech||!inPractice()||phone?.kind==='hold')return;
  if(!voiceOn&&!explicit){listenNext();return}
  releaseMic();stopSpeaking();
  const seq=audioSeq,lang=item.language||currentLang;
@@ -111,7 +114,9 @@ function speakReply(item,explicit=false){
   stopSpeaking();
   if(failed){
    if(phone&&!phone.paused){
-    pauseCall();micNotice(tr('无法播放。可阅读字幕，点「继续说」恢复。','無法播放。可閱讀字幕，點「繼續講」恢復。','Audio unavailable. Read the caption and tap Resume.'));
+    pauseCall();micNotice(phone.captions?
+     tr('无法播放。可阅读字幕，点「继续说」恢复。','無法播放。可閱讀字幕，點「繼續講」恢復。','Audio unavailable. Read the caption and tap Resume.'):
+     tr('无法播放。可打开右上角的字幕查看回复。','無法播放。可開啟右上角的字幕查看回覆。','Audio unavailable. Turn on captions to read the reply.'));
    }
    notePractice(tr('未能自动播放。可点回复下方的播放键，或直接阅读文字。','未能自動播放。可點回覆下方的播放鍵，或閱讀文字。','Audio blocked or unavailable. Tap play below the reply or read the text.'));
   }else listenNext();
@@ -121,20 +126,26 @@ function speakReply(item,explicit=false){
   if(!valid())return;
   clearTimeout(speechTimer);speechTimer=setTimeout(()=>done(true),10000);
   try{
-   const r=await workerFetch('/api/v3/worker/coach/audio',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ticket:item.ticket,line:item.speech,lang})});
-   if(!r.ok)throw Error();
-   const blob=await r.blob();if(!valid())return;
+   let blob=lastAudio?.item===item&&lastAudio.lang===lang?lastAudio.blob:null;
+   if(!blob){
+    audioRequest=new AbortController();
+    const r=await workerFetch('/api/v3/worker/coach/audio',{method:'POST',signal:audioRequest.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({ticket:item.ticket,line:item.speech,lang})});
+    if(!r.ok)throw Error();
+    blob=await r.blob();if(!valid())return;
+    audioRequest=null;
+   }
+   const started=()=>{if(valid()){lastAudio={item,lang,blob};began()}};
    const c=phone;
    if(c?.ctx?.state==='running'){
     const decoded=await c.ctx.decodeAudioData(await blob.arrayBuffer());
     if(!valid()||c!==phone)return;
     const source=c.source=c.ctx.createBufferSource();source.buffer=decoded;
     source.playbackRate.value=Number(byId('voiceRate').value);
-    source.connect(c.ctx.destination);source.onended=()=>done();source.start();began();return;
+    source.connect(c.ctx.destination);source.onended=()=>done();source.start();started();return;
    }
    const url=URL.createObjectURL(blob);
    const a=player=new Audio(url);a.playbackRate=Number(byId('voiceRate').value);
-   a.onplaying=began;a.onended=()=>done();a.onerror=()=>done(true);
+   a.onplaying=started;a.onended=()=>done();a.onerror=()=>done(true);
    a.addEventListener('emptied',()=>URL.revokeObjectURL(url),{once:true});
    await a.play();
   }catch{done(true)}
@@ -187,7 +198,7 @@ function chooseRole(role){
 }
 function coachConsent(){
  if(!hasProvider){
-  switchTab('privacy');byId('personalAI').scrollIntoView({block:'center'});return;
+  personalAI.fromCoach();return;
  }
  helpWithAI();
  repaintVoice();renderReview(activePractice());
@@ -250,7 +261,17 @@ function renderCoachFeed(d){
  if(d.pendingCoach)entries.push('<div class="myLine">'+esc([d.pendingCoach.file,d.pendingCoach.message].filter(Boolean).join(' · '))+'</div>');
  feed.innerHTML=entries.join('');feed.scrollTop=feed.scrollHeight;
  updateCoachHint(d);drawMaterial(d);renderReview(d);repaintVoice();
- if(d.failedLine&&!byId('coachInput').value){byId('coachInput').value=d.failedLine;d.failedLine=null}
+ const restore=byId('restoreLine');
+ restore.hidden=!d.failedLine;
+ restore.disabled=!!d.coachBusy||!!d.reviewBusy;
+ if(d.failedLine)text('restoreLine',tr('把未发出的上一句加到草稿','將未傳送的上一句加入草稿','Add unsent turn to draft'));
+}
+function restoreCoachLine(){
+ const d=activePractice(),input=byId('coachInput');
+ if(!d.failedLine||d.coachBusy||d.reviewBusy)return;
+ const next=[input.value,d.failedLine].filter(Boolean).join('\n');
+ if(next.length>input.maxLength){notePractice(tr('草稿已满，请先缩短草稿。','草稿已滿，請先縮短草稿。','Shorten the draft first.'));return}
+ input.value=next;d.failedLine=null;byId('restoreLine').hidden=true;input.focus();
 }
 function practicePayload(d){
  return {dossier_id:d.dossier_id,role:d.practiceRole||'coach',use_live_llm:!!(hasProvider&&d.optIn&&!d.drill?.sample),ui_lang:currentLang,
@@ -284,23 +305,25 @@ async function sendCoachTurn(transcript){
  d.pendingCoach={message,file:file?.name};
  if(!voiced)input.value='';
  renderCoachFeed(d);
- let item,code;
+ let item;
  try{
-  const response=await workerFetch('/api/v3/worker/coach/turn',{method:'POST',body:form});
-  const data=await response.json();
-  if(!response.ok||!data.speech){code=data.detail;throw Error()}
+  const data=await workerResult('coach/turn',{method:'POST',body:form},file?35000:22000);
+  if(!data.speech)throw Error();
   if(!sameRun(d,run))return;
   item={...data,user:message,fileName:file?.name||'',role:request.role};
   d.coachTurns.push(item);d.review=null;
   if(file)d.coachFile=null;
- }catch{
+ }catch(error){
   if(!sameRun(d,run))return;
-  if(!voiced&&caseIsActive(d)&&!input.value)input.value=message;
-  else if(!voiced&&d.draft&&!d.draft.fields.coachInput)d.draft.fields.coachInput=message;
-  else d.failedLine=message;
+  if(caseIsActive(d)&&!input.value)input.value=message;
+  else if(d.draft&&!d.draft.fields.coachInput)d.draft.fields.coachInput=message;
+  else if(message)d.failedLine=message;
   if(caseIsActive(d)&&epoch===voiceEpoch){
-   showPracticeError(code);
-   if(voiced)suspendCall(byId('practiceNote').textContent);
+   showPracticeError(error.message);
+   if(voiced&&phone?.kind==='call'){
+    phone.last={user:message};
+    suspendCall(tr('这句没收到回复，已保留文字。可以再说一次，或挂断后编辑。','這句未收到回覆，已保留文字。可以再講一次，或掛斷後編輯。','No reply. Your words are saved. Speak again or hang up to edit.'));
+   }
    else stopCall();
   }
  }finally{
@@ -357,9 +380,7 @@ async function finishPractice(force=false,silent=phone?.kind==='call'){
  const epoch=voiceEpoch,run=d.practiceRun,body=practicePayload(d);
  d.reviewBusy=true;repaintVoice();renderReview(d);notePractice();
  try{
-  const r=await workerFetch('/api/v3/worker/coach/review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-  if(!r.ok)throw Error();
-  const data=await r.json();
+  const data=await workerResult('coach/review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)},35000);
   if(sameRun(d,run))d.review={...data,count:body.history.length};
  }catch{
   if(caseIsActive(d)&&sameRun(d,run))showPracticeError();
@@ -377,6 +398,7 @@ function initStudio(){
  byId('offerTitle').closest('section').hidden=true;
  synth?.addEventListener?.('voiceschanged',populateVoices);
  initMicControls();
+ byId('restoreLine').onclick=restoreCoachLine;
  byId('coachFile').onchange=e=>{const file=e.target.files[0];e.target.value='';if(file)setMaterial(file)};
  byId('coachInput').onkeydown=e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&!e.isComposing){e.preventDefault();sendCoachTurn()}};
  byId('coachInput').addEventListener('paste',e=>{
