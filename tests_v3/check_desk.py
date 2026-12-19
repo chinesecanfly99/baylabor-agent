@@ -203,6 +203,26 @@ def main():
             p.click("#btnSend")
             p.wait_for_selector(".bayTalk")
             assert "打卡" in p.inner_text(".bayTalk")
+            for large in (True, False):
+                p.click("#btnLargeFont")
+                assert (
+                    p.evaluate("document.body.classList.contains('large-font')")
+                    is large
+                )
+                assert p.is_visible(".status-strip #buddy")
+                assert p.evaluate("""() => {
+                    const guide = document.querySelector('#buddy').getBoundingClientRect();
+                    const input = document.querySelector('.composer').getBoundingClientRect();
+                    return guide.bottom <= input.top && document.documentElement.scrollWidth <= innerWidth + 1;
+                }""")
+            p.click("#buddy")
+            p.click("#muteBuddy")
+            assert p.is_visible(".status-strip #showBuddy")
+            p.click("#showBuddy")
+            assert p.is_visible("#guidePanel")
+            p.keyboard.press("Escape")
+            assert not p.is_visible("#guidePanel")
+            print("PASS chat help clears composer, large text, hide and restore", width)
             screen("talk")
             p.fill("#chatInput", "查找仲裁机构")
             p.click("#btnSend")

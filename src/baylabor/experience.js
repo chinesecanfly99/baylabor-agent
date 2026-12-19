@@ -256,9 +256,11 @@ function guideAction(){
 }
 function dock(){
  const b=byId('buddy');b.style.left=b.style.top='';
- const home=byId('buddyHome');
- const atHome=document.body.classList.contains('blank-case')&&byId('view-advisor').classList.contains('show')&&!document.body.classList.contains('case-chat');
- if(atHome){home.append(b)}else if(b.parentNode!==byId('mainSurface'))byId('mainSurface').append(b);
+ const advisor=byId('view-advisor').classList.contains('show');
+ const atHome=advisor&&document.body.classList.contains('blank-case');
+ // Both help controls share a slot in the chat header. Never float over the composer.
+ const slot=atHome?byId('buddyHome'):advisor?byId('caseView').closest('.status-strip'):byId('mainSurface');
+ for(const el of [b,byId('showBuddy')])if(el.parentNode!==slot)slot.append(el);
  b.classList.toggle('rest',!atHome);
 }
 function hop(e){
@@ -266,6 +268,7 @@ function hop(e){
  if(e.target.closest('#buddy,#guidePanel,#showBuddy'))return;
  if(!byId('guidePanel').hidden)toggleGuide();
  if(!guideVisible||byId('view-tools').classList.contains('show'))return;
+ if(byId('view-advisor').classList.contains('show')){dock();return}
  const before=b.getBoundingClientRect();
  const anchor=e.target.closest('button,select,textarea,input,.dos-item,.rcard,.item-box');
  if(!anchor||anchor.closest('.topbar,.comp-row,#panelDossiers,.status-strip')||!anchor.getClientRects().length){dock();return}

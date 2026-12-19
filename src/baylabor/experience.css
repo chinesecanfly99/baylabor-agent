@@ -166,6 +166,9 @@ html{scroll-padding-block:15px 80px}
 @media(max-width:364px){.brand #uiBrand{display:none}.nav-tabs{gap:12px}.topbar{justify-content:space-between}}
 /* Leave the lower right corner free for the host's attribution. */
 body[data-edge] #buddy.rest,body[data-edge] #showBuddy{bottom:calc(68px + env(safe-area-inset-bottom))}
+#mainSurface .status-strip>#buddy.rest,#mainSurface .status-strip>#showBuddy{position:static;order:-2;margin-right:auto}
+#mainSurface .status-strip>#buddy.rest{width:42px;height:42px}
+#mainSurface #buddyHome>#showBuddy{position:static;white-space:nowrap}
 body[data-edge] #guidePanel{bottom:calc(125px + env(safe-area-inset-bottom));max-height:calc(100dvh - 150px);overflow:auto}
 body[data-edge] .toast{bottom:calc(67px + env(safe-area-inset-bottom));right:83px;max-width:min(440px,calc(100vw - 104px))}
 @media(max-width:740px){body[data-edge] .toast{left:16px;right:68px;max-width:none}}
