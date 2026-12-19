@@ -87,3 +87,53 @@ def test_call_speaks_contextual_answer_with_consent_only(monkeypatch):
     assert len(calls) == 2
     monkeypatch.setattr(llm_router, "call_chat_json", lambda *args: ({"reply": "incomplete"}, "live"))
     assert send("call", True)["mode"] == "fallback"
+
+
+def test_speech_warmup_only_blocks_transcription(monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    monkeypatch.setattr(coach_speech, "_windows", OrderedDict())
+    monkeypatch.setenv("BAYLABOR_SPEECH_MODEL", "synthetic")
+    loading, ready = Event(), Event()
+    seen = []
+
+    def decode(raw, lang):
+        if not any(raw):
+            seen.append(("startup", lang))
+            loading.set()
+            assert ready.wait(6)
+            return ""
+        seen.append(("audio", lang))
+        return "转写完成"
+
+    monkeypatch.setattr(coach_speech, "_decode", decode)
+    with TestClient(app) as c, ThreadPoolExecutor(1) as pool:
+        try:
+            assert loading.wait(3)
+            pending = pool.submit(c.post, ROOT+"transcribe", headers=PCM, content=b"x"*6400)
+            assert c.get("/health").status_code == 200
+            assert not pending.done() and seen == [("startup", "zh-CN")]
+        finally:
+            ready.set()
+        assert pending.result(timeout=4).json() == {"text": "转写完成"}
+        assert seen == [("startup", "zh-CN"), ("audio", "zh-CN")]
+
+
+def test_speech_warmup_failure_does_not_disable_retry(monkeypatch):
+    from fastapi import HTTPException
+
+    monkeypatch.setattr(coach_speech, "_windows", OrderedDict())
+    monkeypatch.setenv("BAYLABOR_SPEECH_MODEL", "synthetic")
+    attempts = []
+
+    def decode(raw, lang):
+        attempts.append(lang)
+        if len(attempts) == 1:
+            raise HTTPException(503, "speech_unavailable")
+        return "重试成功"
+
+    monkeypatch.setattr(coach_speech, "_decode", decode)
+    with TestClient(app) as c:
+        assert c.post(ROOT+"transcribe", headers=PCM, content=b"x"*6400).json() == {"text": "重试成功"}
+        assert len(attempts) == 2

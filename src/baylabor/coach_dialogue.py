@@ -13,16 +13,16 @@ import subprocess
 import time
 import wave
 import zipfile
+from contextlib import asynccontextmanager
 from pathlib import Path
 from threading import BoundedSemaphore
 from typing import Literal
 
-from fastapi import APIRouter, File, Form, HTTPException, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile
 from PIL import Image, ImageOps
 from pydantic import BaseModel, Field, ValidationError
 
-from . import llm_router, operations
-from .coach_speech import speech_router
+from . import coach_speech, llm_router, operations
 from .contract_redliner import parse_uploaded_file_bytes
 from .guardrails import evaluate_guardrails
 from .privacy_vault import EphemeralPrivacyVault
@@ -30,8 +30,38 @@ from .worker_archive import get_dossier_if_exists
 from .worker_coach import verification_required
 from .worker_guidance import ACTIONS, DOMAIN, FORBIDDEN
 
-router = APIRouter(prefix="/api/v3/worker/coach")
-router.include_router(speech_router)
+
+async def _warm_speech():
+    # The decoder loads its single resident model and numerical libraries before
+    # its silence check. No audio capture, network calls or request quota here.
+    try:
+        await asyncio.to_thread(coach_speech._decode, bytes(6400), "zh-CN")
+    except HTTPException:
+        # A missing model must not disable text chat. Real requests can retry.
+        pass
+
+
+@asynccontextmanager
+async def _speech_lifespan(app):
+    if not os.environ.get("BAYLABOR_SPEECH_MODEL"):
+        yield
+        return
+    task = asyncio.create_task(_warm_speech())
+    try:
+        yield {"speech_warmup": task}
+    finally:
+        await task
+
+
+async def _wait_for_speech(request: Request):
+    # Wait only for recognition. Text chat and health checks stay responsive.
+    task = getattr(request.state, "speech_warmup", None)
+    if task is not None:
+        await asyncio.shield(task)
+
+
+router = APIRouter(prefix="/api/v3/worker/coach", lifespan=_speech_lifespan)
+router.include_router(coach_speech.speech_router, dependencies=[Depends(_wait_for_speech)])
 LANG = Literal["zh-CN", "zh-HK", "en"]
 _LANGS = ["zh-CN", "zh-HK", "en"]
 _media = BoundedSemaphore(1)

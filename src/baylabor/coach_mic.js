@@ -333,7 +333,11 @@ async function startPCM(c){
  async function decodePart(){
   if(inflight||!owns())return;
   const size=Math.min(frames,Math.max(3200,frames-Math.floor(Math.max(0,quiet-.14)*16000)));
-  const raw=new Int16Array(size);
+  // A user may speak as soon as the mic opens. Give the Mandarin streaming
+  // decoder its normal 400 ms lead-in even if the first block starts mid-word.
+  // Fill only missing context with silence. Don't wait or drop speech to fit.
+  const headroom=currentLang==='zh-CN'&&!parts?Math.min(6400,720000-size):0;
+  const buffer=new Int16Array(size+headroom),raw=buffer.subarray(headroom);
   let offset=0;
   for(const chunk of chunks){
    const take=Math.min(chunk.length,size-offset);
@@ -342,7 +346,8 @@ async function startPCM(c){
   }
   chunks.length=0;frames=0;segmentVoice=0;inflight=true;parts++;
   try{
-   const words=await transcribeCoachPCM(raw,controller.signal);
+   const onset=raw.subarray(0,headroom).findIndex(sample=>Math.abs(sample)>400);
+   const words=await transcribeCoachPCM(onset<0?raw:buffer.subarray(onset),controller.signal);
    if(!owns())return;
    // A missing clause could reverse the meaning. Never auto-send a partial turn.
    if(!words){micFailure(c,'silent');return}
