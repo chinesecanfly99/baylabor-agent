@@ -177,12 +177,11 @@ function populateVoices(){
  select.disabled=choices.length<=1;
 }
 function selectStudio(offer){
- byId('coachSwitch').classList.toggle('selected',!offer);
- byId('offerSwitch').classList.toggle('selected',offer);
- byId('coachTitle').closest('section').hidden=offer;byId('offerTitle').closest('section').hidden=!offer;
- for(const id of ['tab-tools','tab-career']){
-  const selected=byId('view-tools').classList.contains('show')&&(id==='tab-career')===offer;
-  byId(id).classList.toggle('active',selected);byId(id).setAttribute('aria-current',String(selected));
+ for(const [id,selected] of [['coachSwitch',!offer],['offerSwitch',offer]]){
+  const button=byId(id);
+  button.classList.toggle('selected',selected);
+  button.setAttribute('aria-pressed',String(selected));
+  byId(button.getAttribute('aria-controls')).hidden=!selected;
  }
  stopVoice();stageOpen(!offer);
 }

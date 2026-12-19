@@ -21,7 +21,6 @@ function refreshExperience(d){
  byId('panelCards').hidden=!(d.cards||[]).length && !d.lastMeta;
  byId('working').hidden=!d.busy;
  byId('useAI').checked=!!d.optIn;byId('objective').value=d.goal||'next';
- text('tab-career',tr('简历与选岗','履歷與選職','Career fit'));
  text('optRegUnset',tr('工作地区','工作地區','Region'));
  if(byId('demoToggle'))text('demoToggle',tr('不知道怎么问？看看例子','唔知點問？睇下例子','See example questions'));
  if(empty&&byId('taskFocusSel').value==='auto')byId('chatInput').placeholder=tr('HR 说 14 薪，合同只写 12 薪，签字前我该怎么办？','HR 話有 14 薪，合約只寫 12 薪，簽之前點算？','HR promised 14 months of pay, but the contract says 12. What should I check?');
@@ -29,8 +28,6 @@ function refreshExperience(d){
  text('working',d.optIn?tr('小湾正在规划、调用工具并复核…','小灣正在規劃、使用工具及覆核…','Planning, running tools and checking results…'):tr('正在核对本案材料…','正在核對本案文件…','Checking this case…'));
  text('heroTitle',tr('想让我帮你办什么？','想我幫你處理咩事？','What can I help with?'));
  text('heroSub',tr('我是小湾。说出你的目标，我会核对材料、算清差额，帮你写好下一句话。','我係小灣。講低你想處理嘅事，我會核對資料、計清差額，幫你諗好點開口。','I’m Bay. Tell me your goal. I’ll check the evidence, compare figures and draft a reply.'));
- const nav=[['权益咨询','權益諮詢','Advice'],['签约前查合同','簽約前看合約','Contract check'],['谈判演练','談判演練','Practice'],['职场论坛','職場論壇','Community'],['隐私与提醒','私隱與提醒','Privacy']];
- ['advisor','paycheck','tools','knowledge','privacy'].forEach((k,i)=>text('tab-'+k,tr(...nav[i])));
  text('uiBrand',tr('湾劳智核 Agent','灣勞智核 Agent','BayLabor Agent'));bayAgent.paint(d);
  text('caseView',document.body.classList.contains('case-chat')?tr('显示示例','顯示示例','Show examples'):tr('精简视图','精簡檢視','Focus'));
  refreshSidebar();personalAI.describe();paintSigning(d);renderNews();drawJobs(d);

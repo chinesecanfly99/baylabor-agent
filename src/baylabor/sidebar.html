@@ -9,12 +9,11 @@
   <label class="searchBox"><i data-mark="search"></i><input type="search" id="caseFind" autocomplete="off" oninput="renderDossierList();byId('panelDossiers').querySelector('.drawerScroll').scrollTop=0"></label>
   <div class="drawerScroll">
   <nav class="nav-tabs">
-    <button class="ntab active" id="tab-advisor" onclick="switchTab('advisor')">🛡️ 个人权益顾问</button>
-    <button class="ntab" id="tab-paycheck" onclick="switchTab('paycheck')">签约前查合同</button>
-    <button class="ntab" id="tab-career" onclick="openJobs()"><i data-mark="wallet"></i>简历与选岗</button>
-    <button class="ntab" id="tab-tools" onclick="switchTab('tools');selectStudio(false)">🗣️ 谈判教练 &amp; Offer对比</button>
-    <button class="ntab" id="tab-knowledge" onclick="goForum()">职场论坛</button>
-    <button class="ntab" id="tab-privacy" onclick="switchTab('privacy')">🔐 隐私与提醒</button>
+    <button class="ntab active" id="tab-advisor" data-icon="bubble" onclick="switchTab('advisor')">权益咨询</button>
+    <button class="ntab" id="tab-paycheck" data-icon="terms" onclick="switchTab('paycheck')">签约前查合同</button>
+    <button class="ntab" id="tab-tools" data-icon="coach" aria-controls="view-tools" onclick="switchTab('tools')">求职与谈判</button>
+    <button class="ntab" id="tab-knowledge" data-icon="book" onclick="goForum()">职场论坛</button>
+    <button class="ntab" id="tab-privacy" data-icon="lock" onclick="switchTab('privacy')">隐私与提醒</button>
   </nav>
     <div class="recentBar"><h2 id="hdDossiers">我的对话</h2>
       <button class="drawerNew" onclick="startChat()"><i data-mark="compose"></i><span id="btnNewDossier"></span></button>

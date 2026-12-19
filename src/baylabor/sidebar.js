@@ -6,7 +6,6 @@ const marks={
  search:'M19 10.5a8 8 0 1 1-16 0 8 8 0 1 1 16 0Zm-2.5 6L22 22',
  close:'M6 6l12 12M18 6 6 18',
  terms:'M6 3h8l5 5v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM14 3v5h5M8 14l2.5 2.5L16 11',
- wallet:'M20 7V5a2 2 0 0 0-2-2L5 5a3 3 0 0 0-2 3v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2H4m17 5h-5a2 2 0 0 0 0 4h5',
  coach:'M5 14a6 6 0 0 1 4-11h3a6 6 0 0 1 0 12H9l-5 3 1-4Zm14-5a6 6 0 0 1 1 9l1 3-4-2h-4a5 5 0 0 1-4-2M8 9h.1m3 0h.1m3 0h.1',
  bubble:'M21 11a8.5 8.5 0 0 1-9 8c-1 0-2-.1-3-.4L4 21l1-5A8 8 0 0 1 3 11a9 8 0 1 1 18 0Z',
  qr:'M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3m0 8v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M4 12h16',
@@ -115,7 +114,6 @@ function animateTab(prev,next){
 }
 function jumpTo(name,reminder=false){
  closePersonal();switchTab(name);
- if(name==='tools')selectStudio(false);
  if(reminder)requestAnimationFrame(()=>byId('remSecTitle').scrollIntoView({block:'start'}));
 }
 function startChat(){
@@ -191,9 +189,8 @@ function refreshSidebar(){
  byId('settingFont').setAttribute('aria-pressed',String(large));
  byId('btnLargeFont').setAttribute('aria-label',byId('btnLargeFont').textContent);
  byId('tab-knowledge').title=tr('在浏览器中打开论坛','在瀏覽器中開啟論壇','Open forum in browser');
- const icons=['bubble','terms','wallet','coach','book','lock'];
- document.querySelectorAll('#panelDossiers .ntab').forEach((el,i)=>{
-  if(!el.querySelector('svg'))el.insertAdjacentHTML('afterbegin',stroke(icons[i]));
+ document.querySelectorAll('#panelDossiers .ntab').forEach(el=>{
+  if(!el.querySelector('svg'))el.insertAdjacentHTML('afterbegin',stroke(el.dataset.icon));
   el.setAttribute('aria-current',String(el.classList.contains('active')));
  });
  text('profileLabel',auth?tr('已登录','已登入','Signed in'):tr('访客','訪客','Guest'));

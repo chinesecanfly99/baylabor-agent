@@ -498,7 +498,7 @@ __SIGNING_HTML__
 <!-- ==================== VIEW 3: NEGOTIATION COACH & OFFER COMPARATOR ==================== -->
 <main class="view" id="view-tools">
   <div class="wrap">
-    <div class="switchStudio"><button id="coachSwitch" class="selected" onclick="selectStudio(false)"></button><button id="offerSwitch" onclick="selectStudio(true)"></button></div>
+    <div class="switchStudio"><button id="coachSwitch" class="selected" aria-controls="practice" aria-pressed="true" onclick="selectStudio(false)"></button><button id="offerSwitch" aria-controls="jobs" aria-pressed="false" onclick="selectStudio(true)"></button></div>
     <div class="grid2">
 __PRACTICE_HTML__
 
@@ -1224,7 +1224,6 @@ function switchTab(name){
     document.getElementById("tab-"+t).classList.toggle("active", t===name);
     byId("tab-"+t).setAttribute("aria-current",String(t===name));
   });
-  byId("tab-career").classList.remove("active");byId("tab-career").setAttribute("aria-current","false");
   syncHeaderWithDossier();
   if(!byId("guidePanel").hidden) guideContext();
   window.scrollTo(0,0);
