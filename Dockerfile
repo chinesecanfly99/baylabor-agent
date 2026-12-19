@@ -3,6 +3,8 @@ FROM python:3.11-slim
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PYTHONPATH=/app/src \
+    BAYLABOR_OPS_DB=/app/.baylabor/agent.sqlite3 \
+    PYTHON_DOTENV_DISABLED=1 \
     PORT=8000
 
 WORKDIR /app

@@ -10,13 +10,14 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from baylabor.ui_html import CONSOLE_HTML  # noqa: E402
 
-ORIGIN = "https://baylabor-guard-oc-ss-1139.onrender.com"
-FRONT = "https://baylabor.netlify.app"
+ORIGIN = "https://baylabor-agent.onrender.com"
+FRONT = "https://baylabor-agent.netlify.app"
 PUBLIC = ROOT / "src" / "baylabor" / "web"
 DIST = ROOT / "tools" / "netlify-dist"
 ASSETS = ("brand.svg", "xiaowan.svg", "bay-wordmark.woff2", "OFL.txt", "icon-180.png", "icon-192.png", "icon-512.png", "icon-maskable.png",
           "share.png", "offline.html", "manifest.webmanifest")
 REDIRECTS = f"""/guides /index.html 200
+/community {ORIGIN}/community 200
 /api/v3/worker/* {ORIGIN}/api/v3/worker/:splat 200
 /api/public/* {ORIGIN}/api/public/:splat 200
 """
@@ -37,6 +38,7 @@ HEADERS = """/*
 
 def build(dest: Path, archive: Path | None = None):
     html = CONSOLE_HTML.replace("__PUBLIC_ORIGIN__", FRONT)
+    html = html.replace('id="openOriginal" href="/"', f'id="openOriginal" href="{ORIGIN}/"')
     if html.count("<body>") != 1:
         raise RuntimeError("Expected one page template")
     html = html.replace("<body>", '<body data-edge data-space="guest" data-auth="0" data-model="0">', 1)
@@ -44,6 +46,9 @@ def build(dest: Path, archive: Path | None = None):
              "_redirects": REDIRECTS.encode(), "sw.js": (PUBLIC / "sw.js").read_bytes()}
     for name in ASSETS:
         files["app/" + name] = (PUBLIC / name).read_bytes()
+    for path, data in files.items():
+        if any(domain in data for domain in (b"baylabor.netlify.app", b"baylabor-guard-oc-ss-1139.onrender.com")):
+            raise RuntimeError(f"Legacy deployment target in {path}")
     # Refuse to upload unrelated files left in the output tree by another process.
     if dest.exists() and any(p.is_symlink() or (p.is_file() and p.relative_to(dest).as_posix() not in files)
                              for p in dest.rglob("*")):

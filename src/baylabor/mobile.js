@@ -37,7 +37,7 @@ function mobileTexts(){
 }
 function openShare(guide=false){
  mobileTexts();
- text('publicTitle',guide?tr('职场论坛','職場論壇','Workplace community'):tr('湾劳智核 · 劳动权益顾问','灣勞智核 · 勞工權益顧問','BayLabor Guard'));
+ text('publicTitle',guide?tr('职场论坛','職場論壇','Workplace community'):tr('湾劳智核 · 劳动权益顾问','灣勞智核 · 勞工權益顧問','BayLabor Agent'));
  byId('publicURL').value=publicURL(guide);
  const dialog=byId('publicDialog');
  if(typeof dialog.showModal==='function')dialog.showModal();else dialog.setAttribute('open','');

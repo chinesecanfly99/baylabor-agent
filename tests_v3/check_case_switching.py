@@ -201,7 +201,7 @@ def main():
         mobile.click('#tab-paycheck')
         mobile.click('#caseHistoryJump')
         mobile.click('#mobileCode')
-        check('qr_public_tool_only',mobile.input_value('#qrURL')=='https://baylabor.netlify.app/#contract')
+        check('qr_public_tool_only',mobile.input_value('#qrURL')=='https://baylabor-agent.netlify.app/#contract')
         mobile.click('#sheetClose')
         mobile.click('#mySettings')
         mobile.select_option('#settingLang','en')

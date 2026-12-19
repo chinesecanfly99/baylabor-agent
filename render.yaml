@@ -1,26 +1,14 @@
+# Standalone Agent service. No credentials, linked environment groups, or shared disks.
 services:
   - type: web
-    name: baylabor-guard-oc-ss-1139
+    name: baylabor-agent
+    repo: https://github.com/chinesecanfly99/baylabor-agent
+    branch: main
     runtime: docker
     plan: free
     healthCheckPath: /health
     envVars:
-      - key: PYTHONPATH
-        value: /app/src
-      # Configure secrets in Render only. Use one provider and separate staff passwords.
-      - key: BAYLABOR_ADMIN_PASSWORD
-        sync: false
-      - key: BAYLABOR_VIEWER_PASSWORD
-        sync: false
-      - key: SCNET_API_KEY
-        sync: false
-      - key: DASHSCOPE_API_KEY
-        sync: false
-      - key: DEEPSEEK_API_KEY
-        sync: false
-      - key: SCNET_BASE_URL
-        value: https://api.scnet.ai/api/llm/v1
-      - key: BAYLABOR_FLAGSHIP_MODEL
-        value: Qwen3.8-Max
-      - key: BAYLABOR_FAST_MODEL
-        value: Qwen3.8-Flash
+      - key: BAYLABOR_OPS_DB
+        value: /app/.baylabor/agent.sqlite3
+      - key: PYTHON_DOTENV_DISABLED
+        value: "1"

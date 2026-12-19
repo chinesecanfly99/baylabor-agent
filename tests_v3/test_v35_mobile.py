@@ -62,10 +62,14 @@ def test_only_public_files_and_routes_in_netlify_build(tmp_path):
                                      *("app/" + name for name in builder["ASSETS"])}
         doc = z.read("index.html").decode()
         assert '<body data-edge data-space="guest" data-auth="0" data-model="0">' in doc
-        assert "__PUBLIC_ORIGIN__" not in doc and "https://baylabor.netlify.app/app/share.png" in doc
+        assert "__PUBLIC_ORIGIN__" not in doc and "https://baylabor-agent.netlify.app/app/share.png" in doc
         routes = [s.split() for s in z.read("_redirects").decode().splitlines()]
-        assert [s[0] for s in routes] == ["/guides", "/api/v3/worker/*", "/api/public/*"]
+        assert [s[0] for s in routes] == ["/guides", "/community", "/api/v3/worker/*", "/api/public/*"]
         assert all(r[2] == "200" for r in routes)
+        assert all(r[1].startswith("https://baylabor-agent.onrender.com/") for r in routes[1:])
+        assert 'id="openOriginal" href="https://baylabor-agent.onrender.com/"' in doc
+        assert "https://baylabor-agent.netlify.app" in doc
+        assert "baylabor.netlify.app" not in doc and "baylabor-guard-oc" not in doc
         assert "no-store" in z.read("_headers").decode()
         for icon in json.loads(z.read("app/manifest.webmanifest"))["icons"]:
             assert icon["src"].lstrip("/") in z.namelist()

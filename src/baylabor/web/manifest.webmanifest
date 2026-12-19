@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "湾劳智核 · BayLabor Guard",
-  "short_name": "湾劳智核",
+  "name": "湾劳智核 · BayLabor Agent",
+  "short_name": "小湾 Agent",
   "description": "跟小湾选工作、查合同、练谈判，理清劳动争议的下一步。",
   "lang": "zh-CN",
   "start_url": "/",

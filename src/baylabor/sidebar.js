@@ -207,7 +207,7 @@ function refreshSidebar(){
   tr('手机号和微信登录暂未开放。访客可以直接核对工资、练习谈判和下载报告。需要回看时，可在对话列表中选择在本机保留文字。','手機及微信登入暫未開放。訪客可核對糧單、練習談判及下載報告。需要重溫時，可在對話列表選擇保留文字。','Phone and WeChat sign-in are not enabled yet. Check pay, practice and export as a guest. Use the chat list to keep individual transcripts on this device.'));
  if(onEdgeSite&&edgeAuth){
   const link=document.createElement('a');link.id='accountLink';link.target='_blank';link.rel='noopener noreferrer';
-  link.href='https://baylabor-guard-oc-ss-1139.onrender.com/';
+  link.href=byId('openOriginal').href;
   link.textContent=tr('前往原站登录 ↗','前往原站登入 ↗','Sign in on the main site ↗');
   byId('signInOptions').replaceChildren(link);
  }
@@ -271,7 +271,7 @@ function paintQr(){
  const [n,hex]=entryCodes[path];let d='';
  for(let i=0;i<n*n;i++)if(parseInt(hex[i>>2],16)&(8>>(i%4)))d+='M'+(i%n)+' '+Math.floor(i/n)+'h1v1h-1Z';
  byId('qrPanel').innerHTML='<svg viewBox="0 0 '+n+' '+n+'" shape-rendering="crispEdges" aria-hidden="true"><path fill="#102b28" d="'+d+'"/></svg>';
- byId('qrURL').value='https://baylabor.netlify.app'+path;
+ byId('qrURL').value=agentPublicURL+path;
  text('copyQr',tr('复制功能链接','複製功能連結','Copy link'));
 }
 async function copyPageCode(){
