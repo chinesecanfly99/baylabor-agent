@@ -1,5 +1,6 @@
 """Audit visible, approved sources. Never count headlines or indices as checked evidence."""
 
+from datetime import datetime, timedelta, timezone
 from urllib.parse import urlsplit
 
 from .service_reports import block, link
@@ -32,6 +33,20 @@ ACTIONS = {
     "rule": "查到法规或指引。先核对适用日期及条件，尚无跨站案例对照。",
     "paired": "已找到不同站点的法规或指引与案例线索。请核对条文版本和关键事实是否一致。",
 }
+
+
+def checked_at(value):
+    if not value or not isinstance(value, str):
+        return ""
+    try:
+        stamp = datetime.fromisoformat(value)
+    except ValueError:
+        return ""
+    if stamp.tzinfo is None:
+        return stamp.date().isoformat() if len(value) == 10 else ""
+    return stamp.astimezone(timezone(timedelta(hours=8))).strftime(
+        "%Y-%m-%d %H:%M UTC+8"
+    )
 
 
 def classify(rows, online):

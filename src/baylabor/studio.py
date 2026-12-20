@@ -191,11 +191,11 @@ async def source(scope, online):
             "via": via
             if via in source_audit.REASONS and state not in ("library", "title")
             else "",
-            "at": str(
+            "at": source_audit.checked_at(
                 x.get("at")
                 or (x.get("checked") if state == "library" else data.get("at"))
                 or ""
-            )[:35],
+            ),
             "excerpt": excerpt[:200]
             if state == "match" and isinstance(excerpt, str)
             else "",

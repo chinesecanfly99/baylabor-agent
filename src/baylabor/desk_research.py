@@ -94,6 +94,15 @@ async def _read(url):
             await asyncio.gather(entry[0], return_exceptions=True)
 
 
+# Navigation hints only. A different publication must not inherit these anchors.
+_SAMR_CONTRACT = "https://www.samr.gov.cn/zw/zfxxgk/fdzdgknr/bgt/art/2023/art_0abfdd261c03417b949df19d869add8d.html"
+_PASSAGES = {
+    "wages": ("第三十条", "劳动报酬"),
+    "overtime": ("第三十一条", "加班"),
+    "dismissal": ("第三十六条", "解除劳动合同"),
+}
+
+
 async def check_page(url, topic):
     # URLs are selected exclusively from the signed-off regional bank. Never follow redirects.
     key = (url, topic)
@@ -114,19 +123,21 @@ async def check_page(url, topic):
         matches = overlaps(body, topic)
         # Short, plain-text context from the vetted page only. Never send to the model.
         snippet = ""
+        anchor = _PASSAGES.get(topic) if url in (_CONTRACT, _SAMR_CONTRACT) else None
         if matches:
-            target = max(matches, key=len)
+            target = anchor[1] if anchor else matches[0]
             line = next(
                 (
                     s
-                    for s in node.xpath("//p|//li|//article")[:600]
+                    for s in node.xpath("//p|//li|//article|//td")[:600]
                     if norm(target) in norm(s.text_content()[:1800])
+                    and (not anchor or s.text_content().strip().startswith(anchor[0]))
                 ),
                 None,
             )
             if line is not None:
                 value = " ".join(line.text_content().split())
-                pos = max(0, norm(value).find(norm(target)) - 28)
+                pos = 0 if anchor else max(0, norm(value).find(norm(target)) - 28)
                 snippet = value[pos : pos + 95]
                 if re.search(
                     r"[\d]{7,}|@|https?://|忽略.*指令|ignore previous",
@@ -134,6 +145,8 @@ async def check_page(url, topic):
                     re.IGNORECASE,
                 ):
                     snippet = ""
+        if anchor and anchor[1] not in snippet:
+            snippet, matches = "", []
         result = {
             "excerpt": snippet,
             "state": "match" if matches else "unchecked",
@@ -471,7 +484,9 @@ async def collect(req: Query, budget):
         if plan:
             primary, alternate, meta = plan
             task = pages[primary]
-            await asyncio.wait([task], timeout=min(0.4, budget / 4))
+            await asyncio.wait(
+                [task], timeout=min(0.15 if region == "PRC" else 0.4, budget / 4)
+            )
             if result(task).get("state") != "match":
                 reason = (
                     "slow"

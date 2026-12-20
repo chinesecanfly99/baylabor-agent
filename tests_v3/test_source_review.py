@@ -75,7 +75,7 @@ def test_coalesce_by_url_not_topic_cancel_one(isolated, monkeypatch):
     async def download(page):
         calls.append(page)
         await asyncio.sleep(0.03)
-        return "<p>解除劳动合同</p>".encode()
+        return "<p>第三十六条 示例解除劳动合同</p>".encode()
 
     monkeypatch.setattr(desk, "_download", download)
 
@@ -268,3 +268,29 @@ def test_concurrent_public_branches_do_not_turn_busy(isolated, monkeypatch):
     assert all(x["state"] == "matched" for x in rows)
     assert sum(bool(x.get("cached")) for x in rows) == 2
     assert not live_lookup._pending
+
+
+@pytest.mark.parametrize(
+    "topic,number",
+    [("wages", "第三十条"), ("overtime", "第三十一条"), ("dismissal", "第三十六条")],
+)
+def test_anchored_contract_excerpt(isolated, monkeypatch, topic, number):
+    async def download(url):
+        return "<p>第二十条 试用期工资示例</p><p>第三十条 示例劳动报酬</p><p>第三十一条 示例加班</p><p>第三十六条 示例解除劳动合同</p>".encode()
+
+    monkeypatch.setattr(desk, "_download", download)
+    row = asyncio.run(desk.check_page(desk._CONTRACT, topic))
+    assert row["state"] == "match" and row["excerpt"].startswith(number)
+    assert "试用期" not in row["excerpt"]
+
+
+def test_wrong_passage_and_clock(isolated, monkeypatch):
+    async def download(url):
+        return "<p>第二十条 试用期工资</p><p>第三十条 不同的条文</p>".encode()
+
+    monkeypatch.setattr(desk, "_download", download)
+    row = asyncio.run(desk.check_page(desk._CONTRACT, "wages"))
+    assert row["state"] == "unchecked" and not row["excerpt"]
+    assert source_audit.checked_at("2026-12-20T05:53+00:00") == "2026-12-20 13:53 UTC+8"
+    assert source_audit.checked_at("2026-12-20") == "2026-12-20"
+    assert not source_audit.checked_at("invalid")
