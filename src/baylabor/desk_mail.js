@@ -98,6 +98,7 @@ const deskMail=(()=>{
     log.innerHTML='<summary>'+t('本次投递记录','Session history')+'</summary>'+m.log.map(x=>'<p>'+esc(x.join(' · '))+'</p>').join('')+button('mailHistory',t('下载记录','Save history'));
     node.append(log);byId('mailHistory').onclick=()=>taskDesk.table([[t('时间','Time'),t('收件人','Recipient'),t('主题','Subject'),t('状态','State')],...m.log],'BayLabor-sent.csv');
   }
+  byId('mailJob').after(byId('mailCopy'));
   const fields={to:byId('mailTo'),subject:byId('mailSubject'),body:byId('mailBody')};
   for(const [key,input] of Object.entries(fields)){input.value=m[key]||'';input.oninput=()=>m[key]=input.value}
   const fill=job=>{

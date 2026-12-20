@@ -187,7 +187,7 @@ const bayAgent=(()=>{
   const title=(a.kind==='sign'&&target[a.state.objective])||n[a.kind]||n.worker;
   let output='<section class="bayRun"><header><b>'+title+'</b><span>'+modes()[a.mode]+'</span></header>';
   const path=a.events.filter(e=>e.by!=='guard'&&e.tool!=='planner').map(e=>n[e.tool]);
-  if(path.length)output+='<div class="bayRoute">'+path.map(esc).join(' → ')+'</div>';
+  if(path.length&&path.join(' → ')!==title)output+='<div class="bayRoute">'+path.map(esc).join(' → ')+'</div>';
   if(a.recalled?.length)output+='<small>'+tr('已参考工具记录','已參考工具記錄','Reused tool history')+' · '+a.recalled.map(k=>n[k]).join(' / ')+'</small>';
   output+=trace(a)+revision(a);
   if(msg)output+='<button class="bayJump" data-bay="jump">'+tr('查看 HR 草稿','查看 HR 草稿','Go to HR draft')+' ↓</button>';
@@ -276,6 +276,7 @@ const bayAgent=(()=>{
   try{localStorage.setItem(skillsKey(),JSON.stringify({skills:[]}));remember(activePractice())}catch{e.target.checked=false;storageNotice()}
  };
  function paint(d){
+  taskDesk.refresh(d);
   paintProgress(d);
   text('bayMemoryLabel',tr('允许跨对话记住偏好与工具成败（本机）','允許跨對話記住偏好及工具成敗（本機）','Remember preferences and tool outcomes across chats on this device'));
   byId('privacyMemory').checked=byId('bayMemory').checked=!!preferences();
@@ -287,7 +288,7 @@ const bayAgent=(()=>{
   const a=d.mission, show=a?.kind==='sign';
   const bar=byId('bayContinue');bar.hidden=!a||d.busy;
   if(bar.hidden)return;
-  bar.innerHTML='<span>'+esc(names()[a.kind]||names().worker)+' · '+tr('续办中','跟進中','In progress')+'</span>'+
+  bar.innerHTML='<span>'+(a.kind==='departure'?'':esc(names()[a.kind]||names().worker)+' · ')+tr('续办中','跟進中','In progress')+'</span>'+
    (show?'<button data-task="edit">'+tr('核对或更正','核對或更正','Edit sources')+'</button><button data-task="save">'+(d.baySaved?tr('更新存档','更新存檔','Update saved'):tr('本机保存续办','本機儲存跟進','Save locally'))+'</button>':'')+
    '<button data-task="project">'+tr('工作区','工作區','Workspace')+'</button>'+
    '<button data-task="clear">'+tr('结束并清除','結束並清除','End & clear')+'</button>';

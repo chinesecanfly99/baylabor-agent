@@ -1,0 +1,241 @@
+/* Conversation and workspace use the same surface and interaction palette. */
+:root,body,#taskDesk{
+ --bg-canvas:#F4F6FA;--bg-surface:#FFF;--bg-subtle:#F7F9FC;--bg-hover:#EEF3FA;
+ --border-light:#E2E8F0;--border-strong:#CBD5E1;--ink-primary:#142234;--ink-secondary:#4B5D73;--ink-muted:#788A9E;
+ --brand:#1D5FA7;--brand-hover:#174D88;--brand-soft:#EDF4FC;--brand-border:#BBD4F0;--link:#1A579A;
+ --ok-ink:#157A4B;--ok-bg:#ECF9F2;--warn-ink:#A16207;--warn-bg:#FEF8E7;--warn-border:#F5DFA6;
+ --err-ink:#B91C1C;--err-bg:#FEF2F2;--info-ink:#2E5B88;--info-bg:#EEF5FC;
+ --ink:var(--ink-primary);--copy:var(--ink-secondary);--navy:var(--ink-primary);--muted:var(--ink-secondary);
+ --action:var(--brand);--action-hover:var(--brand-hover);--selected:var(--brand-soft);--focus:var(--brand);
+ --voice:var(--ink-secondary);--voice-soft:var(--bg-subtle);--line:var(--border-light);--border:var(--border-light);
+ --bg:var(--bg-canvas);--hero-bg:var(--bg-canvas);--card:white;--control:var(--bg-subtle);--tint:var(--bg-subtle);
+ --cta-shadow:none;accent-color:var(--brand);
+}
+body.blank-case:has(#view-advisor.show),body #mainSurface{background:var(--bg-canvas);color:var(--ink)}
+#mainSurface .topbar{box-sizing:border-box;display:flex;align-items:center;flex-wrap:nowrap;height:56px;min-height:56px;padding:0 18px;gap:10px;background:white;border-bottom:1px solid var(--line);box-shadow:none;white-space:nowrap}
+#mainSurface .topbar .brand svg{width:28px;height:28px;flex:none}
+#mainSurface .topbar .ctrl-bar{flex-wrap:nowrap;align-items:center}
+#mainSurface .topbar :is(.jumpKit,.pick,.font-btn,#toolbox){box-sizing:border-box;min-height:36px;height:36px;box-shadow:none;background:var(--bg-surface);border:1px solid var(--line);border-radius:11px}
+#toolbox{color:var(--link);padding:0 12px;display:inline-flex;align-items:center;gap:7px;font-size:14px;font-weight:600}
+#toolbox:hover,#mainSurface:has(#taskDesk[open]) #toolbox{background:var(--brand-soft);border-color:var(--brand-border)}
+#view-advisor .wrap{max-width:780px;margin-inline:auto}
+#panelChat #btnSend,#mainSurface .msg.user,#mainSurface .msg-user,#mainSurface .user .bubble,body #taskDesk button.deskMain{background:var(--brand);color:white;border-color:var(--brand);box-shadow:none}
+#panelChat #btnSend:hover,body #taskDesk button.deskMain:hover{background:var(--brand-hover)}
+#panelChat .comp-row{border-radius:18px;box-shadow:0 5px 18px #14223408}
+#panelChat .comp-row:focus-within{border-color:var(--brand-border);box-shadow:0 0 0 3px var(--brand-soft)}
+#panelChat .comp-row :is(#btnAttach,#voice,#moreOptions),#mainSurface #coachMic{color:var(--copy);background:var(--bg-subtle)}
+#panelChat .comp-row #voice[aria-pressed=true],#mainSurface #coachMic[aria-pressed=true]{background:var(--brand);color:white}
+@media(prefers-reduced-motion:no-preference){
+ #panelChat .comp-row #voice[aria-pressed=true]{animation:listenPulse 1.7s ease-in-out infinite}
+ @keyframes listenPulse{50%{box-shadow:0 0 0 6px #1d5fa71f}}
+}
+#mainSurface :is(.bayDraft,.deskNext,.deskCard){border:1px solid var(--line);background:white;border-radius:14px;box-shadow:none;color:var(--ink);padding:14px}
+#mainSurface :is(.bayDraft,.bayBrief,.bayRun,.deskCard) blockquote{background:var(--brand-soft);border-left:2.5px solid var(--brand);padding:12px 14px;margin:10px 0;border-radius:0 10px 10px 0;color:var(--ink)}
+#mainSurface .deskNext button{background:var(--brand-soft);color:var(--link);border:1px solid var(--brand-border);padding:9px 12px;border-radius:10px}
+.deskWide,#taskDesk #deskExpand{display:none}
+#mainSurface #taskDesk[open]{position:fixed;box-sizing:border-box;z-index:40;display:flex;flex-direction:column;overflow:hidden;padding:0;background:white;border:1px solid var(--line);font-size:14px;box-shadow:0 12px 45px #14223420;border-radius:16px;max-height:92dvh;height:92dvh}
+#taskDesk::backdrop{background:#14223447;backdrop-filter:none}
+#mainSurface #taskDesk[open] .deskHead{flex:none;position:relative;padding:10px 16px;background:white;top:auto;min-height:0}
+#mainSurface #taskDesk[open] .deskPage{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:16px 16px 24px;scroll-padding-block:14px;scrollbar-width:thin}
+#mainSurface #taskDesk #pjDock,#taskDesk .toolFooter{flex:none;position:static;background:var(--bg-subtle);padding:12px 16px max(12px,env(safe-area-inset-bottom));border-top:1px solid var(--line);box-shadow:none}
+#mainSurface #taskDesk #pjDock button:not([hidden]),#taskDesk .toolFooter button{border-radius:11px;min-height:42px;font-size:14px}
+#mainSurface #taskDesk #pjDock button:first-child{flex:1}
+#taskDesk #pjDock>div:first-child{font-size:12px;color:var(--copy)}
+#mainSurface #taskDesk #deskOther summary{top:10px;right:62px}
+#mainSurface #taskDesk .deskIdentity{padding-right:0}
+#mainSurface #taskDesk #deskClose{margin-left:46px}
+#taskDesk #deskTitle{word-break:normal}
+#mainSurface #taskDesk :is(.deskIdentity #pjPlace,small,.pjPill,.pjMeta){font-size:12px}
+#taskDesk #pjResults .pjSummary,#taskDesk #svcResult .pjSummary,#taskDesk .pjTabs,#taskDesk .pjLog,#taskDesk .deskPage .deskBox{background:var(--bg-subtle);border-color:var(--line)}
+#taskDesk :is(.pjNumbers,.pjBar,.deskRef,.pjTotals,.pjFileRow,.payGrid){font-variant-numeric:tabular-nums}
+#taskDesk .pjPill.ok{color:var(--ok-ink);background:var(--ok-bg)}
+#taskDesk .pjPill.warn{color:var(--warn-ink);background:var(--warn-bg)}
+#taskDesk .pjPill.err,#taskDesk .pjPill.bad{color:var(--err-ink);background:var(--err-bg)}
+#taskDesk .pjPill.local{color:var(--info-ink);background:var(--info-bg)}
+#mainSurface #taskDesk button[aria-selected=true],#mainSurface #taskDesk button[aria-pressed=true]{background:var(--brand-soft);border-color:var(--brand-border);color:var(--brand)}
+#taskDesk :is(input,textarea,select):focus{outline:2px solid var(--brand);outline-offset:1px}
+#mainSurface #taskDesk:has(#deskOther[open]) .deskHead{height:100%;display:flex;flex-direction:column;padding-bottom:0;border:none}
+#taskDesk .deskHead header{flex:none}
+#mainSurface #taskDesk #deskOther[open]{display:flex;flex:1;min-height:0;flex-direction:column;position:static;margin:0}
+#taskDesk .deskTabs{min-height:0;flex:1;display:block;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:0 3px 14px;margin:0}
+#taskDesk .deskTabs section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:15px}
+#taskDesk .deskTabs section>small{font-weight:600;color:var(--copy);font-size:13px}
+#mainSurface #taskDesk .deskTabs button{display:flex;align-items:center;text-align:left;gap:10px;padding:12px;border-radius:12px;background:white;border:1px solid var(--line);line-height:1.4;color:var(--ink);font-weight:600;white-space:normal;overflow-wrap:anywhere}
+#mainSurface #taskDesk .deskTabs button:hover{border-color:var(--brand-border);background:var(--bg-hover)}
+#mainSurface #taskDesk .deskTabs button[aria-pressed=true]{background:var(--brand-soft);border-color:var(--brand);color:var(--brand)}
+#taskDesk .deskTabs button i{display:grid;place-items:center;min-width:30px;height:32px;background:var(--brand-soft);font-style:normal;border-radius:9px;color:var(--brand)}
+#taskDesk .deskTabs button small{display:block;font-weight:400;color:var(--copy);margin-top:4px;line-height:1.4}
+#taskDesk .toolFooter{display:flex;gap:10px;padding-inline:0}
+#taskDesk .toolFooter #deskProject{flex:1}
+#taskDesk .relatedTools{border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap;margin-top:18px;padding:14px 0 2px}
+#taskDesk .relatedTools small{flex-basis:100%;color:var(--copy)}
+#taskDesk .relatedTools button,#taskDesk #fileFilters button{border-radius:30px;font-size:13px;padding:8px 13px;margin:0;background:var(--bg-subtle)}
+#taskDesk .deskPage label.deskPick{min-height:40px;padding:9px 12px;display:flex;align-items:center;justify-content:center;gap:6px;border:1px dashed var(--brand-border);background:var(--bg-subtle);margin:10px 0}
+#fileFilters nav{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+#taskDesk #fileFilters input{width:100%}
+#taskDesk .payGrid .payMonth{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:10px;border:1px solid var(--line);background:var(--bg-subtle);border-radius:14px;padding:12px;margin:10px 0}
+#taskDesk .payMonth details{grid-column:1/-1;grid-row:2}
+#taskDesk .payMonth details>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#taskDesk .payMonth label{font-size:13px;margin:0}
+#taskDesk .payMonth button{grid-row:2;grid-column:3;justify-self:end;align-self:start;font-size:12px;padding:6px 9px}
+#taskDesk .payMonth summary{width:65%;font-size:13px;padding:6px 0}
+#taskDesk #payAdd{width:100%;border-style:dashed}
+#taskDesk #payPreview{display:block;padding:12px 14px;background:var(--brand-soft);border-radius:11px;color:var(--brand);font-weight:600;margin:12px 0}
+#taskDesk #edText{min-height:32dvh}
+#taskDesk #edCopy{margin:8px 0}
+#taskDesk #deskStatus:empty{display:none}
+@media(min-width:768px) and (max-width:880px){
+ #mainSurface .topbar{padding-inline:12px;gap:8px}
+ #mainSurface .topbar #toolbox{padding-inline:9px}
+ #mainSurface .topbar #toolbox span{display:none}
+ #mainSurface .topbar .leftKit{gap:10px}
+ #mainSurface .topbar .brand{font-size:16px}
+}
+@media(min-width:1024px){
+ .deskShort{display:none}.deskWide{display:inline}
+ #taskDesk #deskExpand{display:block;margin-left:auto;flex-shrink:0}
+ #mainSurface:has(#taskDesk[open]){display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+ #mainSurface:has(#taskDesk[open])>.topbar{flex-shrink:0}
+ #mainSurface:has(#taskDesk[open])>.view.show{width:42%;flex:1;min-height:0;overflow:auto;border-right:1px solid var(--line);margin:0;scrollbar-width:thin}
+ #mainSurface:has(#taskDesk.expanded[open])>.view.show{display:none}
+ #mainSurface:has(#taskDesk[open]) .wrap{max-width:100%;margin:0;gap:10px;padding:12px 16px 24px}
+ #mainSurface:has(#taskDesk[open]) :is(.advisor-grid,.hero,.comp-row,.chat-feed,.status-strip){min-width:0;max-width:100%}
+ #mainSurface:has(#taskDesk[open]) .advisor-grid{grid-template-columns:minmax(0,1fr)}
+ #mainSurface:has(#taskDesk[open]) .hero h1{font-size:clamp(24px,2vw,32px)}
+ #mainSurface:has(#taskDesk[open]) #chatFeed{max-height:calc(100dvh - 388px);min-height:190px;scrollbar-width:thin}
+ #mainSurface:has(#taskDesk[open]) #panelChat .comp-row{padding:10px}
+ #mainSurface:has(#taskDesk[open]) #panelChat #chatInput{font-size:16px;min-height:62px}
+ #mainSurface #taskDesk[open]{inset:68px 12px 12px auto;width:calc(58% - 24px);max-width:none;max-height:none;height:auto;margin:0;box-shadow:0 2px 8px #14223405;z-index:4}
+ #mainSurface #taskDesk.expanded[open]{inset:72px 16px 16px;width:auto;max-width:920px;margin-inline:auto}
+}
+@media(max-width:767px){
+ #mainSurface .topbar{padding:0 10px;height:52px;min-height:52px;gap:6px}
+ #mainSurface .topbar #toolbox{width:34px;padding:0;justify-content:center}
+ #toolbox span{display:none}
+ #mainSurface .topbar .ctrl-bar{gap:5px}
+ #mainSurface .topbar .brand{min-width:0;gap:5px;font-size:15px}
+ #mainSurface .topbar .leftKit{gap:8px;min-width:0}
+ #mainSurface #taskDesk[open]{width:100%;max-width:none;height:92dvh;max-height:92dvh;inset:auto 0 0;margin:0;border:0;border-radius:18px 18px 0 0;box-shadow:0 -10px 32px #14223424}
+ #mainSurface #taskDesk .deskTabs button{padding:10px 8px;gap:6px;font-size:14px}
+ #mainSurface #taskDesk .deskTabs button i{min-width:24px;height:28px}
+ #mainSurface #taskDesk #pjDock{padding:9px 14px max(10px,env(safe-area-inset-bottom))}
+ #mainSurface #taskDesk :is(textarea,input:not([type=checkbox]),select){font-size:16px}
+}
+@media(max-width:490px){
+ #mainSurface .topbar .brand #uiBrand{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #mainSurface #taskDesk .payMonth{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #taskDesk .payMonth label:first-child{grid-column:1/-1}
+ #taskDesk .payMonth details{grid-row:3}
+ #taskDesk .payMonth button{grid-row:3;grid-column:2}
+}
+@media(max-width:440px){
+ #mainSurface .topbar .brand #uiBrand{display:none}
+}
+@media(max-width:359px){
+ #mainSurface .topbar .brand{display:flex}
+ #mainSurface .topbar .leftKit,#mainSurface .topbar .ctrl-bar{gap:3px}
+ #mainSurface .topbar{padding-inline:5px}
+ #mainSurface #taskDesk[open] .deskPage{padding:12px}
+ #mainSurface #taskDesk .deskTabs button{display:block}
+ #mainSurface #taskDesk .deskTabs button i{display:inline-grid;margin-bottom:5px}
+}
+/* Use the same 14/12 type scale for text and controls as the narrow prototype.
+   Inputs stay at 16px on touch screens to avoid automatic browser zoom. */
+#compactBrand{display:none}
+#mainSurface .topbar .ctrl-grp{box-shadow:none;border:0;background:none}
+#mainSurface .topbar .ctrl-grp .pick{border-radius:22px;font-weight:400}
+#mainSurface .topbar .locationChoice{gap:5px}
+#mainSurface #chatFeed .actionPlan blockquote{border-left:2.5px solid var(--brand);background:var(--brand-soft);padding:10px 12px;font-weight:400;color:var(--ink);border-radius:0 9px 9px 0}
+#mainSurface #taskDesk .indexIntro{background:var(--bg-subtle);border:1px dashed var(--border-strong);border-radius:12px;padding:14px;line-height:1.5}
+#taskDesk .indexIntro strong,#taskDesk .indexIntro small{display:block}
+#taskDesk .indexIntro small{color:#63768e;margin:2px 0 5px}
+#mainSurface #taskDesk .indexIntro label.deskPick{display:inline-flex;min-height:32px;border:0;background:var(--brand);color:white;font-weight:500;margin:5px 0 10px;border-radius:8px;padding:6px 12px}
+#mainSurface #taskDesk .indexIntro .deskOpt{border-top:1px solid var(--line);border-radius:0;padding-top:8px;margin:0;font-weight:400;color:var(--copy)}
+#mainSurface #taskDesk .indexIntro .deskOpt input{width:16px;height:16px;margin:2px 0;flex:none}
+#taskDesk #deskIndexed{margin-top:14px}
+#taskDesk #fileFilters small:empty{display:none}
+#taskDesk #fileFilters nav{margin:9px 0}
+#taskDesk #fileFilters button{flex:none;border-radius:9px;padding:6px 10px;border:1px solid transparent;font-weight:400}
+#taskDesk #deskIndexed ul.deskItems{padding:0;border:1px solid var(--line)}
+#taskDesk #deskIndexed .deskItems :is(li,details){border:none;margin:0;padding:0}
+#taskDesk #deskIndexed .deskItems li+li{border-top:1px solid var(--line)}
+#taskDesk #deskIndexed .deskItems details{padding:10px 12px}
+#taskDesk #deskIndexed .deskItems summary{display:grid;align-items:center;grid-template-columns:24px minmax(0,1fr) auto;gap:8px;list-style:none;line-height:1.5;padding:0;color:var(--ink);font-size:14px;font-weight:500}
+#taskDesk .deskItems summary::-webkit-details-marker{display:none}
+#taskDesk #deskIndexed .deskItems summary i{font-style:normal;font-size:12px;font-variant-numeric:tabular-nums;color:#65778e;font-weight:400}
+#taskDesk #deskIndexed .deskItems summary :is(span span,small){display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#taskDesk #deskIndexed .deskItems details[open] summary :is(span span,small){white-space:normal;overflow-wrap:anywhere}
+#taskDesk #deskIndexed .deskItems summary small{margin:0;font-size:13px;line-height:1.45;color:#667a93;font-weight:400}
+#taskDesk #deskIndexed .deskItems summary em{font-style:normal;max-width:98px;white-space:normal;padding:3px 7px;font-weight:400}
+#taskDesk[data-tool=files] #pjPlace{display:none}
+#taskDesk #deskIndexed .deskItems summary small{padding:0}
+#mainSurface #taskDesk[data-tool=files] #deskStatus:not(:empty){background:none;padding:0;margin-top:5px;border:0;color:var(--ink-secondary)}
+#mainSurface #taskDesk #deskIndexed .deskItems summary span span{font:inherit;color:inherit}
+#mainSurface #taskDesk #deskIndexed .deskItems summary small{padding-left:0}
+#mainSurface #taskDesk #fileFilters nav{flex-wrap:wrap;gap:5px}
+#mainSurface #taskDesk #fileFilters button{padding:5px 8px;min-height:30px}
+#taskDesk:has(#deskOther[open]) #deskFileTotal{display:none}
+#taskDesk #deskOther[open]::details-content{display:flex;flex-direction:column;flex:1;min-height:0}
+#taskDesk .toolFooter{background:white;margin:0;flex-shrink:0}
+#taskDesk .deskPage .deskRow:empty{display:none}
+#taskDesk .deskPage .deskFold,#taskDesk #svcResult .deskFold{border-radius:13px}
+#taskDesk[open] #deskOther[open] .deskTabs{max-height:calc(92dvh - 158px)}
+#taskDesk .deskPage label,#taskDesk .deskPage .deskRef p,#taskDesk .deskPage .pjList label{font-weight:400}
+#taskDesk .deskPage .deskRef a{font-weight:500}
+@media(min-width:1024px){
+ #mainSurface #taskDesk[open] .deskHead header{min-height:40px}
+ #mainSurface #taskDesk #deskExpand{height:40px;min-height:40px}
+ #taskDesk[open] #deskOther[open] .deskTabs{max-height:calc(100dvh - 237px)}
+ #mainSurface:has(#taskDesk[open]) .deskNext{display:flex;align-items:center;flex-wrap:wrap;gap:9px}
+ #mainSurface:has(#taskDesk[open]) .deskNext div{min-width:120px}
+}
+@media(max-width:767px){
+ #mainSurface, #mainSurface :is(button,input,textarea,select){font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","PingFang HK","Microsoft YaHei UI","Microsoft YaHei","Noto Sans CJK SC",sans-serif;-webkit-font-smoothing:auto}
+ #mainSurface .topbar{padding-inline:8px;gap:6px}
+ #mainSurface .topbar .leftKit{gap:6px}
+ #mainSurface .topbar .ctrl-bar{gap:4px;flex:0 0 auto}
+ #mainSurface .topbar .ctrl-bar .pick{font-size:12px;padding-inline:8px;height:32px;min-height:32px}
+ #mainSurface .topbar .brand :is(#uiBrand,#compactBrand){font-size:14px;font-weight:600;letter-spacing:0}
+ #mainSurface .topbar .brand #uiBrand{display:none!important}
+ #mainSurface .topbar .brand #compactBrand{display:inline}
+ #mainSurface .topbar .jumpKit{padding:0}
+ #mainSurface .topbar .jumpKit button{width:31px;padding:5px}
+ #mainSurface .topbar #toolbox{width:30px;height:32px;min-height:32px}
+ #mainSurface #taskDesk[open]{font-size:14px;font-weight:400;letter-spacing:normal;line-height:1.55;max-height:calc(100dvh - 52px)}
+ #mainSurface #taskDesk .deskHead{padding:9px 14px}
+ #mainSurface #taskDesk .deskHead .deskIdentity{gap:5px}
+ #mainSurface #taskDesk :is(.deskHead #deskTitle,.deskPage h3,.deskTabs button,.pjSummary h3){font-weight:600;font-size:14px}
+ #mainSurface #taskDesk :is(.indexIntro,.indexIntro small,.indexIntro label,.deskOpt,.pjPill,#fileFilters button,.deskTabs small,.relatedTools button,.pjTab,.deskIdentity #pjPlace,#pjDock>div:first-child,.deskPage small){font-size:12px;line-height:1.5;font-weight:400}
+ #mainSurface #taskDesk :is(.indexIntro strong,.deskTabs section>small,.deskPage strong:not(.pjNumbers strong),.deskPage b){font-weight:600}
+ #mainSurface #taskDesk #deskIndexed .deskItems summary{font-size:12px;font-weight:500}
+ #mainSurface #taskDesk #deskIndexed .deskItems summary :is(i,small,em){font-size:12px;font-weight:400}
+ #mainSurface #taskDesk #pjDock button:not([hidden]),#mainSurface #taskDesk .toolFooter button{font-size:12px;font-weight:600;min-height:39px}
+ #mainSurface #taskDesk #fileFilters input{margin:0;font-weight:400;padding:9px 12px;min-height:36px;font-size:12px}
+ #mainSurface #taskDesk #fileFilters input:focus{font-size:16px}
+ #mainSurface #taskDesk :is(#deskOther summary,#deskClose){width:32px;min-height:32px;height:32px;border-radius:9px}
+ #mainSurface #taskDesk #deskOther summary{right:53px;top:9px}
+ #mainSurface #taskDesk #deskClose{margin-left:39px}
+ #mainSurface #taskDesk .deskHead header{min-height:32px}
+ #mainSurface #taskDesk .deskIdentity #deskTitle{line-height:1.5}
+ #mainSurface #taskDesk .deskPage{font-weight:400}
+ #mainSurface #taskDesk #pjDock>div:first-child{color:var(--warn-ink)}
+ #mainSurface #taskDesk[data-tool=files] .deskPage{padding-top:20px}
+ #mainSurface #taskDesk .deskTabs button span{font-size:13px}
+ #mainSurface #taskDesk .deskPage .deskRef p{font-size:14px;line-height:1.65}
+ #mainSurface #taskDesk[open] .deskTabs small{color:var(--copy)}
+ #mainSurface #taskDesk .deskHead #deskStatus{font-size:12px;line-height:1.5}
+ #mainSurface #taskDesk[open] .deskTabs{max-height:calc(92dvh - 133px)}
+ #mainSurface #taskDesk::backdrop{background:#1422340a}
+}
+@media(max-width:379px){#mainSurface .topbar .brand #compactBrand{display:none}}
+@media(max-width:347px){#mainSurface .topbar .brand svg{width:22px;height:22px}}
+@media(max-width:580px){
+ #mainSurface .topbar .ctrl-bar #btnLargeFont{font-size:0;padding:0;height:32px;min-height:32px;width:32px}
+ #mainSurface .topbar .ctrl-bar #btnLargeFont::before{font-size:12px}
+ #mainSurface .topbar .ctrl-grp .areaPick{min-width:58px;gap:4px}
+ #mainSurface .topbar .ctrl-grp.langChoice{width:auto}
+ #mainSurface .topbar .ctrl-grp .langPick{padding:0 6px}
+}
+@media(max-width:389px){#mainSurface .topbar .brand #compactBrand{display:none}}
+@media(min-width:480px) and (max-width:767px){#mainSurface .topbar .brand #compactBrand{display:none}#mainSurface .topbar .brand #uiBrand{display:inline!important}}
+body.large-font #mainSurface #taskDesk[open] :is(.deskPage,.deskPage button,.deskPage summary,.deskItems summary small,.deskHead #deskTitle,#pjDock button,#fileFilters button,.deskPage small,.deskTabs button span,.deskPage .deskOpt){font-size:16px!important;line-height:1.65}

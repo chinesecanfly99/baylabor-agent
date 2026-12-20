@@ -170,9 +170,14 @@ async def regional_policy(task: Request) -> dict[str, Any]:
         ):
             checks = card.get("checks", [])
             if isinstance(checks, dict):
-                checks = checks.get(task.lang, [])
-            if isinstance(checks, list) and checks and isinstance(checks[0], str):
-                block(out, "结合本案核对", *checks[:4])
+                localized = checks.get(task.lang, [])
+                if isinstance(localized, list) and localized:
+                    block(out, "结合本案核对", *localized[:4])
+                    break
+            elif isinstance(checks, list) and checks and isinstance(checks[0], str):
+                # Knowledge cards hold one translation per supported language.
+                idx = desk_research.kb.LANG.get(task.lang, 0)
+                block(out, "结合本案核对", checks[idx] if idx < len(checks) else checks[0])
                 break
     for row in results["rows"]:
         state = {"match": "正文命中", "title": "仅标题"}.get(row["state"], "未核实")

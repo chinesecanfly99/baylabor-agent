@@ -220,7 +220,7 @@ body:not(.blank-case) #mainSurface .advisor-grid>.hero{margin:0}
  #mainSurface .advisor-grid>.hero{margin-top:clamp(24px,10vh,114px)}
  #mainSurface .jumpKit button{width:38px;height:38px}
  #mainSurface .jumpKit button svg{width:20px;height:20px}
- #mainSurface .topbar:has(#citySel:not([style*="none"])) .brand #uiBrand{display:inline}
+ .topbar .brand #uiBrand{display:inline}
 }
 @media(max-width:580px){
  #mainSurface .locationChoice #regionSel,#mainSurface .locationChoice #citySel{display:none!important}
@@ -244,9 +244,9 @@ body:not(.blank-case) #mainSurface .advisor-grid>.hero{margin:0}
  #mainSurface #btnLargeFont,#mainSurface .ctrl-grp.langChoice{width:34px}
 }
 @media(max-width:355px){
- #mainSurface .topbar .ctrl-bar{flex:1 0 100%;justify-content:flex-end}
+ #mainSurface .topbar .ctrl-bar{flex:0 0 auto;justify-content:flex-end}
  #mainSurface .topbar .locationChoice{margin-right:auto}
- #mainSurface .topbar .leftKit{width:100%;justify-content:space-between}
+ #mainSurface .topbar .leftKit{width:auto;justify-content:flex-start}
 }
 @media(max-height:690px){#mainSurface .advisor-grid>.hero{margin-top:18px}#panelDossiers .ntab{min-height:40px;padding-block:7px}}
 body:not(.blank-case) #mainSurface .advisor-grid>.hero{margin:0}

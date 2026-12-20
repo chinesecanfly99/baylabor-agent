@@ -329,6 +329,20 @@ def terms(s):
     )
 
 
+def display_skills(text, experience):
+    # Keep bigrams for search scoring only. Display complete, supported terms.
+    skill_names = (
+        "自动化测试", "软件测试", "数据分析", "项目管理", "市场营销", "内容策划",
+        "软件开发", "客户服务", "人力资源", "平面设计", "产品设计", "销售", "运营",
+        "财务", "教育", "医疗", "工程", "人工智能", "机器学习", "電腦", "軟件測試",
+        "自動化測試", "數據分析", "項目管理", "市場營銷", "客戶服務", "營運",
+    )
+    common = terms(experience) & terms(text)
+    return [s for s in skill_names if s in text and s in experience] + sorted(
+        token for token in common if token.isascii()
+    )
+
+
 def targeted_cv(q: Request):
     out = report(
         "岗位定制简历",
@@ -345,7 +359,7 @@ def targeted_cv(q: Request):
         selected = [s for s in ranked if score(s)][:10]
         if not selected:
             selected = ranked[:5]
-        matched = sorted(terms(" ".join(selected)) & tokens)
+        matched = display_skills(goal, " ".join(selected))
         block(out, goal[:120], *selected)
         block(
             out,
@@ -374,7 +388,7 @@ def rank_jobs(q: Request, jobs):
     for j in [*inputs, *jobs]:
         key = j["title"].lower()
         hits = [w for w in track if (w.lower() in key)]
-        hits += sorted(terms(key) & terms(q.cv))[:8]
+        hits += display_skills(key, q.cv)[:8]
         if not hits and j not in inputs:
             continue
         rows.append(
@@ -396,7 +410,7 @@ def rank_jobs(q: Request, jobs):
         block(
             out,
             title,
-            org + " · " + (pay or "薪酬待核") + " · " + (end or "截止日期待核"),
+            " · ".join(filter(None, [org.strip(), pay.strip() or "薪酬待核", end.strip() or "截止日期待核"])),
             "匹配词 · " + hit,
         )
         if url.startswith("https://csboa2.csb.gov.hk/"):

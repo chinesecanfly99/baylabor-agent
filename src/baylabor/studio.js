@@ -43,6 +43,10 @@ const studio=(()=>{
    '<div class="deskRow">'+button('edWord','Word',true)+button('edPdf','PDF')+button('edRestore',t('还原原文','Restore'))+button('edUndo',t('撤销还原','Undo restore'))+'</div>');
   const files=edits.files??=list.map(x=>({...x}));
   const pick=byId('edSelect'),fields=byId('edFields');
+  const copy=document.createElement('button');
+  copy.type='button';copy.id='edCopy';copy.textContent=t('复制正文','Copy body');
+  copy.onclick=()=>copyPlainText(byId('edText').value);
+  pick.closest('label').after(copy);
   const render=()=>{
    edits.index=pick.selectedIndex;const file=files[pick.selectedIndex];
    fields.innerHTML='<label>'+t('标题','Title')+'<input id="edTitle" maxlength="100" autocomplete="off"></label>'+textArea('edText',t('正文','Text'),file.body,15000,9);
@@ -310,7 +314,9 @@ const studio=(()=>{
   const actions=document.createElement('div');
   actions.innerHTML=button('pjZip',glyph('down')+t('整包下载','Download ZIP')+'<span> ('+r.files.length+t('个文件)',' files)')+'</span>',true)+
     button('pjNext',r.followup?.correspondence?t('下一封回信','Next reply'):t('下一步','Next step'));
-  tools.dock(...actions.children);
+  const buttons=[...actions.children];
+  tools.resultDock=()=>tools.dock(...buttons);
+  tools.resultDock();
   byId('pjInputs').open=false;
   const openRefs=bindTabs(node);
   if(byId('pjInspect'))byId('pjInspect').onclick=()=>{
@@ -344,7 +350,7 @@ const studio=(()=>{
  }
  function show(tools,w,fields){
   const {s,d,t,button,box,save,select,node}=tools,area=byId('pjResults'),r=w.result;
-  byId('pjDock')?.remove();byId('pjInputs').open=true;
+  byId('pjInputs').open=true;tools.inputDock();
   area.replaceChildren();
   if(!r)return;
   if(w.fingerprint!==stamp(d,s)||w.dirty){
@@ -507,6 +513,20 @@ const studio=(()=>{
   }
   const run=byId('pjRun'),stop=byId('pjStop'),plan=byId('pjPlan');
   stop.hidden=true;
+  const backup=document.createElement('button');
+  backup.textContent=t('存档','Backup');
+  backup.onclick=()=>{
+   const pass=byId('pjPass');
+   pass.closest('details').open=true;pass.focus();
+  };
+  tools.inputDock=()=>{
+   if(!byId('pjDock')?.contains(run))tools.dock(run,stop,backup);
+  };
+  byId('pjInputs').ontoggle=e=>{
+   if(!current())return;
+   if(e.target.open||!w.result||w.dirty||!tools.resultDock)tools.inputDock();
+   else tools.resultDock();
+  };
   const invalid=()=>{if(!w.dirty){w.dirty=true;show(tools,w,fields)}};
   const checked=id=>!!byId(id)?.checked;
   const outline=()=>{
@@ -574,7 +594,7 @@ const studio=(()=>{
    if(!w.dirty&&w.result)invalid();
    for(const id of ['pjAI','pjOnline','pjExcerpt','pjApplication'])if(byId(id))byId(id).checked=false;
    const start=stamp(d,s),ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),23000);
-   const buttons=[...plan.querySelectorAll('button,input,textarea')].filter(b=>b!==stop);
+   const buttons=[run,backup,...plan.querySelectorAll('button,input,textarea')].filter(b=>b!==stop);
    buttons.forEach(b=>b.disabled=true);stop.hidden=false;stop.onclick=()=>ctrl.abort();
    const cancel=()=>ctrl.abort();byId('taskDesk').addEventListener('close',cancel,{once:true});
    node.setAttribute('aria-busy','true');
@@ -590,7 +610,7 @@ const studio=(()=>{
     w.needsText=payload.evidence?.some(x=>x.excerpt);
     w.answers=w.answers.filter(a=>a.id===data.followup?.earlier_answer||data.followup?.issues.some(x=>x.id===a.id&&x.origin==='selection'&&x.choice===a.choice));
     decisions(tools,w);
-    show(tools,w,fields);note('');byId('taskDesk').scrollTop=0;
+    show(tools,w,fields);note('');node.closest('.deskPage').scrollTop=0;
    }catch(err){
     note(ctrl.signal.aborted?t('已停止等待，可重试。','Stopped waiting. Retry when ready.'):err.message==='409'?t('工作地或案卷待核实，请先回对话确认。','Verify your workplace and file in chat.'):err.message==='422'?t('请检查月份、金额和材料。回信只贴新正文，去掉引用及邮件头。','Check months, amounts, evidence and plan.'):t('暂未完成。保留当前输入，可减少主题或关闭联网再试。','Inputs retained. Try fewer topics or local mode.'));
    }finally{

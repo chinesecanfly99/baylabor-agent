@@ -219,6 +219,7 @@ __CROSS_CSS__
 __AGENT_CSS__
 __DESK_CSS__
 __PERSONAL_CSS__
+__WORKBENCH_CSS__
 </style>
 </head>
 <body>
@@ -237,7 +238,7 @@ __SIDEBAR_HTML__
     </div>
   <div class="brand">
     __BRAND_SVG__
-    <span id="uiBrand">BayLabor Agent 湾劳智核</span>
+    <span id="uiBrand">BayLabor Agent 湾劳智核</span><span id="compactBrand"></span>
     <span class="ver-pill" id="uiVerPill">v3.7 个人权益顾问</span>
   </div>
   </div>
@@ -267,6 +268,7 @@ __SIDEBAR_HTML__
       </select></label>
     </div>
 
+    <button id="toolbox" type="button" aria-controls="taskDesk" onclick="taskDesk.open('tools')"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg><span></span></button>
     <button class="font-btn" id="btnLargeFont" type="button" onclick="toggleLargeFont()">A+ 大字</button>
   </div>
 </header>
@@ -294,6 +296,7 @@ __SIDEBAR_HTML__
 <a id="openOriginal" href="/" target="_blank" rel="noopener noreferrer" hidden></a></div>
 
 <!-- ==================== VIEW 1: UNIFIED PERSONAL ADVISOR HOMEPAGE ==================== -->
+<dialog id="taskDesk" aria-labelledby="deskTitle"></dialog>
 <main class="view show" id="view-advisor">
   <div class="wrap">
     <section class="hero">
@@ -334,7 +337,7 @@ __SIDEBAR_HTML__
           </select>
         </div>
 
-        <dialog id="bayEditor"></dialog><dialog id="taskDesk" aria-labelledby="deskTitle"></dialog>
+        <dialog id="bayEditor"></dialog>
         <div id="caseBanner" hidden></div>
         <div class="chat-feed" id="chatFeed" aria-live="polite"></div>
         <div id="working" role="status" hidden></div>
@@ -694,7 +697,7 @@ function parkCase(){
   d.draft={fields,pendingFile,conflictChoices,conflictCustomDrafts};
 }
 function activateCase(d, keepDrawer=false){
-  if(!caseIsActive(d)){ stopVoice(); parkCase(); byId("payRecords").open=false;byId("offerDetails").open=false;notePractice(); }
+  if(!caseIsActive(d)){ byId("taskDesk").close(); stopVoice(); parkCase(); byId("payRecords").open=false;byId("offerDetails").open=false;notePractice(); }
   activeDossierId=d.dossier_id;
   d.lastVisit=Date.now();
   if(!keepDrawer)setDrawer(false);
@@ -1136,6 +1139,9 @@ async function syncDossierRegionToServer(juris, city, silentMsg){
 }
 
 function applyUiLang(lang, silent){
+  const boxButton=byId("toolbox");
+  boxButton.title=boxButton.ariaLabel=boxButton.lastElementChild.textContent=lang==='en'?'Tools':'工具箱';
+  if(!silent)byId('taskDesk').close();
   // Strictly UI language switch: NEVER modifies dossier region/city/version, NEVER re-sends API requests,
   // and NEVER clears user drafts, pending attachments, conflict choices, or half-filled form inputs!
   stopVoice();stopSpeaking();
@@ -1201,6 +1207,7 @@ function toggleLargeFont(){
 }
 
 function switchTab(name){
+  if(name!==document.querySelector(".view.show")?.id.slice(5))byId("taskDesk").close();
   if(name!=="privacy")personalAI.leave();
   stopVoice();
   const prior=document.querySelector('.view.show')?.id.slice(5);
@@ -2482,6 +2489,7 @@ __PERSONAL_JS__
 __AGENT_JS__
 __STUDIO_JS__
 __SERVICE_JS__
+__WORKBENCH_JS__
 __DESK_JS__
 __MAIL_JS__
 __CONNECTION_JS__
@@ -2512,6 +2520,7 @@ for slot, filename in (("__PALETTE_CSS__", "palette.css"),
                        ("__PERSONAL_HTML__", "personal_ai.html"), ("__PERSONAL_CSS__", "personal_ai.css"),
                        ("__CROSS_JS__", "promises.js"), ("__CASES_JS__", "case_notes.js"),
                        ("__CROSS_CSS__", "promises.css"), ("__AGENT_CSS__", "agent.css"), ("__AGENT_JS__", "agent.js"),
+                       ("__WORKBENCH_CSS__", "workbench.css"), ("__WORKBENCH_JS__", "workbench.js"),
                        ("__DESK_CSS__", "action_desk.css"), ("__STUDIO_JS__", "studio.js"), ("__SERVICE_JS__", "service_ui.js"), ("__DESK_JS__", "action_desk.js"), ("__MAIL_JS__", "desk_mail.js"), ("__CONNECTION_JS__", "connections.js"),
                        ("__PERSONAL_JS__", "personal_ai.js"), ("__SIGNING_HTML__", "signing.html"), ("__SIGNING_CSS__", "signing.css"),
                        ("__SIGNING_JS__", "signing.js"), ("__LIBRARY_JS__", "library.js"), ("__GUIDE_JS__", "guide.js"), ("__DECISIONS_JS__", "decisions.js"), ("__CAREERS_JS__", "careers.js"),

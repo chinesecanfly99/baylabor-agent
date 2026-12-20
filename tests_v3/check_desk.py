@@ -53,6 +53,7 @@ def main():
         p = b.new_page(
             viewport={"width": width, "height": 844 if width < 700 else 950},
             locale="zh-CN",
+            device_scale_factor=int(os.environ.get("DESK_DPR", "1")),
             has_touch=width < 700,
             is_mobile=width < 700,
             service_workers="block",
@@ -146,12 +147,7 @@ def main():
         def tab(key):
             p.click("#deskOther summary")
             target = '[data-desk="' + key + '"]'
-            if not p.is_visible(target):
-                p.click(
-                    "#svcBasic"
-                    if p.get_attribute("#svcMore", "aria-pressed") == "true"
-                    else "#svcMore"
-                )
+            assert p.locator(".deskTabs button").count() == 15
             p.click(target)
             assert p.evaluate(
                 "document.querySelector('#taskDesk').scrollWidth<=document.querySelector('#taskDesk').clientWidth+2"
@@ -183,6 +179,16 @@ def main():
         p.goto("https://test.invalid/")
         try:
             region("深圳")
+            assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+            for control in ["#caseHistoryJump", "#toolbox", "#btnLargeFont"]:
+                assert p.locator(control).evaluate("""b=>{
+                    const r=b.getBoundingClientRect()
+                    return r.left>=0 && r.right<=innerWidth && b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+                }"""), control
+            p.click("#toolbox")
+            p.get_by_role("heading",name="全部工具").wait_for()
+            assert p.locator(".deskTabs button").count()==15
+            p.click("#deskClose")
             screen("home")
             p.click("#bayDesk")
             p.fill("#pjGoal", "核对深圳工资与解除方案")
@@ -220,6 +226,19 @@ def main():
             p.check("#pj-wages")
             p.locator("#pj-wages").evaluate("e=>e.closest('details').open=false")
             p.locator("#taskDesk").evaluate("e=>e.scrollTop=0")
+            if width >= 1024:
+                assert not p.evaluate("document.querySelector('#taskDesk').matches(':modal')")
+                pane = p.locator(".view.show").bounding_box()
+                assert abs(pane["width"] - width * .42) < 2
+                p.click("#deskExpand")
+                assert not p.is_visible("#view-advisor")
+                assert p.locator("#taskDesk").bounding_box()["width"] <= 920
+                screen("wide")
+                p.click("#deskExpand")
+                assert p.is_visible("#view-advisor")
+                assert p.input_value("#pjMonths") == "2026-08 10000 8000"
+            else:
+                assert p.evaluate("document.querySelector('#taskDesk').matches(':modal')")
             screen("workspace")
             p.click("#pjRun")
             p.wait_for_selector("#pjZip")
@@ -465,8 +484,10 @@ def main():
             screen("plan")
             p.click("#deskOther summary")
             assert p.locator(".deskTabs section").count() == 3
-            assert p.locator(".deskTabs button").count() == 6
+            assert p.locator(".deskTabs button").count() == 15
             assert not p.is_visible("#deskPlan")
+            p.get_by_role("heading",name="全部工具").wait_for()
+            p.locator("#deskProject").evaluate("b=>{if(b.getBoundingClientRect().bottom>innerHeight)throw Error('toolbox clipped')}")
             screen("menu")
             p.keyboard.press("Escape")
             assert p.is_visible("#taskDesk") and not p.is_visible(".deskTabs")
@@ -501,6 +522,23 @@ def main():
                 row.locator("input").nth(3).fill(why)
                 row.locator("summary").click()
             p.evaluate("document.querySelector('#taskDesk').scrollTop=0")
+            p.fill("#fileFilters input", "十月")
+            assert 0 < p.locator(".deskItems li:visible").count() < 4
+            p.fill("#fileFilters input", "")
+            assert p.locator(".deskItems li:visible").count() == 4
+            p.locator("#fileFilters nav button").nth(1).click()
+            assert 0 < p.locator(".deskItems li:visible").count() < 4
+            p.locator("#fileFilters nav button").first.click()
+            p.locator(".deskPage").evaluate("el=>el.scrollTop=0")
+            if width < 768:
+                for selector, size, weight in [
+                    ("#deskTitle", "14px","600"),
+                    (".deskItems summary span span","12px","500"),
+                    (".deskItems summary small","12px","400"),
+                    ("#deskIndex","12px","600"),
+                ]:
+                    font=p.locator(selector).first.evaluate("el=>[getComputedStyle(el).fontSize,getComputedStyle(el).fontWeight]")
+                    assert font == [size,weight], (selector,font)
             screen("files")
             doc = Document(io.BytesIO(download("#deskIndex", "evidence.docx")))
             assert len(doc.tables[-1].rows) == 5
@@ -531,17 +569,31 @@ def main():
             from zipfile import ZipFile
 
             p.click("#deskOther summary")
-            p.click("#svcMore")
-            assert p.locator(".deskTabs button").count() == 6
-            assert p.get_attribute("#svcMore", "aria-pressed") == "true"
+            assert p.locator(".deskTabs button").count() == 15
+            p.get_by_role("heading", name="全部工具").wait_for()
             p.wait_for_timeout(250)
             screen("more")
             p.keyboard.press("Escape")
             p.click("#deskOther summary")
-            p.click("#svcMore")
             p.click('[data-desk="pay"]')
+            p.click("#payMonths summary")
+            for i, value in enumerate("2026-10 10000 7000 60 3 2 1".split()):
+                p.locator("#payMonths input").nth(i).fill(value)
+            p.click("#payAdd")
+            assert p.locator(".payMonth").count() == 2
+            p.locator(".payMonth button").last.click()
+            if width >= 1024:
+                p.set_viewport_size({"width":390, "height":844})
+                p.wait_for_selector("#taskDesk:modal")
+                p.set_viewport_size({"width":width,"height":950})
+                p.wait_for_selector("#taskDesk[open]:not(:modal)")
+            p.click("#payBulk summary")
+            assert p.input_value("#svc-rows") == "2026-10 10000 7000 60 3 2 1"
             p.fill("#svc-rows", "2026-10 10000 7000 60 3 2 1")
             p.check("#svcStd")
+            assert "690.00" in p.inner_text("#payPreview")
+            p.click("#payBulk summary")
+            p.locator(".deskPage").evaluate("el=>el.scrollTop=0")
             screen("pay-input")
             p.click("#svcRun")
             p.wait_for_selector("#svcZip")
@@ -568,13 +620,15 @@ def main():
             tab("jobs")
             p.fill(
                 "#svc-listings",
-                "软件测试 月薪12000元 Python 自动化测试\n运营助理 月薪9000元 内容策划",
+                "软件测试 Python 自动化测试|演示甲|月薪12000元|\n运营助理 内容策划|演示乙|月薪9000元|",
             )
             p.locator("#svc-cv").evaluate("e=>e.closest('details').open=true")
             p.fill("#svc-cv", "负责 Python 自动化测试和数据分析")
             screen("jobs-input")
             p.click("#svcRun")
             p.wait_for_selector("#svcZip")
+            assert "自动化测试" in p.inner_text("#svcResult")
+            assert "动化、" not in p.inner_text("#svcResult")
             screen("jobs")
             p.click("#deskOther summary")
             p.click('[data-desk="bundle"]')
@@ -633,7 +687,6 @@ def main():
             assert not p.is_visible("#svcRefresh")
             print("PASS timeline, bundle, pay, CV and local watch")
             p.click("#deskOther summary")
-            p.click("#svcBasic")
             p.keyboard.press("Escape")
             tab("research")
             p.locator("#officeLinks").evaluate("e=>e.closest('details').open=false")
@@ -652,7 +705,6 @@ def main():
             p.wait_for_selector("#svcZip")
             screen("policy")
             p.click("#deskOther summary")
-            p.click("#svcBasic")
             p.keyboard.press("Escape")
             tab("mail")
             assert not p.is_visible("#mailSend")

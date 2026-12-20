@@ -6,23 +6,15 @@ const taskDesk=(()=>{
    mail:t('邮件草稿','Email draft'),reply:t('跟进回复','Follow up')});
  const groups=()=>[[t('核对情况','Review'),'plan','research'],[t('准备材料','Prepare'),'files','form'],[t('沟通跟进','Contact'),'mail','reply']];
  function menu(){
-  const more=t('其他操作','More actions');
+  const more=t('全部工具','All tools');
   return '<details id="deskOther"><summary aria-label="'+more+'" title="'+more+'"><span aria-hidden="true">•••</span></summary>'+
-    '<div class="svcNav"><button id="svcBasic">'+t('常用','Common')+'</button><button id="deskProject">'+t('工作区','Workspace')+'</button><button id="svcMore">'+t('更多工具','More tools')+'</button></div><nav aria-label="'+more+'" class="deskTabs"></nav></details>';
- }
- function menuPage(more){
-  const names=tabNames();
-  byId('svcBasic').setAttribute('aria-pressed',String(!more));
-  byId('svcMore').setAttribute('aria-pressed',String(more));
-  modal.querySelector('.deskTabs').innerHTML=(more?services.groups():groups()).map(([label,...keys])=>
-    '<section><small>'+label+'</small>'+keys.map(k=>'<button aria-pressed="'+(k===active)+'" data-desk="'+k+'">'+names[k]+'</button>').join('')+'</section>'
-   ).join('');
-  modal.querySelectorAll('[data-desk]').forEach(b=>b.onclick=()=>select(b.dataset.desk));
+   '<nav aria-label="'+more+'" class="deskTabs"></nav><div class="toolFooter">'+
+   button('deskProject',t('返回办事工作区','Open workspace'),true)+button('toolsBack',t('返回','Back'))+'</div></details>';
  }
  const root='/api/v3/worker/desk/';
  const button=(id,name,main=false)=>'<button type="button" id="'+id+'" class="'+(main?'deskMain':'')+'">'+name+'</button>';
  const box=s=>'<div class="deskBox">'+s+'</div>';
- const link=(url,label)=>!/^https:\/\//i.test(url)?esc(label):'<a href="'+esc(url)+'" target="_blank" rel="noreferrer noopener">'+esc(label)+' ↗</a>';
+ const link=(url,label)=>!/^https:\/\//i.test(url)?esc(label):'<a href="'+esc(url)+'" target="_blank" rel="noreferrer noopener">'+esc(label.replace(/[↗\s]+$/u,''))+' ↗</a>';
  const save=(file,name)=>{
   const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
@@ -51,7 +43,7 @@ const taskDesk=(()=>{
   const [title,label]=labels[key];
   return '<div class="deskCard deskNext"><div><b>'+title+'</b>'+
     (key==='plan'&&todo.length?'<small>'+esc(todo[0].label+' · '+todo[0].proof)+'</small>':'')+
-    '</div><button data-suggest="'+key+'" onclick="taskDesk.open(this.dataset.suggest)">'+label+' →</button></div>';
+    '</div><button data-suggest="'+key+'" onclick="taskDesk.open(this.dataset.suggest)">'+'<span class="deskShort">'+label+'</span><span class="deskWide">'+t('打开右侧工作台','Open in workspace')+'</span> →</button></div>';
  }
  function route(s){
   const match=/^(?:请|請|帮我|幫我|小湾|小灣|\s)*(?:(?:核对|核對|比对|比對|对照|對照|跟进|跟進)\s*(?:HR|人事)?\s*(?:回信|回复|回覆)|(?:check|compare|review)\s+(?:hr\s+)?repl(?:y|ies))\s*[：:]\s*([\s\S]*)$/i.exec(s||'');
@@ -59,7 +51,7 @@ const taskDesk=(()=>{
    const d=localDossiers[activeDossierId],raw=match[1].trim();
    if(!['PRC','HK'].includes(d?.jurisdiction)){showToast(t('先选工作地区，回信已保留在输入框。','Choose a work region first. Reply kept in composer.'));return true}
    if(!raw||raw.length>5000){showToast(t('请贴入 1 至 5,000 字的回信正文。','Include 1–5,000 characters of reply text.'));return true}
-   if(d.busy||modal.open)return true;
+   if(d.busy)return true;
    const work=states.get(d)?.work;
    if(work?.incoming&&work.incoming!==raw&&work.prior&&!confirm(t('把当前回信移到前信栏，替换更早一封？','Move the current reply to the previous field, replacing the older one?')))return true;
    open('project','',raw);if(modal.open)byId('chatInput').value='';return true;
@@ -84,7 +76,11 @@ const taskDesk=(()=>{
  }
  function latest(d){const m=d.messages.at(-1);return m&&!m.stale?m:null}
  function open(tab='plan',goal='',reply=''){
-  const d=localDossiers[activeDossierId];if(!d||d.busy||modal.open)return;
+  const d=localDossiers[activeDossierId];if(!d||d.busy)return;
+  const toolbox=tab==='tools';
+  if(toolbox)tab='project';
+  if(modal.open&&ctx?.d===d&&toolbox){byId('deskOther').open=true;return}
+  if(modal.open&&ctx?.d!==d)modal.close();
   if(!states.has(d))states.set(d,{d,rows:[],mail:{},tab:crypto.randomUUID().replaceAll('-','')});
   ctx=states.get(d);
   if(tab==='project'&&reply)ctx.pendingReply=reply;
@@ -98,19 +94,29 @@ const taskDesk=(()=>{
   if(tab==='research'&&goal){ctx.query=goal;ctx.result=null}
   if(tab==='research'&&!goal&&latest(d)?.agent?.knowledge?.topic){ctx.query=latest(d).agent.knowledge.source?.title||'';ctx.result=null}
   if(goal&&tab==='mail'&&/简历|履歷|resume|cv/i.test(goal))ctx.mail.job=true;
+  if(modal.open){
+   if(active!==tab||reply||goal||tab==='project'&&ctx.viewRevision!==[d.dossierVersion,d.messages.length].join('/'))select(tab);else byId('deskOther').open=false;
+   return;
+  }
   const state=ctx;
-  modal.innerHTML='<div class="deskHead"><header><div class="deskIdentity"><h2 id="deskTitle"></h2><span id="pjPlace">'+studio.glyph('pin')+esc(regionDisplay(d.jurisdiction,d.city).replace(/^(🇨🇳|🇭🇰)\s+/,''))+'</span></div>'+button('deskClose','×')+'</header>'+
+  modal.innerHTML='<div class="deskHead"><header><div class="deskIdentity"><h2 id="deskTitle"></h2><span id="pjPlace">'+studio.glyph('pin')+esc(regionDisplay(d.jurisdiction,d.city).replace(/^(🇨🇳|🇭🇰)\s+/,''))+'</span></div>'+button('deskExpand','')+button('deskClose','×')+'</header>'+
    menu()+
    '<div role="status" id="deskStatus"></div></div><div class="deskPage"></div>';
   const more=byId('deskOther');
-  more.ontoggle=()=>{if(more.open)modal.scrollTop=0};
+  more.ontoggle=()=>{
+   if(!more.isConnected)return;
+   text('deskTitle',more.open?t('全部工具','All tools'):heading());
+   if(more.open)modal.querySelector('.deskTabs').scrollTop=0;
+  };
+  byId('toolsBack').onclick=()=>{more.open=false;more.querySelector('summary').focus()};
   modal.onclick=e=>{if(!more.contains(e.target))more.open=false};
   modal.oncancel=e=>{if(more.open){e.preventDefault();more.open=false;more.querySelector('summary').focus()}};
   panel=modal.querySelector('.deskPage');
   byId('deskClose').ariaLabel=t('关闭','Close');byId('deskClose').onclick=()=>modal.close();
   byId('deskProject').onclick=()=>select('project');
-  byId('svcBasic').onclick=()=>menuPage(false);byId('svcMore').onclick=()=>menuPage(true);
-  modal.showModal();select(tab);
+  workbench.mount();select(tab);
+  more.open=toolbox;
+  if(toolbox)more.querySelector('summary').focus();
   if(tab==='research'&&goal&&/政策|案例|判例|法规|法規|cases|policies/i.test(goal)&&d.jurisdiction!=='UNSET')byId('deskSearch').click();
   if(!config)workerFetch(root+'config').then(r=>r.ok?r.json():null).then(data=>{
    if(!data?.offices)return;
@@ -123,7 +129,7 @@ const taskDesk=(()=>{
    }
   }).catch(()=>{});
  }
- modal.onclose=()=>{modal.replaceChildren();panel=null;active='';ctx=null};
+ modal.onclose=()=>{modal.classList.remove("expanded");modal.replaceChildren();panel=null;active='';ctx=null};
  function offices(d){
   const id=d.jurisdiction==='HK'?'HK':d.city;
   if(!id)return t('请先在首页选择工作地区。','Choose a work region on the home page first.');
@@ -136,10 +142,15 @@ const taskDesk=(()=>{
  function officePanel(d,expanded=false){
   return '<details class="deskFold" '+(expanded?'open':'')+'><summary>'+t('办事机构与官方入口','Offices and official links')+'</summary><div id="officeLinks">'+offices(d)+'</div></details>';
  }
+ function heading(){
+  return active==='form'&&ctx.d.jurisdiction==='HK'?t('劳资调停准备单','Conciliation notes'):tabNames()[active];
+ }
  function select(k){
+  byId('deskFileTotal')?.remove();
   byId('pjDock')?.remove();
-  active=k;modal.dataset.tool=k;modal.scrollTop=0;panel.scrollTop=0;byId('deskOther').open=false;text('deskTitle',k==='form'&&ctx.d.jurisdiction==='HK'?t('劳资调停准备单','Conciliation notes'):tabNames()[k]);
-  menuPage(services.groups().some(g=>g.slice(1).includes(k)));
+  active=k;modal.dataset.tool=k;modal.scrollTop=0;panel.scrollTop=0;byId('deskOther').open=false;text('deskTitle',heading());
+  workbench.menu(k,tabNames(),ctx.d.jurisdiction==='HK',select);
+  ctx.viewRevision=[ctx.d.dossierVersion,ctx.d.messages.length].join('/');
   const s=ctx,d=s.d, lang=currentLang, node=document.createElement('div');panel.replaceChildren(node);
   const current=()=>modal.open&&ctx===s&&node.isConnected&&caseIsActive(d);
   const note=msg=>{if(current())text('deskStatus',msg)};
@@ -152,7 +163,7 @@ const taskDesk=(()=>{
    if(!controls.length)return;
    const foot=document.createElement('footer');
    foot.id='pjDock';
-   const notice=k==='monitor'?t('仅在本机记录公开动态','Public headlines stored locally'):
+   const notice=k==='files'?t('仅导出目录，原件不随目录下载','Only the index is exported, without originals'):k==='monitor'?t('仅在本机记录公开动态','Public headlines stored locally'):
      k==='mail'?t('下载或打开草稿不会发送邮件','Opening a draft does not send email'):
      t('仅本次对话暂存，刷新前请下载保存','Temporary files. Download before refreshing.');
    foot.innerHTML='<div>'+studio.glyph(k==='mail'||k==='monitor'?'info':'warn')+notice+'</div><div></div>';
@@ -167,19 +178,26 @@ const taskDesk=(()=>{
   else if(k==='research')research(tools);
   else if(k==='form')form(tools);
   else overview(tools);
-  if(s.work&&k!=='project'){
-   const back=document.createElement('button');back.id='deskBack';back.className='svcLink';back.textContent=t('返回工作区','Back to workspace')+' →';back.onclick=()=>select('project');node.append(back);
+  const related=[];
+  if(k!=='project'){
+   const back=document.createElement('button');back.id='deskBack';back.className='svcLink';back.textContent=t('返回工作区','Back to workspace')+' →';back.onclick=()=>select('project');related.push(back);
   }
-  const next={plan:'bundle',files:'timeline',research:'policy',form:'bundle',reply:'monitor',mail:'resume'};
+  const next={pay:'letter',plan:'bundle',files:'timeline',research:'policy',form:'bundle',reply:'monitor',mail:'resume'};
   if(next[k]){
-    const more=document.createElement('button');more.id='svcRelated';more.className='svcLink';
+    const more=document.createElement('button');more.id=k==='pay'?'svcLetter':'svcRelated';more.className='svcLink';
     more.textContent=services.names()[next[k]]+' →';more.onclick=()=>select(next[k]);
-    if(k==='research')byId('deskSearch').after(more);
-    else if(k==='files')byId('deskIndexed').before(more);
-    else node.append(more);
+    related.push(more);
   }
+  if(k==='files')related.push(byId('deskUse'));
+  if(k==='project'){
+   for(const target of ['files','bundle','research']){
+    const b=document.createElement('button');b.textContent=tabNames()[target];b.onclick=()=>select(target);
+    related.push(b);
+   }
+  }
+  workbench.related(node,related);
   const actions={plan:['deskPlan','deskAdd'],form:['deskApplication','deskEditRows'],
-   files:['deskIndex','deskCsv'],research:['deskSearch','svcRelated'],
+   files:['deskIndex','deskCsv'],research:['deskSearch'],
    reply:['mailAnalyse','mailCompare'],mail:['mailEML','mailApp']};
   if(actions[k])dock(...actions[k].map(byId));
  }
@@ -283,7 +301,7 @@ const taskDesk=(()=>{
     const matched=x.state==='match',local=x.state==='local',bad=!matched&&!local&&x.state!=='title';
     const state=matched?t('正文命中','Text match'):local?t('本地索引','Index only'):bad?t('正文待核','Verify text'):t('仅标题','Title only');
     return '<div class="deskRef"><div class="pjBar"><span class="pjPill '+(matched?'ok':bad?'bad':'local')+'">'+state+'</span><small>'+esc(labels[x.kind]||x.kind)+' · '+esc(x.date||a.checked)+'</small></div>'+
-     link(x.url,x.title+' ↗')+(matched?'<small>'+esc((x.matched||[]).join(' · '))+'</small>':'')+'</div>';
+     link(x.url,x.title)+(matched?'<small>'+esc((x.matched||[]).join(' · '))+'</small>':'')+'</div>';
    };
    const render=key=>{
     const tabs=Object.keys(groups).filter(k=>k==='all'||groups[k].length);
@@ -360,23 +378,28 @@ const taskDesk=(()=>{
  }
  function files(tools){
   const {node,s,note,current}=tools;
-  node.innerHTML='<small>'+t('本机归类去重 · 最多 50 份 · 每份 5 MB','Local sorting by file name and TXT content. Up to 50 files, 5 MB each.')+'</small>'+
-    '<label class="deskOpt"><input type="checkbox" id="deskRead"><span>'+t('同意上传脱敏 PDF、DOCX 和图片至本站识别。','Allow this service to extract text from redacted PDFs, DOCX and images.')+'</span></label>'+
-    '<label class="deskPick"><span aria-hidden="true">＋</span>'+t('选择材料','Choose files')+'<input type="file" id="deskFiles" multiple accept=".txt,.pdf,.docx,.png,.jpg,.jpeg"></label>'+
-    '<div id="deskIndexed"><div class="pjBar"><b>'+t('证据清单','Evidence')+'</b><span id="deskCount" class="pjPill local"></span></div><div class="deskRow">'+button('deskIndex',t('下载 Word','Save Word'),true)+button('deskCsv',t('下载 CSV','Save CSV'))+
-    '</div><small>'+t('按日期排列，点开核对来源与证明目的。','Sorted by date. Expand to check source and relevance.')+'</small><ul class="deskItems"></ul>'+
+  node.innerHTML='<div class="indexIntro"><strong id="deskCount"></strong>'+
+    '<small>'+t('支持 TXT、脱敏 PDF、DOCX 和图片，每份不超过 5 MB。','TXT, redacted PDFs, DOCX and images. Up to 5 MB each.')+'</small>'+
+    '<label class="deskPick">＋ '+t('添加材料','Add files')+'<input type="file" id="deskFiles" multiple accept=".txt,.pdf,.docx,.png,.jpg,.jpeg"></label>'+
+    '<label class="deskOpt"><input type="checkbox" id="deskRead"><span>'+t('同意上传脱敏 PDF、DOCX 和图片至本站识别','Allow this service to read redacted PDFs, DOCX and images')+'</span></label></div>'+
+    '<div id="deskIndexed"><div id="fileFilters"><input type="search" aria-label="'+t('搜索材料','Search evidence')+'" placeholder="'+t('搜索文件名或证明目的…','Search names or relevance…')+'"><nav></nav><small role="status"></small></div>'+
+    '<div class="deskRow">'+button('deskIndex',t('下载 Word 目录','Save Word'),true)+button('deskCsv',t('导出 CSV','Save CSV'))+'</div><ul class="deskItems"></ul>'+
     '<div class="deskRow">'+button('deskUse',s.d.jurisdiction==='HK'?t('带入调停准备单','Use for conciliation'):t('带入申请草稿','Use in draft'))+button('deskClean',t('清空目录','Clear index'))+'</div></div>';
   const pick=byId('deskFiles'),list=node.querySelector('ul');
+  const total=document.createElement('span');total.id='deskFileTotal';total.className='pjPill local';
+  byId('deskTitle').after(total);
   function render(){
    list.replaceChildren();
-   text('deskCount',s.rows.length+t(' 份材料',' items'));pick.disabled=!!s.indexing;byId('deskIndexed').hidden=!s.rows.length;
+   text('deskCount',t('本机归类去重','Local index')+' · '+s.rows.length+' / 50 '+t('份','files'));
+   text('deskFileTotal',s.rows.length+t(' 份材料',' files'));pick.disabled=!!s.indexing;byId('deskIndexed').hidden=!s.rows.length;
    for(const id of ['deskCsv','deskIndex','deskUse','deskClean'])byId(id).disabled=!!s.indexing||!s.rows.length;
    s.rows.forEach((r,i)=>{
     const el=document.createElement('details'),li=document.createElement('li');
-    el.innerHTML='<summary><span></span><small></small></summary><small>'+esc(r.basis)+'</small>';
+    const category=r.category||classify(r.name+' '+r.source)[0];
+    el.innerHTML='<summary><i>'+String(i+1).padStart(2,'0')+'</i><span><span></span><small></small></span><em class="pjPill '+(/工资|工資|Pay|銀行|银行|Bank/.test(category)?'ok':/沟通|溝通|Correspond/.test(category)?'warn':'local')+'">'+esc(category)+'</em></summary><small>'+esc(r.basis)+'</small>';
     const title=()=>{
-     el.querySelector('summary span').textContent=(i+1)+'. '+r.name;
-     el.querySelector('summary small').textContent=(r.date||'—')+' · '+r.source;
+     el.querySelector('summary span span').textContent=r.name;
+     el.querySelector('summary small').textContent=r.purpose||[r.date,r.source].filter(Boolean).join(' · ');
     };
     title();
     for(const [key,label,len] of [['name',t('名称','Name'),240],['date',t('日期','Date'),32],['source',t('来源','Source'),120],['purpose',t('证明目的','Relevance'),220]]){
@@ -386,6 +409,7 @@ const taskDesk=(()=>{
     const remove=document.createElement('button');remove.textContent=t('移除此条','Remove item');
     remove.onclick=()=>{s.rows.splice(i,1);render()};el.append(remove);li.append(el);list.append(li);
    });
+   workbench.filters(list,s.rows);
    note(s.notice||'');
   }
   render();
@@ -433,7 +457,7 @@ const taskDesk=(()=>{
      const match=(f.name+' '+body).match(/(20\d{2})[-.年_/](1[0-2]|0?[1-9])[-.月_/](3[01]|[12]\d|0?[1-9])(?!\d)/);
      let date=match?match[1]+'-'+match[2].padStart(2,'0')+'-'+match[3].padStart(2,'0'):'';
      if(date&&new Date(date).toISOString().slice(0,10)!==date)date='';
-     s.rows.push({name:f.name.slice(0,240),id,date,source,purpose,basis,excerpt:body.slice(0,1200)});
+     s.rows.push({name:f.name.slice(0,240),id,date,category:source,source,purpose,basis,excerpt:body.slice(0,1200)});
     }
    }catch{skipped++;note(t('读取中断','Read interrupted'))}
    finally{
@@ -461,5 +485,10 @@ const taskDesk=(()=>{
    (a.legal_sources||[]).map(x=>'<p>'+link(x.url,x.title)+'<small>'+t('资料核对日','Checked')+' '+esc(x.checked)+'</small></p>').join('')+
    '<small>'+t('核对日期不代表施行日期，案例不等同于本案结论。','Check effective dates. Examples do not determine your outcome.')+'</small></details>';
  }
- return {open,clear,route,card,sources,table,save,tabNames,groups};
+ // An answer arriving in split view invalidates the open report until reviewed.
+ function refresh(d){
+  if(!modal.open||!ctx||ctx.d!==d||d.busy||active!=='project')return;
+  if(ctx.viewRevision!==[d.dossierVersion,d.messages.length].join('/'))select('project');
+ }
+ return {open,clear,route,card,sources,table,save,tabNames,groups,refresh};
 })();

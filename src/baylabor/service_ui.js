@@ -85,6 +85,15 @@ const services=(()=>{
   tools.results=()=>{
    byId('svcForm').hidden=true;area.hidden=false;
    tools.dock(zip,adjust);
+   if(downloads.childElementCount){
+    const links=node.querySelector('.relatedTools');
+    if(links){
+     for(const item of [...downloads.children]){
+      item.dataset.outputLink='';links.append(item);
+     }
+    }
+   }
+   node.querySelectorAll('[data-output-link]').forEach(b=>b.hidden=false);
    node.closest('.deskPage').scrollTop=0;
    byId('svcTabResults').focus({preventScroll:true});
   };
@@ -128,22 +137,22 @@ const services=(()=>{
    html+=fold(t('外部检索（选填）','Optional external search'),'<small>'+t('勾选后仅发送','Share only ')+(k==='employer'?t('单位登记全称和地区','the registered name and area'):t('地区和预设主题词','region and preset terms'))+t('，可能消耗服务额度。仅采纳官方域名的标题链接。',' with selected providers. Usage may count. Only official links are shown.')+'</small><div id="svcEngine"></div>');
   }
   node.innerHTML='<div id="svcForm">'+html+'<small class="svcNote">'+t('生成时提交以上内容至本站。文书为中文草稿，请核对后使用。','Submit these details to this service to prepare drafts in Chinese. Check before use.')+'</small><div class="deskRow">'+button('svcRun',t('生成并预览','Generate preview'),true)+
-   (k==='pay'?button('svcLetter',names().letter):'')+'</div></div><div id="svcResult" hidden></div>';
+   '</div></div><div id="svcResult" hidden></div>';
   const run=byId('svcRun'),form=byId('svcForm'),area=byId('svcResult');
-  const shortcut=byId('svcLetter');
   const back=document.createElement('button');
   back.type='button';back.id='svcResume';back.textContent=t('返回结果','View results');
   back.onclick=()=>tools.results?.();
   tools.inputs=canReturn=>{
    form.hidden=false;area.hidden=true;
-   tools.dock(run,canReturn?back:shortcut);
+   node.querySelectorAll('[data-output-link]').forEach(b=>b.hidden=true);
+   tools.dock(run,canReturn?back:null);
    node.closest('.deskPage').scrollTop=0;
    if(canReturn)form.querySelector('[data-svc],button')?.focus({preventScroll:true});
   };
   tools.inputs(false);
   if(byId('svcEngine'))mountEngines(tools.engines);
   if(byId('svcEvidence'))byId('svcEvidence').onclick=()=>select('files');
-  if(shortcut)shortcut.onclick=()=>select('letter');
+
   if(byId('svcStd'))byId('svcStd').checked=!!values.standard;
   node.querySelectorAll('[data-svc]').forEach(el=>{
    if(Object.hasOwn(values,el.dataset.svc))el.value=values[el.dataset.svc];
@@ -157,9 +166,11 @@ const services=(()=>{
    if(byId('svcStd'))values.standard=byId('svcStd').checked;
    if(tools.results){
     tools.results=null;area.replaceChildren();back.remove();
-    if(shortcut)tools.dock(run,shortcut);
+    node.querySelectorAll('[data-output-link]').forEach(b=>b.remove());
+    tools.dock(run);
    }
   };
+  if(k==='pay')monthlyPay(byId('svc-rows'),hk,t);
   form.oninput=sync;
   byId('svcRun').onclick=async e=>{
    sync();
@@ -167,6 +178,7 @@ const services=(()=>{
    const payload={region:d.jurisdiction,city:d.city||'',kind:k,lang:currentLang};
    if(['pay','letter','bundle'].includes(k)){
     if(d.dossier_id&&d.dossierVersion){payload.dossier_id=d.dossier_id;payload.version=d.dossierVersion}
+    if(k==='pay'&&byId('svc-rows').value.includes('—'))return note(t('请补全月份、金额并检查数字格式。','Complete the month and check your figures.'));
     payload.standard=!!values.standard;
     if(k!=='pay')payload.summary=values.facts||'';
     payload.wages=[];
