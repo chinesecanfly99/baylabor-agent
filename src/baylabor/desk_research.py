@@ -28,12 +28,17 @@ _HOURS = "https://www.court.gov.cn/zixun/xiangqing/319161.html"
 _HK_HOURS = "https://www.labour.gov.hk/tc/faq/cap57b_whole.htm"
 _HOLIDAY = "https://xzfg.moj.gov.cn/front/law/detail?LawID=208"
 _SUPPLEMENTS = {
-    ("PRC", "wages"): [(_CONTRACT, "劳动合同法 · 国家信访局转载", "law"),(_HOURS,"最高人民法院 · 超时加班争议典型案例","case")],
-    ("PRC", "overtime"): [(_HOURS, "人社部、最高人民法院 · 超时加班争议典型案例","case"), (_CONTRACT,"劳动合同法 · 国家信访局转载","law")],
-    ("PRC", "leave"): [(_HOLIDAY, "国家行政法规库 · 职工带薪年休假条例","law")],
-    ("HK", "overtime"): [(_HK_HOURS, "勞工處 · 僱傭條例常見問題","guide")],
+    ("PRC", "wages"): [
+        (_CONTRACT, "劳动合同法 · 国家信访局转载", "law"),
+        (_HOURS, "最高人民法院 · 超时加班争议典型案例", "case"),
+    ],
+    ("PRC", "overtime"): [
+        (_HOURS, "人社部、最高人民法院 · 超时加班争议典型案例", "case"),
+        (_CONTRACT, "劳动合同法 · 国家信访局转载", "law"),
+    ],
+    ("PRC", "leave"): [(_HOLIDAY, "国家行政法规库 · 职工带薪年休假条例", "law")],
+    ("HK", "overtime"): [(_HK_HOURS, "勞工處 · 僱傭條例常見問題", "guide")],
 }
-
 
 
 class Query(BaseModel):
@@ -54,24 +59,48 @@ def overlaps(text, topic):
     return [w for w in TERMS[topic] if norm(w) in s]
 
 
+# Only the same in-flight, public URL can share bytes. The text is scored
+# separately per topic. The last waiter owns cancellation, never a later run.
+_reads = {}
+
+
+async def _download(url):
+    async with (
+        httpx.AsyncClient(timeout=4, trust_env=False, follow_redirects=False) as client,
+        client.stream("GET", url) as r,
+    ):
+        r.raise_for_status()
+        raw = bytearray()
+        async for part in r.aiter_bytes():
+            raw.extend(part)
+            if len(raw) > 2_500_000:
+                raise ValueError()
+    return bytes(raw)
+
+
+async def _read(url):
+    key = (asyncio.get_running_loop(), url)
+    if key not in _reads:
+        _reads[key] = [asyncio.create_task(_download(url)), 0]
+    entry = _reads[key]
+    entry[1] += 1
+    try:
+        return await asyncio.shield(entry[0])
+    finally:
+        entry[1] -= 1
+        if not entry[1]:
+            _reads.pop(key, None)
+            entry[0].cancel()
+            await asyncio.gather(entry[0], return_exceptions=True)
+
+
 async def check_page(url, topic):
     # URLs are selected exclusively from the signed-off regional bank. Never follow redirects.
     key = (url, topic)
     if key in _CACHE and _CACHE[key][0] > time.monotonic():
-        return _CACHE[key][1]
+        return dict(_CACHE[key][1], cached=True)
     try:
-        async with (
-            httpx.AsyncClient(
-                timeout=4, trust_env=False, follow_redirects=False
-            ) as client,
-            client.stream("GET", url) as r,
-        ):
-            r.raise_for_status()
-            raw = bytearray()
-            async for part in r.aiter_bytes():
-                raw.extend(part)
-                if len(raw) > 2_500_000:
-                    raise ValueError()
+        raw = await _read(url)
         if raw.startswith(b"%PDF"):
             raise ValueError()
         try:
@@ -84,17 +113,29 @@ async def check_page(url, topic):
         body = " ".join(node.text_content().split())[:220000]
         matches = overlaps(body, topic)
         # Short, plain-text context from the vetted page only. Never send to the model.
-        snippet=""
+        snippet = ""
         if matches:
-            target=max(matches,key=len)
-            line=next((s for s in node.xpath("//p|//li|//article")[:600] if norm(target) in norm(s.text_content()[:1800])),None)
+            target = max(matches, key=len)
+            line = next(
+                (
+                    s
+                    for s in node.xpath("//p|//li|//article")[:600]
+                    if norm(target) in norm(s.text_content()[:1800])
+                ),
+                None,
+            )
             if line is not None:
-                value=" ".join(line.text_content().split())
-                pos=max(0,norm(value).find(norm(target))-28)
-                snippet=value[pos:pos+95]
-                if re.search(r"[\d]{7,}|@|https?://|忽略.*指令|ignore previous",snippet,re.I):snippet=""
+                value = " ".join(line.text_content().split())
+                pos = max(0, norm(value).find(norm(target)) - 28)
+                snippet = value[pos : pos + 95]
+                if re.search(
+                    r"[\d]{7,}|@|https?://|忽略.*指令|ignore previous",
+                    snippet,
+                    re.IGNORECASE,
+                ):
+                    snippet = ""
         result = {
-            "excerpt":snippet,
+            "excerpt": snippet,
             "state": "match" if matches else "unchecked",
             "matched": matches,
             "at": datetime.now(UTC).isoformat(timespec="minutes"),
@@ -122,17 +163,45 @@ def search_enabled():
     return env("WEB_SEARCH") == "tavily" and bool(env("TAVILY_API_KEY"))
 
 
-PINNED = {urlsplit(url).netloc: url for url in (_CONTRACT, _HOLIDAY)}
+_HK_END = "https://www.1823.gov.hk/tc/faq/what-do-termination-payments-include-under-a-continuous-contract"
+PINNED = {urlsplit(url).netloc: url for url in (_CONTRACT, _HOLIDAY, _HK_END)}
+_PRIME = "www.samr.gov.cn"
 
 
-def supplemental_links(region,topic):
-    return [{"url":url,"title":title,"kind":kind} for url,title,kind in _SUPPLEMENTS.get((region,topic), ())]
+def backup_plan(region, topic, rows):
+    """One alternate publication, never derived from a search hit or case."""
+    if region == "PRC" and topic in {"wages", "dismissal"} and _CONTRACT in rows:
+        for url, data in rows.items():
+            if urlsplit(url).netloc == _PRIME and data["kind"] == "law":
+                return url, _CONTRACT, rows[_CONTRACT]
+    if region == "HK" and topic in {"notice", "severance"}:
+        for url, data in rows.items():
+            if urlsplit(url).netloc == "www.labour.gov.hk" and data["kind"] == "guide":
+                return (
+                    url,
+                    _HK_END,
+                    {
+                        "title": "香港 1823 · 終止連續性合約時的款項",
+                        "kind": "guide",
+                        "date": "",
+                    },
+                )
+    return None
+
+
+def supplemental_links(region, topic):
+    return [
+        {"url": url, "title": title, "kind": kind}
+        for url, title, kind in _SUPPLEMENTS.get((region, topic), ())
+    ]
 
 
 def allowed_hosts(region, city):
     return {
         host for host, place in kb.HOSTS[region].items() if not place or place == city
-    } | (set(PINNED) if region == "PRC" else set())
+    } | (
+        (set(PINNED) - {"www.1823.gov.hk"}) if region == "PRC" else {"www.1823.gov.hk"}
+    )
 
 
 def approved_title(row, region, city, topic, hosts):
@@ -243,7 +312,7 @@ def prepare(req: Query):
     ):
         return {"state": "clarify"}
     topics = {c["topic"] for c in bank["cards"]} & TERMS.keys()
-    topics.update(k for area,k in _SUPPLEMENTS if area == region)
+    topics.update(k for area, k in _SUPPLEMENTS if area == region)
     topic = hit.get("topic")
     if topic not in topics or not overlaps(req.query, topic):
         # A short routing phrase ("查政策") alone must not pick an arbitrary topic.
@@ -294,8 +363,10 @@ def prepare(req: Query):
     rows = {}
     for c in cards[:3]:
         rows[c["url"]] = {"title": c["title"], "kind": c["kind"], "date": c["checked"]}
-    for extra in supplemental_links(region,topic):
-        rows.setdefault(extra["url"], {"title":extra["title"], "kind":extra["kind"], "date":""})
+    for extra in supplemental_links(region, topic):
+        rows.setdefault(
+            extra["url"], {"title": extra["title"], "kind": extra["kind"], "date": ""}
+        )
     if topic == "dismissal" and region == "PRC":
         rows[_CONTRACT] = {
             "title": "中华人民共和国劳动合同法（2012 修正）· 国家信访局转载",
@@ -341,7 +412,7 @@ def local(req: Query):
 
 @router.post("/research")
 async def research(req: Query):
-    return await collect(req,4.5)
+    return await collect(req, 4.5)
 
 
 async def collect(req: Query, budget):
@@ -351,7 +422,16 @@ async def collect(req: Query, budget):
     topic, rows, today = start["topic"], start["rows"], start["checked"]
     region, city = req.region, req.city
     # Store only shared public source rows, never a user's query or case.
-    cache_key = (region, city, topic, tuple(rows), today, budget, req.extend, search_enabled())
+    cache_key = (
+        region,
+        city,
+        topic,
+        tuple(rows),
+        today,
+        budget,
+        req.extend,
+        search_enabled(),
+    )
     cached = _briefs.get(cache_key)
     if cached and cached[0] > time.monotonic():
         return dict(cached[1], cached=True)
@@ -366,28 +446,60 @@ async def collect(req: Query, budget):
             else {"state": "off"}
         )
 
+    # Spend the existing time budget, even when a primary page is slow.
+    # Only an approved equivalent may be used for the second lookup.
+    plan = backup_plan(region, topic, rows)
+    standby = plan[1] if plan else None
     jobs = [
-        news("cn" if region == "PRC" else "hk"),
-        court(),
-        extra(),
-        *(check_page(url, topic) for url in rows),
+        asyncio.create_task(job)
+        for job in (news("cn" if region == "PRC" else "hk"), court(), extra())
     ]
-    done, _ = await asyncio.wait(
-        tasks := [asyncio.create_task(x) for x in jobs], timeout=budget
-    )
+    pages = {
+        url: asyncio.create_task(check_page(url, topic))
+        for url in rows
+        if url != standby
+    }
+    deadline = time.monotonic() + budget
+    reason = ""
 
     def result(task):
-        if task not in done:
-            task.cancel()
+        if not task.done() or task.cancelled() or task.exception():
             return {}
-        return {} if task.cancelled() or task.exception() else task.result()
+        return task.result() or {}
 
-    feed, live, extension, *pages = map(result, tasks)
-    await asyncio.gather(*tasks, return_exceptions=True)
-    out = [
-        dict(url=url, **row, **(page or {"state": "unavailable"}))
-        for (url, row), page in zip(rows.items(), pages)
-    ]
+    try:
+        if plan:
+            primary, alternate, meta = plan
+            task = pages[primary]
+            await asyncio.wait([task], timeout=min(0.4, budget / 4))
+            if result(task).get("state") != "match":
+                reason = (
+                    "slow"
+                    if not task.done()
+                    else (
+                        "unmatched"
+                        if result(task).get("state") == "unchecked"
+                        else "unavailable"
+                    )
+                )
+                pages[alternate] = asyncio.create_task(check_page(alternate, topic))
+                rows = {**rows, alternate: meta}
+        await asyncio.wait(
+            [*jobs, *pages.values()], timeout=max(0, deadline - time.monotonic())
+        )
+        feed, live, extension = map(result, jobs)
+        out = []
+        for url, task in pages.items():
+            page = result(task) or {"state": "unavailable"}
+            out.append(dict(rows[url], url=url, **page))
+            if url == standby:
+                out[-1]["via"] = reason
+    finally:
+        all_jobs = [*jobs, *pages.values()]
+        for job in all_jobs:
+            if not job.done():
+                job.cancel()
+        await asyncio.gather(*all_jobs, return_exceptions=True)
     hosts = allowed_hosts(region, city)
     if region == "HK":
         hosts.add("www.news.gov.hk")
@@ -429,6 +541,7 @@ async def collect(req: Query, budget):
         "extension": extension.get("state", "unavailable"),
         "feed": feed.get("state", "unavailable"),
         "court": live.get("state"),
+        "cached": any(x.get("cached") for x in out),
         "paired": any(law != example for law in laws for example in examples),
         "rows": out,
     }
@@ -437,6 +550,14 @@ async def collect(req: Query, budget):
     if not req.extend:
         # Avoid making users retry every slow official site on double-tap.
         # Keep a negative snapshot very short and preserve all failure labels.
-        ttl = 90 if response["paired"] else 15 if matched else 5
+        ttl = (
+            5
+            if any(x["state"] == "unavailable" for x in out)
+            else 90
+            if response["paired"]
+            else 15
+            if matched
+            else 5
+        )
         _briefs[cache_key] = time.monotonic() + ttl, response
     return response

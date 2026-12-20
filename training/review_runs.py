@@ -13,6 +13,7 @@ TOOLS = {
     "payment_letter",
     "office_directory",
     "independent_review",
+    "compare_replies",
 }
 TOPICS = {
     "dismissal",
@@ -35,6 +36,7 @@ STATES = {
     "ok",
     "review",
     "failed",
+    "partial",
     "fallback",
     "multi",
     "match",
@@ -60,7 +62,7 @@ def validate(data):
     ):
         return False
     steps = data["steps"]
-    if not isinstance(steps, list) or not 1 <= len(steps) <= 10:
+    if not isinstance(steps, list) or not 1 <= len(steps) <= 12:
         return False
     for row in steps:
         if not isinstance(row, dict) or set(row) != {"name", "state", "ms"}:
@@ -97,7 +99,7 @@ def aggregate(paths):
         for row in data["steps"]:
             name, state = row["name"], row["state"]
             times[name].append(row["ms"])
-            if state in ("failed", "fallback", "empty", "title"):
+            if state in ("failed", "fallback", "empty", "title", "partial"):
                 issues[name + " / " + state] += 1
             if state == "review":
                 counts["needs_review"] += 1

@@ -172,6 +172,7 @@ def excel(sheets):
                         "材料",
                         "来源",
                         "计算说明",
+                        "原文链接",
                         "依据",
                         "拟证明事项",
                         "职位",
@@ -182,7 +183,7 @@ def excel(sheets):
                 )
             sheet.write_row(0, 0, rows[0], head)
             for i, row in enumerate(rows[1:], 1):
-                sheet.set_row(i, 48)
+                sheet.set_row(i, 91 if title=='来源核查' else 48)
                 for j, val in enumerate(row):
                     if isinstance(val, (int, float)):
                         sheet.write_number(i, j, val, num)

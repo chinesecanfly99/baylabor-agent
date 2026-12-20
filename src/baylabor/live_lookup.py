@@ -16,7 +16,7 @@ from .desk_topics import TERMS
 from .worker_mcp import Lookup
 
 server = MCPServer("BayLabor-Current-Sources")
-_pending = set()
+_pending = {}
 _cache = {}
 
 
@@ -92,9 +92,22 @@ async def live_public_sources(scope: Lookup, exa: bool = False) -> dict[str, Any
     key = (region, city, topic, exa)
     if key in _cache and _cache[key][0] > time.monotonic():
         return {**_cache[key][1], "cached": True}
-    if key in _pending or len(_pending) >= 6:
+    # Same public lookup, same event loop. Waiters hold neither case data
+    # nor the leader's task, so cancelling one cannot interrupt the owner.
+    marker = (asyncio.get_running_loop(), key)
+    waiting = _pending.get(marker)
+    if waiting is not None:
+        try:
+            async with asyncio.timeout(5.5 if exa else 3.2):
+                await waiting.wait()
+        except TimeoutError:
+            return dict(out, state="busy")
+        if key in _cache and _cache[key][0] > time.monotonic():
+            return {**_cache[key][1], "cached": True}
         return dict(out, state="busy")
-    _pending.add(key)
+    if len(_pending) >= 6:
+        return dict(out, state="busy")
+    _pending[marker] = asyncio.Event()
     try:
 
         async def pages():
@@ -131,6 +144,24 @@ async def live_public_sources(scope: Lookup, exa: bool = False) -> dict[str, Any
             and data.get("topic") == topic
         ):
             out.update(
+                # Keep unavailable pages separate from claims and model input.
+                checks=[
+                    {
+                        k: row[k]
+                        for k in (
+                            "title",
+                            "url",
+                            "kind",
+                            "state",
+                            "at",
+                            "via",
+                            "excerpt",
+                        )
+                        if k in row
+                    }
+                    for row in data.get("rows", [])[:9]
+                    if row.get("state") in ("unavailable", "unchecked", "match")
+                ],
                 failed=sum(
                     x.get("state") == "unavailable" for x in data.get("rows", [])
                 ),
@@ -174,10 +205,13 @@ async def live_public_sources(scope: Lookup, exa: bool = False) -> dict[str, Any
         )
         if len(_cache) > 200:
             _cache.clear()
-        _cache[key] = (time.monotonic() + (60 if out["items"] else 10), out)
+        _cache[key] = (
+            time.monotonic() + (60 if out["items"] and not out.get("failed") else 10),
+            out,
+        )
         return out
     finally:
-        _pending.discard(key)
+        _pending.pop(marker).set()
 
 
 async def fetch(scope, exa):

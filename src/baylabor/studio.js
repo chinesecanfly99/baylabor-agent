@@ -147,6 +147,33 @@ const studio=(()=>{
    area.append(btn);
   }
  }
+ function sourceReview(branches,fields,names,t){
+  if(!branches.length)return '';
+  const kinds={law:t('法规','Law'),guide:t('官方指引','Guidance'),case:t('案例','Case'),example:t('案例线索','Case lead'),award:t('裁决','Decision'),headline:t('动态','News'),other:t('其他','Other')};
+  const states={match:t('正文命中','Text match'),title:t('仅标题','Title only'),library:t('索引','Index'),unavailable:t('未能读取','Unavailable'),unchecked:t('未找到关键词','No match')};
+  const via={slow:t('原站较慢','Slow response'),unmatched:t('原站未命中','No match'),unavailable:t('原站未读到','Page unavailable')};
+  const advice={
+   paired:t('法规或指引与案例来自不同站点。请比对适用日期和双方的关键事实。','Different sites supplied rules and examples. Check dates and facts.'),
+   rule:t('有法规或指引，尚无跨站案例对照。先核对适用日期和条件。','Rules found without a separate case source. Verify dates and conditions.'),
+   example:t('案例只能提供线索。请先补查法规或指引。','Cases are leads. Check the governing text first.'),
+   none:t('暂未读到相关正文。请到主管部门官网核对。','No verified text. Consult the relevant authority.'),
+   local:t('本次只查索引。可打开原文，或勾选联网后重新执行。','Index only. Open the source or enable online checks and rerun.')
+  };
+  const partial=branches.filter(x=>x.failed).length;
+  const summary=t('依据核查','Source review')+' · '+branches.length+t(' 个主题',' topics')+(partial?t(' · 部分未读到',' · incomplete'):'');
+  const list=branches.map(x=>{
+   const a=x.audit||{};
+   const heading=fields[x.topic]+' · '+names[x.state]+(x.cached?t(' · 含缓存',' · includes cached results'):'');
+   const stats=x.online&&x.audit?'<small>'+t('法规与指引 ','Rules ')+a.rules+t(' · 案例 ',' · Cases ')+a.examples+
+     (a.alternate?t(' · 补查命中 ',' · Backup matches ')+a.recovered+'/'+a.alternate:'')+
+     (a.missed?t(' · 未读到或未命中 ',' · Missing or unmatched ')+a.missed:'')+'</small>':'';
+   const rows=x.rows.map(y=>'<div class="deskRef"><small>'+esc([kinds[y.kind],states[y.state],y.via?via[y.via]+t('，已补查',' · backup'):'',y.at].filter(Boolean).join(' · '))+'</small>'+
+     '<a rel="noopener noreferrer" target="_blank" href="'+esc(y.url)+'">'+esc(y.title)+' ↗</a>'+(y.excerpt?'<p>'+esc(y.excerpt)+'</p>':'')+'</div>').join('');
+   return '<section class="pjSource"><b>'+esc(heading)+'</b>'+stats+'<p>'+esc(advice[a.level]||t('请核对原文。','Check the original.'))+'</p>'+
+     (rows?fold(t('查看原文与访问记录','Sources and lookup status')+' · '+x.rows.length,rows):'')+'</section>';
+  }).join('');
+  return '<div id="pjSources">'+fold(summary,list+'<small>'+t('命中关键词不代表适用。可下载核对明细中的「来源核查」表。','A match does not establish applicability. See the sources sheet in the workbook.')+'</small>')+'</div>';
+ }
  function show(tools,w,fields){
   const {s,d,t,button,box,save,select,node}=tools,area=byId('pjResults'),r=w.result;
   area.replaceChildren();
@@ -160,9 +187,7 @@ const studio=(()=>{
   const proposal=r.reports.find(x=>x.sheets['方案试算']);
   const last=w.previous,months=r.reports.find(x=>x.sheets['月度工资'])?.summary;
   const names={multi:t('多站正文','Several sites'),match:t('单站正文','One site'),title:t('仅标题','Titles only'),library:t('本地索引','Local index'),empty:t('待核实','No source')};
-  const sources=r.branches.map(x=>fold(fields[x.topic]+' · '+names[x.state]+(x.cached?t(' · 缓存',' · cached'):'')+(x.failed?t(' · 查询不全',' · partial'):''),
-   '<small>'+t('关键词命中不代表适用于本案。','Keyword matches do not establish applicability.')+'</small>'+
-   x.rows.map(y=>'<div class="deskRef"><small>'+esc(({title:t('标题','Title'),library:t('索引','Index'),match:t('正文','Text')})[y.state])+' · '+esc(y.at)+'</small><a rel="noopener noreferrer" target="_blank" href="'+esc(y.url)+'">'+esc(y.title)+' ↗</a><p>'+esc(y.excerpt)+'</p></div>').join(''))).join('');
+  const sources=sourceReview(r.branches,fields,names,t);
   const trace=r.steps.map(x=>({name:x.name,state:x.state,ms:x.ms||0}));
   const updates=[];
   for(const branch of r.branches){
@@ -216,6 +241,13 @@ const studio=(()=>{
   byId('pjZip').onclick=()=>save(new Blob([unpack(r.zip)],{type:'application/zip'}),'BayLabor-work.zip');
   byId('pjTrace').onclick=()=>save(new Blob([JSON.stringify({schema:1,mode:r.mode,elapsed_ms:r.elapsed_ms,steps:trace})],{type:'application/json'}),'BayLabor-timings.json');
   byId('pjNext').onclick=()=>select(r.gaps.some(x=>/目录|材料|原件|日期与|不同记录/.test(x))?'files':r.branches.some(x=>x.failed||!['multi','match'].includes(x.state))?'research':r.reports.some(x=>x.title.includes('催付'))?'letter':'reply');
+  if(!review.correspondence&&!r.gaps.some(x=>/目录|材料|原件|日期与|不同记录/.test(x))&&r.branches.some(x=>x.online&&(x.failed||['example','none'].includes(x.audit?.level)))){
+   byId('pjNext').textContent=t('核对来源','Review sources');
+   byId('pjNext').onclick=()=>{
+    const panel=byId('pjSources').querySelector('details');
+    panel.open=true;panel.querySelector('summary').focus();panel.scrollIntoView({block:'start'});
+   };
+  }
   if(review.correspondence)byId('pjNext').onclick=()=>{
    if(w.prior&&!confirm(t('把本次回信移到前信栏，替换更早一封？','Move the latest reply to the previous field, replacing the older one?')))return;
    w.prior=w.incoming;w.incoming='';w.dirty=true;select('project');byId('pjIncoming').focus();
@@ -296,7 +328,7 @@ const studio=(()=>{
    if(w.incoming.trim())parts.push(t('对照回信','Check replies'));
    if(w.months.trim())parts.push(t('对账与催付函','Pay and letter'));
    if(!hk&&w.terms.some(Boolean))parts.push(t('报价试算','Scenarios'));
-   if(w.topics.length)parts.push(w.topics.length+t(' 项依据',' topics'));
+   if(w.topics.length)parts.push(w.topics.length+(checked('pjOnline')?t(' 项官网核查 · 按需补查',' online topics · fallback if needed'):t(' 项本地索引',' local topics')));
    if(checked('pjApplication'))parts.push(t('申请草稿','Application'));
    parts.push(t('复核与打包','Review and export'));
    byId('pjOutline').innerHTML=parts.map(x=>'<span>'+esc(x)+'</span>').join('<i aria-hidden="true">→</i>');

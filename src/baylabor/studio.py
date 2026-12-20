@@ -15,10 +15,11 @@ from . import (
     live_lookup,
     reply_review,
     service_mcp,
+    source_audit,
     worker_mcp,
 )
 from .desk_topics import TERMS, TOPICS
-from .service_reports import Entry, Request, Sheet, block, link, report
+from .service_reports import Entry, Request, Sheet, block, report
 
 
 class Project(worker_mcp.Area):
@@ -99,6 +100,11 @@ def elapsed(start):
 def approved(row, scope):
     try:
         target = urlsplit(row.get("url", ""))
+        if target.netloc == "www.1823.gov.hk" and scope.topic not in {
+            "notice",
+            "severance",
+        }:
+            return False
         return (
             target.scheme == "https"
             and (
@@ -109,7 +115,10 @@ def approved(row, scope):
                     and row.get("state") == "title"
                 )
             )
-            and not re.search(r"[\s\\]", row["url"])
+            and len(row["url"]) <= 512
+            and not re.search(
+                r"[\s\\<>\x00-\x1f\u202a-\u202e\u2066-\u2069]", row["url"]
+            )
             and desk_research.PINNED.get(target.netloc, row["url"]) == row["url"]
             and isinstance(row.get("title"), str)
             and bool(row.get("title"))
@@ -161,33 +170,51 @@ async def source(scope, online):
     ):
         data = {}
     rows = {}
+    # Use one row per URL. A failed fetch must not be masked by a cached
+    # library link. Titles can never be promoted to page excerpts.
+    order = {"library": 0, "title": 1, "unavailable": 2, "unchecked": 2, "match": 3}
+
+    def merge(x, state):
+        if state not in order or not approved(x, scope):
+            return
+        url = x["url"]
+        if url in rows and order[rows[url]["state"]] >= order[state]:
+            return
+        via = x.get("via", "")
+        kind = x.get("kind", "")
+        excerpt = x.get("excerpt")
+        rows[url] = {
+            "title": x["title"][:160],
+            "url": url,
+            "kind": kind if kind in source_audit.KINDS else "other",
+            "state": state,
+            "via": via
+            if via in source_audit.REASONS and state not in ("library", "title")
+            else "",
+            "at": str(
+                x.get("at")
+                or (x.get("checked") if state == "library" else data.get("at"))
+                or ""
+            )[:35],
+            "excerpt": excerpt[:200]
+            if state == "match" and isinstance(excerpt, str)
+            else "",
+        }
+
+    for x in data.get("checks", []):
+        if isinstance(x, dict) and x.get("state") in (
+            "unavailable",
+            "unchecked",
+            "match",
+        ):
+            merge(x, x["state"])
     for x in data.get("items", []):
-        if approved(x, scope) and x.get("state") in ("match", "title"):
-            url = x["url"]
-            if url in rows and rows[url]["state"] == "match":
-                continue
-            rows[url] = {
-                "title": x["title"][:160],
-                "url": url,
-                "state": x["state"],
-                "at": x.get("at") or data.get("at", ""),
-                "excerpt": (x.get("excerpt") or "")[:200]
-                if x["state"] == "match"
-                else "",
-            }
+        if isinstance(x, dict) and x.get("state") in ("match", "title"):
+            merge(x, x["state"])
     for x in local or []:
-        if approved(x, scope):
-            rows.setdefault(
-                x["url"],
-                {
-                    "title": x["title"],
-                    "url": x["url"],
-                    "state": "library",
-                    "at": x.get("checked", ""),
-                    "excerpt": "",
-                },
-            )
-    entries = list(rows.values())[:10]
+        merge(x, "library")
+    entries = sorted(rows.values(), key=lambda x: -order[x["state"]])[:16]
+    audit = source_audit.classify(entries, online)
     sites = {urlsplit(x["url"]).netloc for x in entries if x["state"] == "match"}
     state = (
         "multi"
@@ -197,13 +224,14 @@ async def source(scope, online):
         else "title"
         if any(x["state"] == "title" for x in entries)
         else "library"
-        if entries
+        if any(x["state"] == "library" for x in entries)
         else "empty"
     )
     return {
         "topic": scope.topic,
         "state": state,
         "rows": entries,
+        "audit": audit,
         "ms": elapsed(start),
         "cached": bool(data.get("cached")),
         "online": online,
@@ -212,6 +240,7 @@ async def source(scope, online):
         and (
             data.get("state") in (None, "unavailable", "busy")
             or bool(data.get("failed"))
+            or any(x["state"] == "unavailable" for x in entries)
         ),
     }
 
@@ -337,35 +366,21 @@ async def review(p, task, reports, log, branches):
             status += " · 部分查询未完成"
         if branch["cached"]:
             status += " · 缓存"
-        if branch["state"] not in ("multi", "match") or branch["failed"]:
-            gaps.append(f"{label} · {status}，按事发日期向主管机构核对适用版本。")
-        block(
-            refs,
-            label + " · " + status,
-            *[
-                " · ".join(
-                    filter(
-                        None,
-                        [
-                            {"title": "标题", "match": "正文", "library": "本地索引"}[
-                                x["state"]
-                            ],
-                            x["at"],
-                            x["title"],
-                            x["excerpt"],
-                        ],
-                    )
-                )
-                for x in branch["rows"]
-            ],
-        )
-        for x in branch["rows"]:
-            link(refs, x["title"], x["url"])
-        log.append(
-            dict(
-                name="sources/" + branch["topic"],
-                **{k: branch[k] for k in ("state", "cached", "ms")},
+        level = branch["audit"]["level"]
+        if level in {"none", "local", "example"} or branch["failed"]:
+            gaps.append(
+                f"{label} · {source_audit.ACTIONS[level]}"
+                if level == "local"
+                else f"{label} · {status}。{source_audit.ACTIONS[level]}"
             )
+        source_audit.include(refs, label, branch, status)
+        log.append(
+            {
+                "name": "sources/" + branch["topic"],
+                "state": "partial" if branch["failed"] else branch["state"],
+                "cached": branch["cached"],
+                "ms": branch["ms"],
+            }
         )
     out = report("办事复核单", p.goal)
     block(out, "本人提供 · 尚待对照原件", p.facts or "尚未单列事实。")

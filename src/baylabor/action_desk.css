@@ -144,3 +144,10 @@
 #taskDesk .pjLetter{white-space:pre-wrap;line-height:1.7}
 #taskDesk #pjCorrespondence input[type=date]{width:100%;min-width:0}
 #taskDesk #pjCorrespondence .deskRow label{flex:1 1 150px;min-width:0}
+
+#taskDesk #pjSources{scroll-margin-top:88px;overflow-wrap:anywhere}
+#taskDesk .pjSource{background:#f3f7fc;padding:14px 16px 4px;border-radius:16px;margin:0 0 10px;color:#203a58;line-height:1.6}
+#taskDesk .pjSource b,#taskDesk .pjSource small,#taskDesk .pjSource a{display:block}
+#taskDesk .pjSource p{margin:6px 0 10px}
+#taskDesk .pjSource .deskRef:last-child{border-bottom:none}
+#taskDesk .pjStudio .pjSource summary{padding:9px 0}

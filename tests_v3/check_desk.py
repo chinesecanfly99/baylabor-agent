@@ -195,6 +195,19 @@ def main():
             p.wait_for_selector("#pjZip")
             assert "2,000.00" in p.inner_text("#pjResults")
             screen("review")
+            p.click("#pjSources > details > summary")
+            assert "只查索引" in p.inner_text("#pjSources")
+            p.locator("#pjSources .pjSource summary").first.click()
+            assert (
+                p.locator("#pjSources a")
+                .first.get_attribute("href")
+                .startswith("https://")
+            )
+            assert p.evaluate(
+                "document.querySelector('#taskDesk').scrollWidth<=document.querySelector('#taskDesk').clientWidth+2"
+            )
+            screen("sources")
+            p.click("#pjSources > details > summary")
             assert download("#pjZip", "work.zip").startswith(b"PK")
             p.locator("#edText").evaluate("e=>e.closest('details').open=true")
             p.fill("#edText", "请书面列明工资差额。")
