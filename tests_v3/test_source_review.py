@@ -294,3 +294,57 @@ def test_wrong_passage_and_clock(isolated, monkeypatch):
     assert source_audit.checked_at("2026-12-20T05:53+00:00") == "2026-12-20 13:53 UTC+8"
     assert source_audit.checked_at("2026-12-20") == "2026-12-20"
     assert not source_audit.checked_at("invalid")
+
+
+@pytest.mark.parametrize(
+    "region,city,topic",
+    [("HK", "", "severance"), ("PRC", "深圳", "dismissal"), ("PRC", "杭州", "wages")],
+)
+@pytest.mark.parametrize("timeout", [True, False])
+def test_scoped_source_refresh(isolated, monkeypatch, region, city, topic, timeout):
+    from baylabor import service_api
+
+    calls = []
+    monkeypatch.setattr(service_api, "_recent_reads", {})
+
+    async def page(url, kind, *, refresh):
+        calls.append((url, kind, refresh))
+        if timeout:
+            raise TimeoutError("internal info")
+        return {"state": "match", "excerpt": "同一来源"}
+
+    monkeypatch.setattr(desk, "check_page", page)
+    url = desk._HK_END if region == "HK" else desk._CONTRACT
+    code = source_audit.page_id(url)
+    payload = {"region": region, "city": city, "topic": topic, "ids": [code]}
+    endpoint = "/api/v3/worker/desk/recheck"
+    case_url = "https://www.court.gov.cn/shenpan/xiangqing/364641.html"
+    other = desk._CONTRACT if region == "HK" else desk._HK_END
+    with TestClient(app) as client:
+        for extra in (
+            {"ids": []},
+            {"ids": [code, code]},
+            {"url": url},
+            {"facts": "sensitive"},
+            {"ids": ["hello"]},
+            {"ids": ["0" * 20]},
+            {"ids": [source_audit.page_id(other)]},
+            {"ids": [source_audit.page_id(case_url)]},
+            {"region": "HK", "city": "深圳"},
+        ):
+            assert client.post(endpoint, json={**payload, **extra}).status_code in (
+                409,
+                422,
+            )
+        assert not calls
+        res = client.post(endpoint, json=payload)
+        assert res.status_code == 200, res.text[:120]
+        body = res.json()
+        assert len(body["rows"]) == 1
+        row = body["rows"][0]
+        assert row["id"] == code and row["url"] == url
+        assert row["state"] == ("unavailable" if timeout else "match")
+        assert row["excerpt"] == ("" if timeout else "同一来源")
+        assert base64.b64decode(body["pdf"]).startswith(b"%PDF-")
+        assert client.post(endpoint, json=payload).status_code == 429
+        assert calls == [(url, topic, True)]

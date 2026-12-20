@@ -137,6 +137,7 @@ const taskDesk=(()=>{
   return '<details class="deskFold" '+(expanded?'open':'')+'><summary>'+t('办事机构与官方入口','Offices and official links')+'</summary><div id="officeLinks">'+offices(d)+'</div></details>';
  }
  function select(k){
+  byId('pjDock')?.remove();byId('pjPlace')?.remove();
   active=k;modal.scrollTop=0;byId('deskOther').open=false;text('deskTitle',k==='form'&&ctx.d.jurisdiction==='HK'?t('劳资调停准备单','Conciliation notes'):tabNames()[k]);
   menuPage(services.groups().some(g=>g.slice(1).includes(k)));
   const s=ctx,d=s.d, lang=currentLang, node=document.createElement('div');panel.replaceChildren(node);

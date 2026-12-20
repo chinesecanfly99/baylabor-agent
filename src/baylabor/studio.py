@@ -184,6 +184,7 @@ async def source(scope, online):
         kind = x.get("kind", "")
         excerpt = x.get("excerpt")
         rows[url] = {
+            "id": source_audit.page_id(url),
             "title": x["title"][:160],
             "url": url,
             "kind": kind if kind in source_audit.KINDS else "other",
@@ -369,7 +370,7 @@ async def review(p, task, reports, log, branches):
         level = branch["audit"]["level"]
         if level in {"none", "local", "example"} or branch["failed"]:
             gaps.append(
-                f"{label} · {source_audit.ACTIONS[level]}"
+                f"{source_audit.LOCAL_CHECKS[branch['topic']]} · {label}原文待核"
                 if level == "local"
                 else f"{label} · {status}。{source_audit.ACTIONS[level]}"
             )

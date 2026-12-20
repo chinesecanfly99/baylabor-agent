@@ -103,10 +103,10 @@ _PASSAGES = {
 }
 
 
-async def check_page(url, topic):
+async def check_page(url, topic, *, refresh=False):
     # URLs are selected exclusively from the signed-off regional bank. Never follow redirects.
     key = (url, topic)
-    if key in _CACHE and _CACHE[key][0] > time.monotonic():
+    if not refresh and key in _CACHE and _CACHE[key][0] > time.monotonic():
         return dict(_CACHE[key][1], cached=True)
     try:
         raw = await _read(url)

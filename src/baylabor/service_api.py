@@ -1,13 +1,23 @@
 """Task-level API. External calls require per-run opt-in and cannot be chosen by file content."""
 
 import asyncio
+import base64
 import os
 import time
 
 import httpx
 from fastapi import APIRouter, HTTPException
+from pydantic import Field
 
-from . import desk_research, public_search, service_files, service_mcp, studio
+from . import (
+    desk_research,
+    public_search,
+    service_files,
+    service_mcp,
+    source_audit,
+    studio,
+    worker_mcp,
+)
 from .service_reports import Request
 from .worker_archive import get_dossier_if_exists
 from .worker_coach import verification_required
@@ -211,3 +221,89 @@ async def docling(raw):
         if not text:
             raise ValueError("empty")
         return {"text": text[:12000], "kind": "docling", "partial": len(text) > 12000}
+
+
+class SourceRecheck(worker_mcp.Lookup):
+    ids: list[str] = Field(min_length=1, max_length=5)
+
+
+_recent_reads = {}
+
+
+@router.post("/recheck")
+async def recheck(scope: SourceRecheck):
+    # No dossier, free text, remote URLs, credentials or client-provided excerpts.
+    if (
+        scope.topic not in studio.TOPICS[scope.region]
+        or (scope.region == "HK" and scope.city)
+        or len(set(scope.ids)) != len(scope.ids)
+        or any(len(code) != 20 for code in scope.ids)
+    ):
+        raise HTTPException(422, "scope")
+    label = studio.TERMS[scope.topic][0]
+    plan = desk_research.prepare(
+        desk_research.Query(region=scope.region, city=scope.city, query=label)
+    )
+    if plan.get("topic") != scope.topic:
+        raise HTTPException(409, "changed")
+    sources = dict(plan["rows"])
+    alternate = desk_research.backup_plan(scope.region, scope.topic, sources)
+    if alternate:
+        sources[alternate[1]] = alternate[2]
+    choices = {
+        source_audit.page_id(url): (url, meta)
+        for url, meta in sources.items()
+        if meta["kind"] in ("law", "guide")
+        and studio.approved(dict(meta, url=url), scope)
+    }
+    if not set(scope.ids).issubset(choices):
+        raise HTTPException(409, "changed")
+
+    now = time.monotonic()
+    keys = [(scope.region, scope.topic, code) for code in scope.ids]
+    if any(_recent_reads.get(k, 0) > now for k in keys):
+        raise HTTPException(429, "retry")
+    _recent_reads.update({k: now + 12 for k in keys})
+
+    async def read(code):
+        url, meta = choices[code]
+        try:
+            async with asyncio.timeout(3.6):
+                result = await desk_research.check_page(url, scope.topic, refresh=True)
+        except (TimeoutError, OSError, RuntimeError, ValueError):
+            result = {}
+        state = result.get("state", "unavailable")
+        return {
+            "id": code,
+            "title": meta["title"],
+            "url": url,
+            "state": state,
+            "at": source_audit.checked_at(studio.live_lookup.clock()),
+            "excerpt": result.get("excerpt", "")[:200] if state == "match" else "",
+        }
+
+    rows = await asyncio.gather(*(read(code) for code in scope.ids))
+    lines = [
+        (0, "BayLabor   /   " + (scope.city or scope.region)),
+        (1, label + " · 法规与指引补查单"),
+        (
+            2,
+            "仅列本次重读结果。原始文件包保留首次核查记录。关键词命中仍须核对适用范围与生效日期。",
+        ),
+    ]
+    for row in rows:
+        lines.extend(
+            [
+                (3, row["title"]),
+                (2, source_audit.STATES[row["state"]] + " · " + row["at"]),
+                (2, row["excerpt"]),
+                (2, row["url"]),
+            ]
+        )
+    try:
+        pdf = base64.b64encode(
+            await asyncio.to_thread(service_files.pdf, lines, scope.region == "HK")
+        ).decode("ascii")
+    except (OSError, RuntimeError, ValueError, TypeError):
+        pdf = ""
+    return {"rows": rows, "pdf": pdf}

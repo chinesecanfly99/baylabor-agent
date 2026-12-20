@@ -195,19 +195,40 @@ def main():
             p.wait_for_selector("#pjZip")
             assert "2,000.00" in p.inner_text("#pjResults")
             screen("review")
-            p.click("#pjSources > details > summary")
+            assert p.is_visible(".pjNumbers") and p.is_visible("#pjDock")
+            assert p.is_visible("#pjCheck0")
+            assert "0/" in p.inner_text("#pjTabChecks")
+            p.check("#pjCheck0")
+            assert "1/" in p.inner_text("#pjTabChecks")
+            p.click("#pjTabRefs")
             assert "只查索引" in p.inner_text("#pjSources")
-            p.locator("#pjSources .pjSource summary").first.click()
             assert (
-                p.locator("#pjSources a")
+                p.locator("#pjSources a.pjRef")
                 .first.get_attribute("href")
                 .startswith("https://")
             )
-            assert p.evaluate(
-                "document.querySelector('#taskDesk').scrollWidth<=document.querySelector('#taskDesk').clientWidth+2"
+            p.locator("#pjSources [data-topic]").last.click()
+            p.click('#pjSources [data-filter="rules"]')
+            assert (
+                p.locator('#pjSources [data-filter="rules"]').get_attribute(
+                    "aria-pressed"
+                )
+                == "true"
+            )
+            p.locator("#pjSources [data-topic]").first.click()
+            assert p.locator("#taskDesk .deskPage").evaluate(
+                "e=>e.scrollWidth<=e.clientWidth+2"
             )
             screen("sources")
-            p.click("#pjSources > details > summary")
+            p.click("#pjTabRefs")
+            p.keyboard.press("ArrowLeft")
+            assert p.is_checked("#pjCheck0")
+            p.click("#pjTabDocs")
+            assert p.locator("#pjFiles .pjFileRow").count()
+            assert p.locator("#taskDesk .deskPage").evaluate(
+                "e=>e.scrollWidth<=e.clientWidth+2"
+            )
+            screen("files")
             assert download("#pjZip", "work.zip").startswith(b"PK")
             p.locator("#edText").evaluate("e=>e.closest('details').open=true")
             p.fill("#edText", "请书面列明工资差额。")
@@ -225,11 +246,15 @@ def main():
             assert p.evaluate(
                 "document.querySelector('#taskDesk').scrollWidth<=document.querySelector('#taskDesk').clientWidth+2"
             )
+            if not p.locator("#pjInputs").evaluate("e=>e.open"):
+                p.click("#pjInputs > summary")
             p.fill("#pjMonths", "2026-08 10000 9000")
             assert not p.is_visible("#pjZip")
             p.click("#pjRun")
             p.wait_for_selector("#pjZip")
             assert "1,000.00" in p.inner_text(".pjSummary")
+            if not p.locator("#pjInputs").evaluate("e=>e.open"):
+                p.click("#pjInputs > summary")
             p.fill("#pjGoal", "人事说给N2，帮我比较两个方案")
             p.locator("#pjTerm0").evaluate("e=>e.closest('details').open=true")
             for i, val in enumerate(["3", "10000", "8500"]):
@@ -247,6 +272,8 @@ def main():
             assert "N+2" in p.inner_text(".pjResolved")
             assert not p.locator("#pjChoices").count()
             assert download("#pjZip", "clarified.zip").startswith(b"PK")
+            if not p.locator("#pjInputs").evaluate("e=>e.open"):
+                p.click("#pjInputs > summary")
             p.click("#pjAnswers button")
             assert not p.is_visible("#pjZip")
             p.click("#pjRun")
@@ -297,6 +324,8 @@ def main():
             assert not any(x.endswith("/send") for x in paths)
             p.click("#deskOther summary")
             p.click("#deskProject")
+            if not p.locator("#pjInputs").evaluate("e=>e.open"):
+                p.click("#pjInputs > summary")
             p.locator("#pjClearReply").evaluate("e=>e.closest('details').open=true")
             p.click("#pjClearReply")
             assert not p.input_value("#pjIncoming") and not p.locator("#pjZip").count()

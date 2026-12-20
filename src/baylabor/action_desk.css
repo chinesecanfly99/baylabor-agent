@@ -151,3 +151,124 @@
 #taskDesk .pjSource p{margin:6px 0 10px}
 #taskDesk .pjSource .deskRef:last-child{border-bottom:none}
 #taskDesk .pjStudio .pjSource summary{padding:9px 0}
+
+/* Workspace · keep controls local to the dialog. */
+#taskDesk{--line:#e6eaf0;--muted:#61718a;--action:#3076c4;--link:#225f9d;--ink:#18273a;--navy:#101d2c;--tint:#f6f8fb;--control:#f5f7fa;--card:#fff;background:#fff;border:1px solid var(--line);border-radius:20px;box-shadow:0 12px 40px #162e451c,0 3px 7px #172a4010}
+#taskDesk .deskHead,#taskDesk:has(#deskOther[open]) .deskHead{background:#fff;border-bottom:1px solid var(--line);padding:12px 22px}
+#taskDesk #deskTitle{font-size:19px;font-weight:700;letter-spacing:-.02em}
+#taskDesk #deskClose,#taskDesk #deskOther summary{background:#fff;border:1px solid var(--line);color:#627084;border-radius:50%;width:40px;height:40px;min-height:40px}
+#taskDesk #deskOther summary{top:12px;right:70px}
+#taskDesk button,#taskDesk .deskPick{border:1px solid var(--line);border-radius:12px;color:var(--link);background:white;font-size:14px;line-height:1.35;padding:9px 13px;box-shadow:none}
+#taskDesk button.deskMain,#taskDesk .deskRow button.deskMain{background:var(--action);border-color:var(--action);color:#fff;box-shadow:none}
+#taskDesk button:not(:disabled):hover{border-color:#99bbed}
+#taskDesk button:focus-visible,#taskDesk summary:focus-visible{outline:2px solid #548cd5;outline-offset:-2px}
+#taskDesk input:not([type=checkbox]),#taskDesk textarea,#taskDesk select{background:#fff;border-color:#dae1e9;border-radius:10px}
+#taskDesk .deskBox,#taskDesk .pjTopics label,#taskDesk #pjOutline,#taskDesk .pjCompare,#taskDesk .pjQuestion,#taskDesk .pjFocus,#taskDesk .pjSource{border:1px solid var(--line);background:#fff;border-radius:13px;color:var(--ink)}
+#taskDesk .pjTopics label:has(:checked){color:#134d88;background:#f6faff;border-color:#8eb2ec}
+#taskDesk #pjOutline{font-size:13px;color:var(--muted);background:#f8fafc}
+#taskDesk .svcNav,#taskDesk .deskTabs button{border-radius:12px}
+#taskDesk #pjInputs>summary{display:none}
+#taskDesk:has(>#pjDock) #pjInputs>summary{display:list-item;padding:13px 0;color:var(--link);font-size:14px}
+#taskDesk[open]:has(>#pjDock):not(:has(#deskOther[open])){display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;height:min(850px,91dvh);max-height:91dvh}
+#taskDesk:has(>#pjDock) .deskPage{overflow:auto;min-height:0;padding:18px 22px;overscroll-behavior:contain;scroll-padding-block:12px}
+#taskDesk:has(>#pjDock) .deskPage *{scroll-margin-top:8px}
+#taskDesk:has(>#pjDock) .deskHead>small,#taskDesk:has(>#pjDock) .pjStudio>small,#taskDesk:has(#deskOther[open]) #pjDock{display:none}
+#taskDesk .deskHead header:has(#pjPlace){gap:10px}
+#taskDesk #pjPlace{margin-right:44px;display:inline-flex;align-items:center;gap:3px;font-size:13px;border:1px solid var(--line);border-radius:20px;line-height:1.5;color:var(--muted);padding:3px 9px;white-space:nowrap}
+#taskDesk .pjGlyph{display:inline-block;vertical-align:-.18em;flex:none}
+#taskDesk #pjDock{border-top:1px solid var(--line);background:white;padding:12px 22px max(15px,env(safe-area-inset-bottom))}
+#taskDesk #pjDock>div{display:flex;align-items:center;gap:10px;justify-content:center}
+#taskDesk #pjDock>div:first-child{margin:0 0 10px;gap:6px;color:#915b08;font-size:13px}
+#taskDesk #pjDock button{height:auto;min-height:46px;font-weight:600;border-radius:13px}
+#taskDesk #pjZip{flex:1;font-size:15px}
+#taskDesk #pjZip .pjGlyph{margin-right:6px}
+#taskDesk #pjNext{min-width:84px;color:var(--ink);max-width:45%}
+#taskDesk #pjResults{font-size:14px}
+#taskDesk .pjStudio #pjResults:not(:empty){padding-bottom:12px;margin-bottom:0}
+#taskDesk #pjResults .pjSummary{margin:0 0 14px;background:#fff;border:1px solid var(--line);color:var(--ink);padding:17px 18px 12px;border-radius:16px}
+#taskDesk .pjBar{display:flex;gap:7px;align-items:center;justify-content:space-between;margin:12px 0 8px;line-height:1.5}
+#taskDesk .pjBar>b,#taskDesk .pjBar>div>b{color:var(--navy);font-size:15px}
+#taskDesk .pjSummary .pjBar{margin:0 0 12px;color:var(--muted)}
+#taskDesk .pjBar .pjOk{color:#397930;flex:none;font-size:13px}
+#taskDesk .pjNumbers{display:grid;grid-template-columns:1.14fr 1fr;line-height:1.4;gap:12px;align-items:end}
+#taskDesk .pjNumbers>div+div{border-left:1px solid var(--line);padding-left:16px}
+#taskDesk .pjNumbers strong{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px;color:#09182c;font-size:clamp(21px,5.8vw,28px);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+#taskDesk .pjNumbers>div+div strong{font-size:21px;color:var(--muted);font-weight:600}
+#taskDesk .pjNumbers strong span{color:var(--muted);font-size:14px;font-weight:500;letter-spacing:0}
+#taskDesk .pjNumbers:has(.long){grid-template-columns:1fr}
+#taskDesk .pjNumbers:has(.long)>div+div{border:0;padding-left:0}
+#taskDesk .pjHint{border-top:1px solid var(--line);padding-top:10px;margin-top:12px;color:var(--muted);font-size:13px;display:flex;align-items:center;gap:7px}
+#taskDesk .pjNotice,#taskDesk .pjReread{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;border:1px solid var(--line);margin:12px 0}
+#taskDesk .pjNotice:before,#taskDesk .pjSubjects i{content:"";width:9px;height:9px;border-radius:50%;background:#b28609;flex:none}
+#taskDesk .pjReady:before,#taskDesk .pjSubjects i.ok{background:#51924a}
+#taskDesk .pjNotice b{font-weight:550}
+#taskDesk .pjNotice button,#taskDesk .pjReread button{margin-left:auto;flex:none}
+#taskDesk #pjTabs,#taskDesk .pjFilters{display:flex;gap:2px;border:1px solid var(--line);border-radius:13px;background:#fbfcfd;padding:4px;margin:14px 0}
+#taskDesk #pjTabs button,#taskDesk .pjFilters button{display:flex;align-items:center;justify-content:center;gap:5px;flex:1;background:transparent;color:var(--muted);font-weight:500;font-size:14px;min-height:40px;border:0;padding:4px;border-radius:10px}
+#taskDesk #pjTabs button[aria-selected=true],#taskDesk .pjFilters button[aria-pressed=true]{background:#fff;color:#0b1d32;font-weight:620;box-shadow:0 2px 6px #19345414,0 0 0 1px #ebeff390}
+#taskDesk #pjTabs span{background:#eef0f3;color:#354459;line-height:1.4;padding:1px 6px;font-size:13px;white-space:nowrap;border-radius:12px}
+#taskDesk #pjResults:has(#pjTabRefs[aria-selected=true])>:is(.pjSummary,.pjNotice,.pjCompare),#taskDesk #pjResults:has(#pjTabDocs[aria-selected=true])>:is(.pjSummary,.pjNotice,.pjCompare){display:none}
+#taskDesk #pjResults:not(:has(#pjTabChecks[aria-selected=true])) #pjTabs{margin-top:0}
+#taskDesk .pjList{border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:14px}
+#taskDesk .pjList>*+*{border-top:1px solid var(--line)}
+#taskDesk .pjList label.deskOpt{font-size:14px;line-height:1.65;padding:13px 15px;gap:10px;margin:0;color:var(--ink);cursor:pointer}
+#taskDesk .pjList label.deskOpt input{height:19px;width:19px}
+#taskDesk .pjFileRow{display:flex;align-items:center;gap:6px;padding:10px 12px}
+#taskDesk .pjFileRow span{flex:1}
+#taskDesk .pjFileRow button{padding:6px 9px;font-size:13px}
+#taskDesk .pjEmpty{color:var(--muted);padding:12px 0}
+#taskDesk .pjSubjects{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:8px}
+#taskDesk .pjSubjects button{text-align:left;color:var(--ink);display:grid;grid-template-columns:1fr auto;align-items:center;gap:3px 6px;padding:10px 12px}
+#taskDesk .pjSubjects button[aria-pressed=true]{border-color:#448aef;background:#fcfdff;box-shadow:inset 0 0 0 .5px #448aef}
+#taskDesk .pjSubjects small{grid-column:1/-1}
+#taskDesk .pjSubjects i.local{background:#94a0b2}
+#taskDesk .pjCallout{display:grid;grid-template-columns:18px 1fr;gap:8px;padding:14px;border-radius:13px;background:#f7faff;border:1px solid #dae7f5;margin:15px 0}
+#taskDesk .pjCallout.warn{background:#fcf8ed;border-color:#edd499}
+#taskDesk .pjCallout .pjGlyph{margin-top:3px;color:#97710a}
+#taskDesk .pjCallout .deskRow{grid-column:1/-1;margin:4px 0 0}
+#taskDesk .pjCallout button{font-size:13px;padding:7px 10px;min-height:40px}
+#taskDesk #pjRules{background:transparent;border-color:transparent}
+#taskDesk .pjFilters{flex-wrap:wrap;gap:4px}
+#taskDesk .pjFilters button{font-size:13px;flex:1 0 auto;min-height:36px}
+#taskDesk .pjPill{padding:3px 9px;font-size:12px;line-height:1.5;border-radius:18px;color:#586886;background:#f1f4f9}
+#taskDesk .pjPill.ok{background:#edf6e9;color:#407838}
+#taskDesk .pjPill.warn{background:#fcf5df;color:#916902}
+#taskDesk .pjPill.bad{background:#ffefed;color:#b83832}
+#taskDesk .pjBar small.warn{color:#906309}
+#taskDesk a.pjRef{display:block;color:#224f78;margin:0;padding:13px 15px;text-decoration:none;line-height:1.55}
+#taskDesk a.pjRef:hover{background:#f8fbff}
+#taskDesk a.pjRef .pjBar{margin:0 0 4px;flex-wrap:wrap;font-weight:500}
+#taskDesk a.pjRef b{display:flex;gap:8px;justify-content:space-between}
+#taskDesk a.pjRef b span{color:var(--muted)}
+#taskDesk .pjRef>small{margin-top:3px}
+#taskDesk #pjSources .deskFold{border:1px solid var(--line);border-radius:12px;padding:0 12px}
+@media(max-width:570px){
+ #taskDesk{border-radius:20px 20px 0 0;border:none}
+ #taskDesk[open]:has(>#pjDock):not(:has(#deskOther[open])){height:94dvh;max-height:94dvh}
+ #taskDesk .deskHead{padding:11px 15px}
+ #taskDesk .deskHead header:has(#pjPlace){gap:7px}
+ #taskDesk #deskOther summary{right:62px;top:11px}
+ #taskDesk #deskTitle{font-size:17px}
+ #taskDesk #pjPlace{font-size:12px;padding:3px 7px}
+ #taskDesk:has(>#pjDock) .deskPage{padding:15px 16px}
+ #taskDesk #pjDock{padding:10px 16px max(12px,env(safe-area-inset-bottom))}
+ #taskDesk #pjResults .pjSummary{padding:15px 14px 12px}
+ #taskDesk #pjTabs button{font-size:13px;gap:4px}
+ #taskDesk #pjTabs span{font-size:12px}
+ #taskDesk .pjNotice button{font-size:13px;padding-inline:10px}
+ #taskDesk #pjDock>div:first-child{font-size:12px}
+}
+@media(max-width:365px){
+ #taskDesk #pjPlace .pjGlyph,#taskDesk #pjZip span{display:none}
+ #taskDesk #pjTabs button{font-size:12px;gap:2px}
+ #taskDesk #pjTabs span{padding-inline:4px}
+ #taskDesk .pjSubjects{grid-template-columns:1fr 1fr}
+ #taskDesk .pjNumbers strong{font-size:19px}
+ #taskDesk .pjSubjects button{padding:9px}
+}
+@media(max-height:500px){
+ #taskDesk #pjDock>div:first-child{display:none}
+ #taskDesk #pjDock{padding-block:7px}
+ #taskDesk:has(>#pjDock) .deskHead{padding-block:5px}
+ #taskDesk:has(>#pjDock) #deskOther summary{top:5px}
+}

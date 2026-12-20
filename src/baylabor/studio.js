@@ -147,35 +147,198 @@ const studio=(()=>{
    area.append(btn);
   }
  }
- function sourceReview(branches,fields,names,t){
-  if(!branches.length)return '';
-  const kinds={law:t('法规','Law'),guide:t('官方指引','Guidance'),case:t('案例','Case'),example:t('案例线索','Case lead'),award:t('裁决','Decision'),headline:t('动态','News'),other:t('其他','Other')};
-  const states={match:t('正文命中','Text match'),title:t('仅标题','Title only'),library:t('索引','Index'),unavailable:t('未能读取','Unavailable'),unchecked:t('未找到关键词','No match')};
-  const via={slow:t('原站较慢','Slow response'),unmatched:t('原站未命中','No match'),unavailable:t('原站未读到','Page unavailable')};
-  const advice={
-   paired:t('法规或指引与案例来自不同站点。请比对适用日期和双方的关键事实。','Different sites supplied rules and examples. Check dates and facts.'),
-   rule:t('有法规或指引，尚无跨站案例对照。先核对适用日期和条件。','Rules found without a separate case source. Verify dates and conditions.'),
-   example:t('案例只能提供线索。请先补查法规或指引。','Cases are leads. Check the governing text first.'),
-   none:t('暂未读到相关正文。请到主管部门官网核对。','No verified text. Consult the relevant authority.'),
-   local:t('本次只查索引。可打开原文，或勾选联网后重新执行。','Index only. Open the source or enable online checks and rerun.')
+ function sourceBrowser(tools,w,r,fields,names){
+  const host=byId('pjSources');
+  if(!host)return;
+  const {t,d,current,save,button}=tools;
+  const kind=y=>['law','guide'].includes(y.kind)?'rules':['case','example','award'].includes(y.kind)?'examples':'other';
+  const matched=y=>y.state==='match';
+  const missing=y=>['unchecked','unavailable'].includes(y.state);
+  const recency=y=>(y.at||'').replace(/^\d{4}-/,'').replace(' UTC+8','');
+  let index=0,filter='all',busy=false;
+  const valid=()=>host.isConnected&&current()&&w.result===r&&!w.dirty&&w.fingerprint===stamp(d,tools.s);
+  const grouped=b=>{
+   const fresh=b.reread?.rows||[];
+   const rows=b.rows.map(y=>{
+    const row=fresh.find(x=>x.id===y.id&&x.url===y.url);
+    return row?{...y,...row,rechecked:true}:y;
+   }).sort((a,b)=>Number(missing(b))-Number(missing(a)));
+   return {all:rows,rules:rows.filter(y=>kind(y)==='rules'),examples:rows.filter(y=>kind(y)==='examples'),other:rows.filter(y=>kind(y)==='other')};
   };
-  const partial=branches.filter(x=>x.failed).length;
-  const summary=t('依据核查','Source review')+' · '+branches.length+t(' 个主题',' topics')+(partial?t(' · 部分未读到',' · incomplete'):'');
-  const list=branches.map(x=>{
-   const a=x.audit||{};
-   const heading=fields[x.topic]+' · '+names[x.state]+(x.cached?t(' · 含缓存',' · includes cached results'):'');
-   const stats=x.online&&x.audit?'<small>'+t('法规与指引 ','Rules ')+a.rules+t(' · 案例 ',' · Cases ')+a.examples+
-     (a.alternate?t(' · 补查命中 ',' · Backup matches ')+a.recovered+'/'+a.alternate:'')+
-     (a.missed?t(' · 未读到或未命中 ',' · Missing or unmatched ')+a.missed:'')+'</small>':'';
-   const rows=x.rows.map(y=>'<div class="deskRef"><small>'+esc([kinds[y.kind],states[y.state],y.via?via[y.via]+t('，已补查',' · backup'):'',y.at].filter(Boolean).join(' · '))+'</small>'+
-     '<a rel="noopener noreferrer" target="_blank" href="'+esc(y.url)+'">'+esc(y.title)+' ↗</a>'+(y.excerpt?'<p>'+esc(y.excerpt)+'</p>':'')+'</div>').join('');
-   return '<section class="pjSource"><b>'+esc(heading)+'</b>'+stats+'<p>'+esc(advice[a.level]||t('请核对原文。','Check the original.'))+'</p>'+
-     (rows?fold(t('查看原文与访问记录','Sources and lookup status')+' · '+x.rows.length,rows):'')+'</section>';
-  }).join('');
-  return '<div id="pjSources">'+fold(summary,list+'<small>'+t('命中关键词不代表适用。可下载核对明细中的「来源核查」表。','A match does not establish applicability. See the sources sheet in the workbook.')+'</small>')+'</div>';
+  const count=rows=>rows.filter(matched).length;
+  const tone=b=>{
+   const g=grouped(b);
+   return !b.online?'local':g.all.some(missing)||!count(g.rules)?'warn':'ok';
+  };
+  const render=(message='')=>{
+   const branch=r.branches[index],g=grouped(branch),on=branch.online;
+   const absent=g.rules.filter(missing),retry=absent.filter(y=>y.id).slice(0,5);
+   const problematic=r.branches.some(b=>tone(b)==='warn');
+   const topicButtons=r.branches.map((x,i)=>{
+    const groups=grouped(x),nr=groups.rules.filter(missing).length;
+    const line=!x.online?t('仅本地索引','Index only'):
+     (nr?t('未核法规 ','Missing ')+nr:t('法规 ','Rules ')+count(groups.rules))+
+     t(' · 案例 ',' · Cases ')+count(groups.examples);
+    return '<button type="button" data-topic="'+i+'" aria-pressed="'+(index===i)+'"><b>'+esc(fields[x.topic])+'</b><i class="'+tone(x)+'"></i><small>'+esc(line)+'</small></button>';
+   }).join('');
+   const labels={all:t('全部','All'),rules:t('法规与指引','Rules'),examples:t('参考案例','Cases'),other:t('其他','Other')};
+   const detailTitle={rules:t('法规与指引（优先核对）','Laws and guidance'),examples:t('参考案例（仅作线索）','Cases for reference'),other:t('其他线索','Other leads')};
+   const statuses={match:t('正文命中','Text match'),unchecked:t('未命中 · 请核原文','No match'),unavailable:t('未读到 · 请点原文','Not read · open link'),library:t('仅本地索引','Index only'),title:t('仅标题','Headline only')};
+   const row=y=>{
+    const note=y.excerpt||(y.state==='unavailable'?t('未取得正文，建议打开原站核实。','Open the original page to verify.'):y.state==='unchecked'?t('未定位到对应原文，请手动核对。','Check the original for relevant text.'):'');
+    return '<a class="pjRef" href="'+esc(y.url)+'" target="_blank" rel="noreferrer noopener">'+
+      '<div class="pjBar"><span class="pjPill '+(matched(y)?'ok':missing(y)?'bad':'local')+'">'+esc(statuses[y.state]||'')+'</span><small>'+esc(recency(y))+
+      (y.rechecked?t(' · 重读',' · rechecked'):y.via?t(' · 补查',' · alternate'):branch.cached?t(' · 含缓存',' · cached'):'')+'</small></div>'+
+      '<b>'+esc(y.title)+'<span aria-hidden="true"> ↗</span></b>'+(note?'<small>'+esc(note)+'</small>':'')+'</a>';
+   };
+   const filters=Object.keys(g).filter(k=>k!=='other'||g.other.length).map(k=>'<button type="button" data-filter="'+k+'" aria-pressed="'+(filter===k)+'">'+labels[k]+' '+g[k].length+'</button>').join('');
+   const sections=['rules','examples','other'].filter(k=>g[k].length&&(filter==='all'||filter===k)).map(k=>
+    '<div class="pjBar"><b>'+detailTitle[k]+'</b><small class="'+(g[k].some(missing)?'warn':'')+'">'+(on?count(g[k])+'/'+g[k].length+t(' 正文命中',' matched'):labels.all+' '+g[k].length)+'</small></div>'+
+    '<div class="pjList">'+g[k].map(row).join('')+'</div>').join('');
+   const warn=!count(g.rules)||absent.length;
+   const lead=!on?t('本次只查索引，可打开原文核对。','Local index only. Verify the originals.'):
+    !count(g.rules)?(count(g.examples)?t('案例只能提供线索，请先补查法规或指引','Verify rules before relying on cases.'):t('暂未读到相关法规或指引','Rules not confirmed')):
+    absent.length?t('仍有法规或指引需要手动核对','Some rule pages still need review'):
+    t('已定位相关正文，请核对适用日期与条件','Check dates and applicability.');
+   const why=absent.length?absent.length+t(' 个法规或指引页面未能核实，已排在前面。',' rule pages need review and are listed first.'):
+    (on&&!count(g.examples)?t('未找到匹配案例，不能据此判断结果。','No matching case. No outcome implied.'):'');
+   const buttons=(on&&retry.length&&connections.mode()!=='off'?button('pjRetry',t('重新读取未核法规','Recheck rules')+' ('+retry.length+')'):'')+
+     (absent.length?button('pjRules',t('仅看法规','Show rules')):'');
+   const attempt=branch.reread;
+   const via={slow:t('原站较慢','Slow response'),unmatched:t('未命中','No match'),unavailable:t('原站未读到','Page unavailable')};
+   const timeline=[...branch.rows,...(attempt?.rows||[])].map(y=>'<p>'+esc(y.title)+'<small>'+esc([y.at,statuses[y.state],via[y.via]].filter(Boolean).join(' · '))+'</small></p>').join('');
+   host.innerHTML='<div class="pjBar"><div><b>'+t('依据核查','Sources')+'</b> '+r.branches.length+t(' 个主题',' topics')+'</div><span class="pjPill '+(!on?'local':problematic?'warn':'ok')+'">'+
+    (!on?t('本地索引','Index'):problematic?t('部分待核','Partial'):t('正文已定位','Text found'))+'</span></div>'+
+    '<div class="pjSubjects">'+topicButtons+'</div>'+
+    '<div class="pjCallout '+(on&&warn?'warn':'')+'">'+glyph(on&&warn?'warn':'info')+'<div><b>'+lead+'</b>'+(why?'<small>'+why+'</small>':'')+'</div>'+
+    (buttons?'<div class="deskRow">'+buttons+'</div>':'')+'</div>'+
+    (attempt?'<div class="pjReread"><small>'+t('已重读，原文件包不变。','Rechecked. Original ZIP unchanged.')+'</small>'+(attempt.pdf?button('pjSupplement',t('下载本次补查单','Latest recheck PDF')):'')+'</div>':'')+
+    '<small role="status">'+esc(message)+'</small><div class="pjFilters">'+filters+'</div>'+
+    (sections||'<p class="pjEmpty">'+t('本组暂无来源。','No sources in this group.')+'</p>')+
+    fold(t('抓取与访问记录','Lookup history')+' · '+names[branch.state],'<small>'+branch.ms+' ms · '+t('时间采用 UTC+8，命中关键词不代表适用。','Times use UTC+8. Matches do not imply applicability.')+'</small>'+timeline);
+   const setFilter=k=>{filter=k;render();host.querySelector('[data-filter="'+k+'"]').focus({preventScroll:true})};
+   host.querySelectorAll('[data-topic]').forEach(b=>b.onclick=()=>{index=Number(b.dataset.topic);filter='all';render();host.querySelector('[data-topic="'+index+'"]').focus({preventScroll:true})});
+   host.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>setFilter(b.dataset.filter));
+   if(byId('pjRules'))byId('pjRules').onclick=()=>setFilter('rules');
+   if(byId('pjSupplement'))byId('pjSupplement').onclick=()=>save(new Blob([unpack(attempt.pdf)],{type:'application/pdf'}),fields[branch.topic]+'-补查单.pdf');
+   if(byId('pjRetry')){
+    const refresh=byId('pjRetry');
+    refresh.disabled=busy;
+    refresh.onclick=async()=>{
+     if(busy||!valid()||connections.mode()==='off')return;
+     busy=true;refresh.disabled=true;refresh.textContent=t('读取中…','Checking…');
+     const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),6500),close=()=>ctrl.abort();
+     const modal=byId('taskDesk');modal.addEventListener('close',close,{once:true});
+     let msg='';
+     try{
+      const res=await post('recheck',{...region(d),topic:branch.topic,ids:retry.map(y=>y.id)},ctrl.signal);
+      if(!valid()||ctrl.signal.aborted)return;
+      const previous=(branch.reread?.rows||[]).filter(x=>!res.rows.some(y=>y.id===x.id));
+      branch.reread={rows:[...previous,...res.rows],pdf:res.pdf};
+      msg=t('本次重读命中 ','Recheck matches ')+count(res.rows)+'/'+res.rows.length;
+     }catch(e){msg=e.message==='429'?t('刚刚查过，请稍候再试。','Please wait before retrying.'):t('重读未完成，原结果已保留。','Recheck incomplete. Original results retained.')}
+     finally{
+      clearTimeout(timer);modal.removeEventListener('close',close);busy=false;
+      if(valid())render(r.branches[index]===branch?msg:'');
+     }
+    };
+   }
+  };
+  render();
+ }
+ const glyph=key=>'<svg class="pjGlyph" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+({
+  check:'<path d="m4 12 5 5L20 6"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/>',
+  warn:'<path d="M10.3 4.3a2 2 0 0 1 3.4 0l8 14A1.8 1.8 0 0 1 20 21H4a1.8 1.8 0 0 1-1.7-2.7zM12 10v4m0 3v.3"/>',
+  down:'<path d="M12 3v12m-5-5 5 5 5-5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/>',
+  pin:'<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/>'
+ })[key]+'</svg>';
+ function topResult(r,fields,months,t){
+  const hasReply=!!r.followup?.correspondence;
+  const title=hasReply?t('HR 回信核对','HR reply review'):r.branches.map(x=>fields[x.topic]).join(' · ')||t('材料核对','Case review');
+  // Present the exact two amounts independently verified by the server.
+  const sums=months?.match(/^同口径差额 (CNY|HKD) (-?[\d,]+\.\d{2}) · 加班参考 (-?[\d,]+\.\d{2})（/);
+  const noHours=sums&&r.reports.find(x=>x.sheets['月度工资']).sheets['月度工资'].slice(1).every(row=>row.slice(6,9).every(n=>n===0));
+  const value=(name,amount,unit='')=>'<div><small>'+name+'</small><strong>'+(unit?'<span>'+unit+'</span>':'')+esc(amount)+'</strong></div>';
+  return '<div class="pjSummary"><div class="pjBar"><span>'+(sums?t('测算结果 · ','Review · '):'')+esc(title)+'</span><span class="pjOk">'+glyph('check')+
+   (sums?t('金额已复算','Math checked'):t('材料已整理','Files prepared'))+'</span></div>'+
+   (sums?'<div class="pjNumbers">'+value(t('同口径差额','Pay gap'),sums[2],sums[1])+value(t('加班参考','Overtime'),sums[3])+'</div>'+
+    '<div class="pjHint">'+glyph('info')+(noHours?t('未填加班时数。两项独立列示。','Hours not entered. Amounts shown separately.'):t('两项独立列示，避免重复相加','Amounts shown separately to avoid double counting.'))+'</div>':
+    '<h3>'+esc(months|| (hasReply?r.followup.correspondence[0].title:t('办事材料已备好','Your files are ready')))+'</h3>')+'</div>';
+ }
+ function sourceBanner(r,t,button){
+  if(!r.branches.length)return '';
+  const local=r.branches.every(x=>!x.online);
+  const incomplete=r.branches.some(x=>x.failed||['none','example'].includes(x.audit?.level)||x.rows.some(y=>['unavailable','unchecked'].includes(y.state)));
+  const canRetry=local&&byId('pjOnline')&&connections.mode()!=='off';
+  const heading=local?t('本次仅查本地索引','Local index only'):incomplete?t('部分依据仍待核实','Some sources need review'):t('已检索官网','Official sources checked');
+  const note=local?(canRetry?t('可查看原文，或确认后联网核查','View the originals or confirm an online check.'):t('联网已关，仍可看来源链接','Online checks off. Source links available.')):
+    t('请核对适用日期和条文原文','Check the original and effective dates.');
+  return '<div class="pjNotice'+(local||incomplete?'':' pjReady')+'"><div><b>'+heading+'</b><small>'+note+'</small></div>'+
+   button('pjInspect',canRetry?t('联网重查','Check online'):t('看依据','Sources'))+'</div>';
+ }
+ function wireResults(tools,w,r){
+  const {t,button,node,d}=tools,modal=byId('taskDesk'),page=node.closest('.deskPage');
+  const dock=document.createElement('div');dock.id='pjDock';
+  dock.innerHTML='<div>'+glyph('warn')+t('仅本次对话暂存，刷新前请下载保存','Temporary files. Download before refreshing.')+'</div>'+
+   '<div>'+button('pjZip',glyph('down')+t('整包下载','Download ZIP')+'<span> ('+r.files.length+t('个文件)',' files)')+'</span>',true)+
+   button('pjNext',r.followup?.correspondence?t('下一封回信','Next reply'):t('下一步','Next step'))+'</div>';
+  modal.append(dock);
+  const badge=document.createElement('span');badge.id='pjPlace';
+  badge.innerHTML=glyph('pin')+esc(regionDisplay(d.jurisdiction,d.city).replace(/^(🇨🇳|🇭🇰)\s+/,''));
+  byId('deskTitle').after(badge);
+  byId('pjInputs').open=false;
+  const tabs=[...node.querySelectorAll('[role=tab]')];
+  const activate=(tab,focus=true)=>{
+   tabs.forEach(b=>{
+    const on=b===tab;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;
+    byId(b.getAttribute('aria-controls')).hidden=!on;
+   });
+   if(focus){
+    tab.focus({preventScroll:true});
+    page.scrollTop=0;
+   }
+  };
+  tabs.forEach((b,i)=>{
+   b.onclick=()=>activate(b);
+   b.onkeydown=e=>{
+    const k=({ArrowRight:i+1,ArrowLeft:i-1,Home:0,End:tabs.length-1})[e.key];
+    if(typeof k==='number'){e.preventDefault();activate(tabs[(k+tabs.length)%tabs.length])}
+   };
+  });
+  activate(tabs[0],false);
+  if([...node.querySelectorAll('.pjNumbers strong')].some(n=>n.textContent.length>14))node.querySelector('.pjNumbers')?.classList.add('long');
+  if(byId('pjInspect'))byId('pjInspect').onclick=()=>{
+   const online=byId('pjOnline');
+   if(!online||!r.branches.every(x=>!x.online)||connections.mode()==='off')return activate(tabs[1]);
+   // A second click is needed to execute. Never re-enable model or file permissions.
+   byId('pjInputs').open=true;online.checked=true;tools.refreshOutline();
+   tools.note(t('已选联网。请核对主题和材料范围，再确认执行。','Review topics and selected materials, then run to confirm.'));
+   online.focus({preventScroll:true});online.scrollIntoView({block:'center'});
+  };
+  page.scrollTop=0;modal.scrollTop=0;
+ }
+ function fileGroups(r,save,t){
+  const grouped=new Map();
+  for(const x of r.files){
+   const name=x.name.replace(/\.[^.]+$/,'');
+   if(!grouped.has(name))grouped.set(name,[]);
+   grouped.get(name).push(x);
+  }
+  for(const [name,files] of grouped){
+   const row=document.createElement('div'),label=document.createElement('span');
+   row.className='pjFileRow';label.textContent=name.replace(/^\d+-/,'');row.append(label);
+   for(const x of files){
+    const b=document.createElement('button'),ext=x.name.split('.').pop().toLowerCase();
+    b.textContent=({docx:'Word',pdf:'PDF',xlsx:'Excel'})[ext]||ext.toUpperCase();
+    b.setAttribute('aria-label',t('下载 ','Download ')+x.name);
+    b.onclick=()=>save(new Blob([unpack(x.base64)]),x.name);row.append(b);
+   }
+   byId('pjFiles').append(row);
+  }
  }
  function show(tools,w,fields){
   const {s,d,t,button,box,save,select,node}=tools,area=byId('pjResults'),r=w.result;
+  byId('pjDock')?.remove();byId('pjPlace')?.remove();byId('pjInputs').open=true;
   area.replaceChildren();
   if(!r)return;
   if(w.fingerprint!==stamp(d,s)||w.dirty){
@@ -187,7 +350,7 @@ const studio=(()=>{
   const proposal=r.reports.find(x=>x.sheets['方案试算']);
   const last=w.previous,months=r.reports.find(x=>x.sheets['月度工资'])?.summary;
   const names={multi:t('多站正文','Several sites'),match:t('单站正文','One site'),title:t('仅标题','Titles only'),library:t('本地索引','Local index'),empty:t('待核实','No source')};
-  const sources=sourceReview(r.branches,fields,names,t);
+  const sources=r.branches.length?'<div id="pjSources"></div>':'';
   const trace=r.steps.map(x=>({name:x.name,state:x.state,ms:x.ms||0}));
   const updates=[];
   for(const branch of r.branches){
@@ -208,19 +371,35 @@ const studio=(()=>{
   if(last)for(const x of review.issues)if(!last.issues.some(y=>y.id===x.id))movement.push(t('本次新增','Added this run')+' · '+x.detail);
   updates.push(...movement);
   const diff=last?fold(t('与上次对比','Changes since last run'),'<p>'+esc(last.months||'—')+' → '+esc(months||'—')+'</p><p>'+t('待核项','Checks')+' '+last.count+' → '+r.gaps.length+'</p>'+updates.map(x=>'<p>'+esc(x)+'</p>').join('')):'';
-  area.innerHTML='<div class="pjSummary"><small>'+mode+' · '+r.elapsed_ms+' ms · '+r.files.length+t(' 个文件',' files')+'</small><h3>'+esc(months||t('已整理办事材料','Case files prepared'))+'</h3>'+
+  const tabs=[
+   ['Checks',t('待核清单','Checks'),w.done.length+'/'+r.gaps.length],
+   ['Refs',t('依据核查','Sources'),r.branches.length],
+   ['Docs',t('文件包','Files'),r.files.length]
+  ];
+  const panel=(i,content)=>'<div id="pjPanel'+tabs[i][0]+'" role="tabpanel" aria-labelledby="pjTab'+tabs[i][0]+'" tabindex="0"'+(i?' hidden':'')+'>'+content+'</div>';
+  const checks=(first?'<div class="pjQuestion"><b>'+esc(first.question)+'</b><p>'+esc(first.detail)+'</p><div class="deskRow" id="pjChoices"></div></div>':'')+
+    (review.correspondence?'<div id="pjCorrespondence"></div>':'')+
+    (r.gaps.length?'<div class="pjBar"><b>'+t('待核清单','Checklist')+'</b><small>'+t('勾选仅标为已读','Mark as read only')+'</small></div><div class="pjList">'+
+      r.gaps.map((x,i)=>{
+       const parts=x.endsWith('原文待核')?x.split(' · '):[x];
+       const label=esc(parts[0])+(parts[1]?'<small>'+esc(parts[1])+'</small>':'');
+       return option('pjCheck'+i,label,w.done.includes(i));
+      }).join('')+'</div>':
+      '<p class="pjEmpty">'+t('本轮没有新增待核项，请在使用前核对原件。','No new checks. Verify the originals before use.')+'</p>')+
+    (resolved.length?'<div class="pjResolved">'+t('已记录，待原件核实','Recorded, pending proof')+' · '+resolved.map(x=>esc(x.label)+(x.origin==='text'?t('（据陈述）',' (from notes)'):'')).join(' · ')+'</div>':'')+
+    (resolved.length&&!review.correspondence?fold(t('可以这样问 HR','Draft for HR'),[...new Set(resolved.map(x=>x.request))].map(x=>'<p>'+esc(x)+'</p>').join('')):'')+diff;
+  const docs='<div class="pjBar"><b>'+t('分别下载','Individual files')+'</b><small>'+r.files.length+t(' 个文件',' files')+'</small></div>'+
+    '<div id="pjFiles" class="pjList"></div><div id="pjEdit"></div>'+
+    fold(t('执行记录','Run history'),'<small>'+mode+' · '+r.elapsed_ms+' ms</small>'+trace.map(x=>'<p>'+esc(x.name)+' · '+esc(x.state)+' · '+x.ms+' ms</p>').join('')+button('pjTrace',t('导出匿名记录','Export timings')));
+  area.innerHTML=topResult(r,fields,months,t)+
     (r.missing?.length?'<p role="alert">'+t('以下格式未生成，已保留其他文件。','Missing exports. Other files are available.')+' '+esc(r.missing.join(' · '))+'</p>':'')+
     (review.ignored?'<p>'+t('有补充与当前资料不符，已撤下。','Unmatched answers removed.')+'</p>':'')+
     (proposal?'<div class="pjCompare"><small>'+t('自填方案试算 · CNY','Your scenarios · CNY')+'</small>'+proposal.sections.slice(0,3).map(x=>'<div><b>'+esc(x.heading)+'</b> '+esc(x.lines[0])+'</div>').join('')+'</div>':'')+
-    (resolved.length?'<div class="pjResolved">'+t('已记录，待原件核实','Recorded, pending proof')+' · '+resolved.map(x=>esc(x.label)+(x.origin==='text'?t('（据陈述）',' (from notes)'):'')).join(' · ')+'</div>':'')+
-    (review.correspondence?'<div id="pjCorrespondence"></div>':'')+
-    (first?'<div class="pjQuestion"><b>'+esc(first.question)+'</b><p>'+esc(first.detail)+'</p><div class="deskRow" id="pjChoices"></div></div>':r.gaps.length&&!review.correspondence?'<p>'+esc(r.gaps[0])+'</p>':'')+
-    (resolved.length&&!review.correspondence?fold(t('可以这样问 HR','Draft for HR'),[...new Set(resolved.map(x=>x.request))].map(x=>'<p>'+esc(x)+'</p>').join('')):'')+
-    '<div class="deskRow">'+button('pjZip',t('整包下载','Download ZIP'),true)+button('pjNext',review.correspondence?t('下一封回信','Next reply'):t('下一步','Next step'))+'</div></div>'+diff+
-    (r.gaps.length?fold(t('待核清单 · 勾选仅标为已读','Checklist · mark as read')+' · '+r.gaps.length,r.gaps.map((x,i)=>option('pjCheck'+i,esc(x),w.done.includes(i))).join('')):'')+
-    sources+fold(t('分别下载','Individual downloads'),'<div id="pjFiles" class="deskRow"></div>')+
-    fold(t('执行记录','Run history'),trace.map(x=>'<p>'+esc(x.name)+' · '+esc(x.state)+' · '+x.ms+' ms</p>').join('')+button('pjTrace',t('导出匿名记录','Export timings')))+
-    '<div id="pjEdit"></div>';
+    sourceBanner(r,t,button)+
+    '<div id="pjTabs" role="tablist" aria-label="'+t('核查结果','Results')+'">'+tabs.map(([key,label,count])=>'<button type="button" id="pjTab'+key+'" role="tab" aria-controls="pjPanel'+key+'">'+label+'<span>'+count+'</span></button>').join('')+'</div>'+
+    panel(0,checks)+panel(1,sources||'<p class="pjEmpty">'+t('本次未选检索主题。展开下方的修改资料与计划即可选择。','No topics selected. Edit the plan below to choose sources.')+'</p>')+panel(2,docs);
+  sourceBrowser(tools,w,r,fields,names);
+  wireResults(tools,w,r);
   correspondence(tools,w,review);
   if(first){
    for(const opt of first.options){
@@ -237,24 +416,26 @@ const studio=(()=>{
     byId('pjChoices').append(b);
    }
   }
-  r.gaps.forEach((_,i)=>byId('pjCheck'+i).onchange=e=>{w.done=w.done.filter(j=>j!==i);if(e.target.checked)w.done.push(i)});
+  r.gaps.forEach((_,i)=>byId('pjCheck'+i).onchange=e=>{w.done=w.done.filter(j=>j!==i);if(e.target.checked)w.done.push(i);byId('pjTabChecks').querySelector('span').textContent=w.done.length+'/'+r.gaps.length});
   byId('pjZip').onclick=()=>save(new Blob([unpack(r.zip)],{type:'application/zip'}),'BayLabor-work.zip');
   byId('pjTrace').onclick=()=>save(new Blob([JSON.stringify({schema:1,mode:r.mode,elapsed_ms:r.elapsed_ms,steps:trace})],{type:'application/json'}),'BayLabor-timings.json');
   byId('pjNext').onclick=()=>select(r.gaps.some(x=>/目录|材料|原件|日期与|不同记录/.test(x))?'files':r.branches.some(x=>x.failed||!['multi','match'].includes(x.state))?'research':r.reports.some(x=>x.title.includes('催付'))?'letter':'reply');
-  if(!review.correspondence&&!r.gaps.some(x=>/目录|材料|原件|日期与|不同记录/.test(x))&&r.branches.some(x=>x.online&&(x.failed||['example','none'].includes(x.audit?.level)))){
-   byId('pjNext').textContent=t('核对来源','Review sources');
+  if(!first&&r.branches.some(x=>x.failed||!['multi','match'].includes(x.state)||x.audit?.level==='example')){
    byId('pjNext').onclick=()=>{
-    const panel=byId('pjSources').querySelector('details');
-    panel.open=true;panel.querySelector('summary').focus();panel.scrollIntoView({block:'start'});
+    if(!byId('pjPanelDocs').hidden){
+     byId('pjInputs').open=true;
+     byId('pjInputs').querySelector('summary').focus();
+    }else byId(byId('pjPanelRefs').hidden?'pjTabRefs':'pjTabDocs').click();
    };
   }
+  if(first)byId('pjNext').onclick=()=>{
+   byId('pjTabChecks').click();byId('pjChoices').querySelector('button')?.focus();
+  };
   if(review.correspondence)byId('pjNext').onclick=()=>{
    if(w.prior&&!confirm(t('把本次回信移到前信栏，替换更早一封？','Move the latest reply to the previous field, replacing the older one?')))return;
    w.prior=w.incoming;w.incoming='';w.dirty=true;select('project');byId('pjIncoming').focus();
   };
-  for(const x of r.files){
-   const b=document.createElement('button');b.textContent=x.name;b.onclick=()=>save(new Blob([unpack(x.base64)]),x.name);byId('pjFiles').append(b);
-  }
+  fileGroups(r,save,t);
   editor(tools,byId('pjEdit'),r.reports,w.edits);
  }
  function draw(tools){
@@ -283,7 +464,7 @@ const studio=(()=>{
   node.innerHTML=(intro?'<small>'+esc(intro)+(a?.research_topics?.length?t(' · 模型建议主题',' · AI topic suggestions'):'')+'</small>':'')+
    (w.restored?'<div class="pjRestore">'+box(t('已恢复本地草稿。请核实后再执行，未导入任何已确认事实。','Restored as an unverified draft. Review it before running.'))+'</div>':'')+
    (changed?box('<b>'+t('对话有新进展','New conversation details')+'</b><p>'+esc(recent.at(-1))+'</p><div class="deskRow">'+button('pjMerge',t('追加新消息','Append updates'))+button('pjKeep',t('保留手稿','Keep my notes'))+'</div>'):'')+
-   '<div id="pjResults"></div><div id="pjPlan">'+
+   '<div id="pjResults"></div><details id="pjInputs" open><summary>'+t('修改资料与计划','Edit inputs and plan')+'</summary><div id="pjPlan">'+
    textArea('pjGoal',t('这次想办成什么？','What do you need?'),w.goal,300,2)+
    fold(t('核对 HR 回信','Compare HR replies')+(w.incoming||w.prior?' · '+[w.incoming,w.prior].filter(Boolean).length:''),
     '<small>'+t('只贴正文并隐去个人信息。执行时交本站核对，不随加密存档保存。','Paste redacted body text only. Reviewed on this service when you run, excluded from backups.')+'</small>'+
@@ -310,7 +491,7 @@ const studio=(()=>{
    (personalAI.connected()?option('pjAI',t('本次请已连接的模型安排核实顺序，只传地区、主题和问题类别','Let the connected model prioritize this run using only region, topics and issue types')):'')+
    (connections.mode()==='off'?'<small>'+t('联网已关，仅查本地索引。','Offline. Local index only.')+'</small>':option('pjOnline',t('本次并行查官网，只查工作地与所选主题','Check official sites for this area and topics only')))+
    '<small>'+t('执行时将所填内容交本站生成中文草稿。不会发信、投递或提交申请。','Prepare Chinese drafts on this service. Nothing is sent to employers or filed.')+'</small>'+
-   '<div class="deskRow">'+button('pjRun',t('执行计划','Run plan'),true)+button('pjStop',t('停止','Stop'))+'</div></div>'+
+   '<div class="deskRow">'+button('pjRun',t('执行计划','Run plan'),true)+button('pjStop',t('停止','Stop'))+'</div></div></details>'+
    fold(t('续办与加密存档','Notes and encrypted backup'),textArea('pjNotes',t('下次跟进 · 仅本机','Next steps · device only'),w.notes,1500)+
     '<small>'+t('保存目标、陈述、月份、主题、跟进笔记及证据目录。原件、摘录、密钥、核算结论和申请表不随档保存。丢失口令无法找回。','Includes goal, account, monthly inputs, topics, notes and index only. No attachments, excerpts, keys, results or forms. Passphrase cannot be recovered.')+'</small>'+
     '<label>'+t('存档口令 · 至少 10 位','Passphrase · 10+ characters')+'<input type="password" id="pjPass" autocomplete="new-password" maxlength="160"></label><div class="deskRow">'+button('pjSave',t('加密下载','Encrypt and save'))+
@@ -413,6 +594,7 @@ const studio=(()=>{
     }
    }
   };
+  tools.refreshOutline=outline;
   decisions(tools,w);outline();show(tools,w,fields);checkpoint(tools,w,fields,recent);
  }
  return {draw,editor};
