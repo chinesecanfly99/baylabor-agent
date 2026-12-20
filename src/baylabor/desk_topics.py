@@ -24,7 +24,7 @@ TERMS = {
     "offset": ("强积金", "对冲", "抵销"),
     "maternity": ("产假", "怀孕"),
     "continuous": ("连续性合约", "工时", "468"),
-    "leave": ("年假", "假日", "annual leave"),
+    "leave": ("年假", "年休假", "假日", "annual leave"),
     "contract": ("劳动合同", "雇佣合约", "雇佣合同", "合约", "试用期"),
     "relationship": ("劳动关系", "用工关系"),
     "social": ("社会保险", "社保"),
@@ -32,5 +32,11 @@ TERMS = {
     "noncompete": ("竞业限制", "竞业"),
     "wages": ("工资", "欠薪", "报酬", "薪金", "unpaid wages", "unpaid salary"),
     "bonus": ("年终奖", "奖金", "年终酬金", "双薪"),
-    "overtime": ("加班", "工作时间", "overtime"),
+    "overtime": ("加班", "超時工作", "工作时间", "overtime"),
+}
+
+SHARED = {"leave", "contract", "wages", "bonus", "overtime"}
+TOPICS = {
+    "PRC": SHARED | {"dismissal", "relationship", "social", "protected", "noncompete"},
+    "HK": SHARED | {"notice", "severance", "offset", "continuous", "maternity"},
 }

@@ -1,14 +1,14 @@
 // One private workspace per case. No correspondence or file index in browser storage.
 const taskDesk=(()=>{
  const modal=byId('taskDesk'),states=new WeakMap(),t=(cn,en)=>currentLang==='en'?en:L(cn);
- const tabNames=()=>({...services.names(),plan:t('离职核对单','Exit checklist'),research:t('政策与机构','Official sources'),
+ const tabNames=()=>({...services.names(),project:t('办事工作区','Workspace'),plan:t('离职核对单','Exit checklist'),research:t('政策与机构','Official sources'),
    files:t('证据目录','Evidence index'),form:t('申请草稿','Application draft'),
    mail:t('邮件草稿','Email draft'),reply:t('跟进回复','Follow up')});
  const groups=()=>[[t('核对情况','Review'),'plan','research'],[t('准备材料','Prepare'),'files','form'],[t('沟通跟进','Contact'),'mail','reply']];
  function menu(){
   const more=t('其他操作','More actions');
   return '<details id="deskOther"><summary aria-label="'+more+'" title="'+more+'"><span aria-hidden="true">•••</span></summary>'+
-    '<div class="svcNav"><button id="svcBasic">'+t('常用','Common')+'</button><button id="svcMore">'+t('更多工具','More tools')+'</button></div><nav aria-label="'+more+'" class="deskTabs"></nav></details>';
+    '<div class="svcNav"><button id="svcBasic">'+t('常用','Common')+'</button><button id="deskProject">'+t('工作区','Workspace')+'</button><button id="svcMore">'+t('更多工具','More tools')+'</button></div><nav aria-label="'+more+'" class="deskTabs"></nav></details>';
  }
  function menuPage(more){
   const names=tabNames();
@@ -40,6 +40,7 @@ const taskDesk=(()=>{
   const p=a.exit_sheet?.views[currentLang],todo=p?.rows.filter(r=>!r.recorded)||[];
   const labels={
    ...Object.fromEntries(Object.entries(services.names()).map(([name,title])=>[name,[title,t('打开','Open')]])),
+   project:[t('把证据、金额和依据放在一起核对。','Review evidence, figures and sources together.'),t('查看计划','Review plan')],
    plan:[t('离职核对单','Exit checklist'),t('查看与下载','Review and save')],
    files:[t('把材料按日期排好，列出每份能证明什么。','Put the evidence in order and record what it supports.'),t('整理证据','Index evidence')],
    form:[a.region==='HK'?t('整理调停所需的事实和文件。','Prepare for conciliation.'):t('带入已核对的事实，补全请求和证据。','Review facts, requests and evidence.'),t('准备草稿','Prepare a draft')],
@@ -59,6 +60,7 @@ const taskDesk=(()=>{
     open(task,s);if(modal.open)byId('chatInput').value='';return modal.open;
   }
   const key=[
+   ['project',/^(?:(?:请|請|打开|打開|进入|進入|我的|open|my)\s*)*(?:(?:案件|办事|辦事)?工作[区區]|我的案件|继续办案|繼續辦案|workspace|case workspace)$/i],
    ['plan',/^(?:查看|打开|下載|下载|我的|打開|看|帮我|幫我|\s)*(?:离职核对单|離職核對單|核对单|核對單|exit checklist)$/i],
    ['form',/^(?:请|請|小湾|帮我|幫我|给我|我要|想|要|我想|帮忙|自动|直接|一下|\s|，|,)*(?:生成|准备|填写|填[写寫]|起草|草拟|写|整理|制作|擬|寫|產生|準備|申請|申请).{0,15}(?:仲裁申请|仲裁申請|调停准备|調停準備|劳动仲裁|勞動仲裁)|^(?:draft|prepare).{0,15}arbitration/i],
    ['files',/^(?:.{0,12})(?:整理|制作|列出|汇总|收集|生成).{0,9}(?:证据|證據)|^(?:organise|organize|index).{0,12}evidence/i],
@@ -95,6 +97,7 @@ const taskDesk=(()=>{
   modal.oncancel=e=>{if(more.open){e.preventDefault();more.open=false;more.querySelector('summary').focus()}};
   panel=modal.querySelector('.deskPage');
   byId('deskClose').ariaLabel=t('关闭','Close');byId('deskClose').onclick=()=>modal.close();
+  byId('deskProject').onclick=()=>select('project');
   byId('svcBasic').onclick=()=>menuPage(false);byId('svcMore').onclick=()=>menuPage(true);
   modal.showModal();select(tab);
   if(tab==='research'&&goal&&/政策|案例|判例|法规|法規|cases|policies/i.test(goal)&&d.jurisdiction!=='UNSET')byId('deskSearch').click();
@@ -131,12 +134,16 @@ const taskDesk=(()=>{
   note('');
   const m=latest(d),view=m?.agent?.exit_sheet?.views[lang],draft=view?.draft||m?.agent?.drafts?.[lang]||m?.responseData?.action_plan?.draft||'';
   const tools={s,d,node,t,box,button,save,note,current,select,draft,view,providers:config?.providers||[],engines:config?.search_providers||[]};
-  if(Object.hasOwn(services.names(),k))services.draw(k,tools);
+  if(k==='project')studio.draw(tools);
+  else if(Object.hasOwn(services.names(),k))services.draw(k,tools);
   else if(k==='mail'||k==='reply')deskMail.draw(k,tools);
   else if(k==='files')files(tools);
   else if(k==='research')research(tools);
   else if(k==='form')form(tools);
   else overview(tools);
+  if(s.work&&k!=='project'){
+   const back=document.createElement('button');back.className='svcLink';back.textContent=t('返回工作区','Back to workspace')+' →';back.onclick=()=>select('project');node.append(back);
+  }
   const next={plan:'bundle',files:'timeline',research:'policy',form:'bundle',reply:'monitor',mail:'resume'};
   if(next[k]){
     const more=document.createElement('button');more.id='svcRelated';more.className='svcLink';
@@ -198,6 +205,17 @@ const taskDesk=(()=>{
     '<div class="deskRow">'+button('deskEditRows',t('编辑目录','Edit index'))+button('deskApplication',t('生成草稿 · Word','Create Word draft'),true)+'</div>');
   for(const [id,key] of [['deskRequest','requests'],['deskFacts','narrative']]){
    byId(id).value=f[key];byId(id).oninput=e=>{f[key]=e.target.value;if(key==='narrative')f.edited=true};
+  }
+  const copy=document.createElement('details');copy.className='deskFold';
+  copy.innerHTML='<summary>'+t('分栏复制到官方表格','Copy into an official form')+'</summary><small>'+t('先核对受理范围，再自行粘贴并提交。','Confirm the right office before pasting and submitting yourself.')+'</small><div class="deskRow">'+tools.button('deskCopyRequest',t('复制请求','Copy requests'))+tools.button('deskCopyFacts',t('复制事实','Copy facts'))+'</div>';
+  node.append(copy);
+  for(const [key,field] of [['deskCopyRequest','deskRequest'],['deskCopyFacts','deskFacts']]){
+   byId(key).onclick=async()=>{
+    const input=byId(field);
+    if(!input.value.trim())return tools.note(t('请先填写这一栏。','Complete the field first.'));
+    try{await navigator.clipboard.writeText(input.value);tools.note(t('已复制，请自行核实后粘贴。','Copied. Check before pasting.'))}
+    catch{input.select();tools.note(t('已选中文字，请手动复制。','Selected. Copy manually.'))}
+   };
   }
   byId('deskEditRows').onclick=()=>select('files');
   byId('deskApplication').onclick=()=>{

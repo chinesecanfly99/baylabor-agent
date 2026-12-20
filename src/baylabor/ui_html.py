@@ -370,6 +370,7 @@ __SIDEBAR_HTML__
           <div id="bayActions">
             <button id="bayMode" onclick="bayAgent.model()"></button>
             <button id="baySources" onclick="bayAgent.edit()"></button>
+            <button id="bayDesk" onclick="taskDesk.open('project')"></button>
             <button id="bayExample" onclick="bayAgent.prompt()"></button>
           </div>
           <div id="caseHint"></div>
@@ -1095,7 +1096,7 @@ async function syncDossierRegionToServer(juris, city, silentMsg){
   const hadResults = d.lastMeta || d.cards.length || d.lastPaycheckObj ||
     Object.keys(d.paychecks).length || d.messages.some(m => m.agent && !m.stale);
   if(d.jurisdiction!==juris || changed){
-    if(changed)taskDesk.clear(d);
+    if(changed){taskDesk.clear(d);d.studioFrom=d.messages.length}
     if(d.mission)d.mission.region="UNSET";
     d.agentEpoch=(d.agentEpoch||0)+1;
     bayAgent.expireDrill(d);
@@ -2479,6 +2480,7 @@ __DECISIONS_JS__
 __CAREERS_JS__
 __PERSONAL_JS__
 __AGENT_JS__
+__STUDIO_JS__
 __SERVICE_JS__
 __DESK_JS__
 __MAIL_JS__
@@ -2510,7 +2512,7 @@ for slot, filename in (("__PALETTE_CSS__", "palette.css"),
                        ("__PERSONAL_HTML__", "personal_ai.html"), ("__PERSONAL_CSS__", "personal_ai.css"),
                        ("__CROSS_JS__", "promises.js"), ("__CASES_JS__", "case_notes.js"),
                        ("__CROSS_CSS__", "promises.css"), ("__AGENT_CSS__", "agent.css"), ("__AGENT_JS__", "agent.js"),
-                       ("__DESK_CSS__", "action_desk.css"), ("__SERVICE_JS__", "service_ui.js"), ("__DESK_JS__", "action_desk.js"), ("__MAIL_JS__", "desk_mail.js"), ("__CONNECTION_JS__", "connections.js"),
+                       ("__DESK_CSS__", "action_desk.css"), ("__STUDIO_JS__", "studio.js"), ("__SERVICE_JS__", "service_ui.js"), ("__DESK_JS__", "action_desk.js"), ("__MAIL_JS__", "desk_mail.js"), ("__CONNECTION_JS__", "connections.js"),
                        ("__PERSONAL_JS__", "personal_ai.js"), ("__SIGNING_HTML__", "signing.html"), ("__SIGNING_CSS__", "signing.css"),
                        ("__SIGNING_JS__", "signing.js"), ("__LIBRARY_JS__", "library.js"), ("__GUIDE_JS__", "guide.js"), ("__DECISIONS_JS__", "decisions.js"), ("__CAREERS_JS__", "careers.js"),
                        ("__PRACTICE_HTML__", "practice.html"), ("__PRACTICE_CSS__", "practice.css"),

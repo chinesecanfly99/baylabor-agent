@@ -24,9 +24,9 @@ class Sheet(BaseModel):
     due: Decimal = Field(ge=0, le=10000000, decimal_places=2)
     paid: Decimal = Field(ge=0, le=10000000, decimal_places=2)
     hourly: Decimal | None = Field(None, gt=0, le=100000, decimal_places=4)
-    weekday: Decimal = Field(0, ge=0, le=744, decimal_places=2)
-    rest: Decimal = Field(0, ge=0, le=744, decimal_places=2)
-    holiday: Decimal = Field(0, ge=0, le=744, decimal_places=2)
+    weekday: Decimal = Field(Decimal(0), ge=0, le=744, decimal_places=2)
+    rest: Decimal = Field(Decimal(0), ge=0, le=744, decimal_places=2)
+    holiday: Decimal = Field(Decimal(0), ge=0, le=744, decimal_places=2)
 
     @model_validator(mode="after")
     def validate_hours(self):

@@ -79,15 +79,25 @@ async def refresh(key):
         _active.discard(key)
 
 
+_inflight = {}
+
+
+async def ensure_current(key):
+    if _cache.get(key, (0,))[0] > time.monotonic():
+        return
+    token = (asyncio.get_running_loop(),key)
+    job = _inflight.get(token)
+    if job is None:
+        _active.add(key)
+        job = asyncio.create_task(refresh(key))
+        _inflight[token] = job
+        job.add_done_callback(lambda task: _inflight.pop(token,None))
+    await asyncio.shield(job)
+
+
 @router.get("/news")
 async def headlines():
     seed=json.loads(Path(__file__).with_name("news_seed.json").read_text(encoding="utf-8"))
-    ready=[]
-    for key in SOURCES:
-        if key not in _active and _cache.get(key,(0,))[0]<time.monotonic():
-            _active.add(key)
-            ready.append(refresh(key))
-    if ready:
-        await asyncio.gather(*ready)
+    await asyncio.gather(*(ensure_current(key) for key in SOURCES))
     return {key:(v if v["items"] else dict(items=seed[key],state="snapshot",checked=""))
             for key in SOURCES for v in [_cache.get(key,(0,dict(items=[])))[1]]}

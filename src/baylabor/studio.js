@@ -1,0 +1,267 @@
+// Case work stays in the current taskDesk state. There is no implicit storage or background submission.
+const studio=(()=>{
+ const endpoint='/api/v3/worker/desk/';
+ const unpack=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));
+ const pack=x=>{let out='';for(let i=0;i<x.length;i+=8192)out+=String.fromCharCode(...x.subarray(i,i+8192));return btoa(out)};
+ const fold=(label,body,open=false)=>'<details class="deskFold" '+(open?'open':'')+'><summary>'+label+'</summary>'+body+'</details>';
+ const option=(id,label,on=false)=>'<label class="deskOpt"><input type="checkbox" id="'+id+'" '+(on?'checked':'')+'><span>'+label+'</span></label>';
+ const textArea=(id,label,value,max,rows=3)=>'<label>'+label+'<textarea id="'+id+'" maxlength="'+max+'" rows="'+rows+'" autocomplete="off">'+esc(value||'')+'</textarea></label>';
+ const region=d=>({region:d.jurisdiction,city:d.city||''});
+ const revision=d=>[d.jurisdiction,d.city,d.dossierVersion,d.messages.length].join(':');
+ const stamp=(d,s)=>JSON.stringify([revision(d),s.rows.map(x=>[x.name,x.source,x.date,x.purpose,x.excerpt]),s.form?.requests,s.form?.narrative]);
+ const post=async(path,payload,signal)=>{
+  const res=await workerFetch(endpoint+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal});
+  if(!res.ok)throw new Error(String(res.status));return res.json();
+ };
+ const items=(hk,t)=>({
+  ...(hk?{notice:t('通知期','Notice'),severance:t('遣散与长服金','Severance'),offset:t('强积金对冲','MPF offset'),continuous:t('连续性合约','Continuous contract'),maternity:t('产假','Maternity')}:
+  {dismissal:t('解除合同','Termination'),relationship:t('劳动关系','Employment status'),social:t('社保','Social insurance'),protected:t('特殊保护','Protection'),noncompete:t('竞业限制','Non-compete')}),
+  contract:t('合同条款','Contract'),wages:t('工资','Pay'),overtime:t('加班','Overtime'),bonus:t('奖金','Bonus'),leave:t('休假','Leave')
+ });
+ const hints={dismissal:/离职|解除|裁员|不用来|解雇|辭退|辞退|terminat|dismiss/i,notice:/解僱|通知|離職|离职|解雇|notice|dismiss/i,severance:/遣散|裁員|裁员|長期服務|长期服务|severance/i,offset:/对冲|抵銷|强积金|強積金|MPF/i,contract:/合同|合约|合約|offer|contract/i,wages:/工资|工資|薪|发少|報酬|pay|wage/i,overtime:/加班|超時|overtime/i,bonus:/奖金|獎金|bonus/i,leave:/年假|休假|leave/i,relationship:/劳动关系|勞動關係/,social:/社保|社會保險/,protected:/孕期|工伤|工傷/,noncompete:/竞业|競業/,continuous:/連續性|连续性/,maternity:/产假|產假/};
+ function suggested(a,fields,words){
+  const keys=[...(a?.research_topics||[]),a?.knowledge?.topic,...Object.keys(fields).filter(k=>hints[k]?.test(words))];
+  if(a?.kind==='departure')keys.push(fields.notice?'notice':'dismissal');
+  if(a?.kind==='paycheck')keys.push('wages');
+  if(a?.kind==='sign')keys.push('contract');
+  return [...new Set(keys.filter(k=>Object.hasOwn(fields,k)))].slice(0,3);
+ }
+ function paragraphs(r){
+  return [r.summary,...r.sections.map(x=>[x.heading,...x.lines].join('\n')),...r.links.map(x=>x.title+'\n'+x.url)].filter(Boolean).join('\n\n');
+ }
+ function editor(tools,area,reports,edits={}){
+  const {d,s,t,note,current,button,save}=tools;
+  const version=revision(d);
+  const list=reports.map(r=>({title:r.title,body:paragraphs(r)}));
+  for(const r of reports.filter(r=>r.title.includes('简历'))){
+   r.sections.filter((_,i)=>i%2===0).forEach(x=>list.push({title:'简历 · '+x.heading,body:['【姓名】    【电话】    【邮箱】',x.heading,...x.lines].join('\n\n')}));
+  }
+  const section=document.createElement('div');area.append(section);
+  section.innerHTML=fold(t('预览与编辑副本','Preview and edit a copy'),
+   '<label>'+t('选择文书','Choose a document')+'<select id="edSelect">'+list.map((x,i)=>'<option value="'+i+'">'+esc(x.title)+'</option>').join('')+'</select></label>'+
+   '<div id="edFields"></div><small>'+t('副本单独导出，编辑不改变原件或核算结果。请自行复核改动。','Edits export separately and do not update calculations. Review changes before use.')+'</small>'+
+   '<div class="deskRow">'+button('edWord','Word',true)+button('edPdf','PDF')+button('edRestore',t('还原原文','Restore'))+button('edUndo',t('撤销还原','Undo restore'))+'</div>');
+  const files=edits.files??=list.map(x=>({...x}));
+  const pick=byId('edSelect'),fields=byId('edFields');
+  const render=()=>{
+   edits.index=pick.selectedIndex;const file=files[pick.selectedIndex];
+   fields.innerHTML='<label>'+t('标题','Title')+'<input id="edTitle" maxlength="100" autocomplete="off"></label>'+textArea('edText',t('正文','Text'),file.body,15000,9);
+   byId('edTitle').value=file.title;
+   fields.oninput=e=>{e.stopPropagation();file.title=byId('edTitle').value;file.body=byId('edText').value};
+  };
+  pick.selectedIndex=edits.index||0;section.oninput=e=>e.stopPropagation();render();
+  byId('edUndo').hidden=true;
+  const previous=new Map();
+  byId('edRestore').onclick=()=>{previous.set(pick.value,files[pick.selectedIndex]);files[pick.selectedIndex]={...list[pick.selectedIndex]};render();byId('edUndo').hidden=false};
+  byId('edUndo').onclick=()=>{if(previous.has(pick.value)){files[pick.selectedIndex]=previous.get(pick.value);previous.delete(pick.value);render()}byId('edUndo').hidden=true};
+  pick.onchange=()=>{render();byId('edUndo').hidden=!previous.has(pick.value)};
+  for(const [id,format] of [['edWord','docx'],['edPdf','pdf']]){
+   byId(id).onclick=async e=>{
+    const {title,body}=files[pick.selectedIndex],b=e.currentTarget;
+    if(!title.trim()||!body.trim()||body.length>15000||title.length>100)return note(t('请核对标题与正文长度。','Check the title and text length.'));
+    b.disabled=true;
+    try{
+     const out=await post('edition',{...region(d),title,content:body},AbortSignal.timeout(15000));
+     if(current()&&section.isConnected&&version===revision(d))save(new Blob([unpack(out[format])]),'BayLabor-edit.'+format);
+    }catch{note(t('导出未完成，请检查文字后重试。','Check the document and retry.'))}
+    finally{b.disabled=false}
+   };
+  }
+ }
+ // Local encrypted handoff. Only declared editable fields and evidence metadata may travel.
+ async function seal(pass,input,restore=false){
+  const enc=new TextEncoder(),subtle=crypto.subtle;
+  const salt=restore?unpack(input.salt):crypto.getRandomValues(new Uint8Array(16));
+  const iv=restore?unpack(input.iv):crypto.getRandomValues(new Uint8Array(12));
+  if(salt.length!==16||iv.length!==12||pass.length<10)throw Error('invalid');
+  const base=await subtle.importKey('raw',enc.encode(pass),'PBKDF2',false,['deriveKey']);
+  const key=await subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,[restore?'decrypt':'encrypt']);
+  const params={name:'AES-GCM',iv,additionalData:enc.encode('BayLabor-Work-v1')};
+  if(restore)return JSON.parse(new TextDecoder().decode(await subtle.decrypt(params,key,unpack(input.data))));
+  return {salt:pack(salt),iv:pack(iv),data:pack(new Uint8Array(await subtle.encrypt(params,key,enc.encode(JSON.stringify(input)))))};
+ }
+ const metadata=rows=>rows.map(({name,date,source,purpose})=>({name,date,source,purpose}));
+ function checkpoint(tools,w,fields,recent){
+  const {s,d,t,save,note,current,select}=tools;
+  const password=byId('pjPass');
+  byId('pjSave').onclick=async()=>{
+   if(password.value.length<10)return note(t('请输入至少 10 位的独立口令。','Use a separate passphrase of at least 10 characters.'));
+   const data={...region(d),goal:w.goal,facts:w.facts,months:w.months,topics:w.topics,rows:metadata(s.rows),notes:w.notes};
+   try{
+    const out=await seal(password.value,data);password.value='';
+    if(current())save(new Blob([JSON.stringify(out)]),'BayLabor-work.bay');
+   }catch{note(t('无法加密，请检查浏览器。','Encryption unavailable in this browser.'))}
+  };
+  byId('pjLoad').onchange=async e=>{
+   const file=e.target.files[0];if(!file)return;e.target.value='';
+   try{
+    if(file.size>300000)throw Error();
+    const data=await seal(password.value,JSON.parse(await file.text()),true);password.value='';
+    if(!current())return;
+    if(data.region!==d.jurisdiction||data.city!==(d.city||''))return note(t('地区不一致，请在相同工作地的新对话里打开。','Open in a new chat for the same work region.'));
+    const read=(v,max)=>{if(typeof v!=='string'||v.length>max)throw Error();return v};
+    if(!Array.isArray(data.rows)||data.rows.length>50||!Array.isArray(data.topics)||data.topics.length>3||!data.topics.every(k=>typeof k==='string'&&Object.hasOwn(fields,k)))throw Error();
+    const rows=data.rows.map(x=>({name:read(x.name,240),date:read(x.date,32),purpose:read(x.purpose,220),source:read(x.source,120),basis:t('仅目录','Index only'),excerpt:''}));
+    const state={goal:read(data.goal,300),facts:read(data.facts,2500),notes:read(data.notes,1500),months:read(data.months,2500),topics:data.topics,stamp:revision(d),restored:true};
+    if(recent.length||s.rows.length||s.form?.requests||s.inputs?.rows||w.goal||w.facts||w.months||w.notes||w.result)return note(t('请新建空白对话再导入，避免覆盖或混合材料。','Use an empty new chat to avoid mixing files.'));
+    s.rows=rows;s.work=state;select('project');
+   }catch{note(t('口令或存档无效，未导入。','Invalid passphrase or file. Nothing imported.'))}
+  };
+ }
+function show(tools,w,fields){
+  const {s,d,t,button,box,save,select,node}=tools,area=byId('pjResults'),r=w.result;
+  area.replaceChildren();
+  if(!r)return;
+  if(w.fingerprint!==stamp(d,s)||w.dirty){
+   area.innerHTML=box(t('资料或计划已有变动，请重新执行。旧文件已收起。','Inputs changed. Run again for current files.'));return;
+  }
+  const last=w.previous,months=r.reports.find(x=>x.sheets['月度工资'])?.summary;
+  const names={multi:t('多站正文','Several sites'),match:t('单站正文','One site'),title:t('仅标题','Titles only'),library:t('本地索引','Local index'),empty:t('待核实','No source')};
+  const sources=r.branches.map(x=>fold(fields[x.topic]+' · '+names[x.state]+(x.cached?t(' · 缓存',' · cached'):'')+(x.failed?t(' · 查询不全',' · partial'):''),
+   '<small>'+t('关键词命中不代表适用于本案。','Keyword matches do not establish applicability.')+'</small>'+
+   x.rows.map(y=>'<div class="deskRef"><small>'+esc(({title:t('标题','Title'),library:t('索引','Index'),match:t('正文','Text')})[y.state])+' · '+esc(y.at)+'</small><a rel="noopener noreferrer" target="_blank" href="'+esc(y.url)+'">'+esc(y.title)+' ↗</a><p>'+esc(y.excerpt)+'</p></div>').join(''))).join('');
+  const trace=r.steps.map(x=>({name:x.name,state:x.state,ms:x.ms||0}));
+  const updates=[];
+  for(const branch of r.branches){
+   const prev=last?.sources?.find(x=>x.topic===branch.topic);
+   if(!prev)continue;
+   if(branch.online!==prev.online){updates.push(fields[branch.topic]+t(' · 检索方式改变',' · lookup mode changed'));continue}
+   const count=branch.rows.filter(y=>!prev.rows.some(x=>x.url===y.url&&x.state===y.state&&x.excerpt===y.excerpt)).length;
+   if(count||branch.state!==prev.state||branch.failed!==prev.failed||branch.rows.length!==prev.rows.length){
+    updates.push(fields[branch.topic]+' · '+names[prev.state]+' → '+names[branch.state]+' · '+count+t(' 条新增或有变动，请核对原文',' new or updated entries. Check originals.'));
+   }
+  }
+  const diff=last?fold(t('与上次对比','Changes since last run'),'<p>'+esc(last.months||'—')+' → '+esc(months||'—')+'</p><p>'+t('待核项','Checks')+' '+last.count+' → '+r.gaps.length+'</p>'+updates.map(x=>'<p>'+esc(x)+'</p>').join('')):'';
+  area.innerHTML='<div class="pjSummary"><small>'+t('程序复核','Rule review')+' · '+r.elapsed_ms+' ms · '+r.files.length+t(' 个文件',' files')+'</small><h3>'+esc(months||t('已整理办事材料','Case files prepared'))+'</h3>'+
+    (r.gaps.length?'<p>'+esc(r.gaps[0])+'</p>':'')+
+    '<div class="deskRow">'+button('pjZip',t('整包下载','Download ZIP'),true)+button('pjNext',t('下一步','Next step'))+'</div></div>'+diff+
+    (r.gaps.length?fold(t('逐项核实','Review checklist')+' · '+r.gaps.length,r.gaps.map((x,i)=>option('pjCheck'+i,esc(x),w.done.includes(i))).join('')):'')+
+    sources+fold(t('分别下载','Individual downloads'),'<div id="pjFiles" class="deskRow"></div>')+
+    fold(t('执行记录','Run history'),trace.map(x=>'<p>'+esc(x.name)+' · '+esc(x.state)+' · '+x.ms+' ms</p>').join('')+button('pjTrace',t('导出匿名记录','Export timings')))+
+    '<div id="pjEdit"></div>';
+  r.gaps.forEach((_,i)=>byId('pjCheck'+i).onchange=e=>{w.done=w.done.filter(j=>j!==i);if(e.target.checked)w.done.push(i)});
+  byId('pjZip').onclick=()=>save(new Blob([unpack(r.zip)],{type:'application/zip'}),'BayLabor-work.zip');
+  byId('pjTrace').onclick=()=>save(new Blob([JSON.stringify({schema:1,mode:r.mode,elapsed_ms:r.elapsed_ms,steps:trace})],{type:'application/json'}),'BayLabor-timings.json');
+  byId('pjNext').onclick=()=>select(r.gaps.some(x=>/目录|材料|原件|日期与|不同记录/.test(x))?'files':r.branches.some(x=>x.failed||!['multi','match'].includes(x.state))?'research':r.reports.some(x=>x.title.includes('催付'))?'letter':'reply');
+  for(const x of r.files){
+   const b=document.createElement('button');b.textContent=x.name;b.onclick=()=>save(new Blob([unpack(x.base64)]),x.name);byId('pjFiles').append(b);
+  }
+  editor(tools,byId('pjEdit'),r.reports,w.edits);
+ }
+ function draw(tools){
+  const {d,s,node,t,button,box,note,current,select,view,draft}=tools;
+  if(!['PRC','HK'].includes(d.jurisdiction)){node.innerHTML=box(t('先在首页选择工作地区。相同地区的工作区才可续办。','Select your work region first. Saved work can only reopen in that region.'));return}
+  const hk=d.jurisdiction==='HK',fields=items(hk,t),m=d.messages.at(-1),a=m&&!m.stale?m.agent:null;
+  const recent=d.messages.slice(d.studioFrom||0).filter(x=>x.role==='user'&&!x.savedText&&x.rawText).slice(-6).map(x=>x.rawText.slice(0,380));
+  const actual=recent.join('\n');
+  const base=s.revision===d.dossierVersion?s.inputs||{}:{};
+  const w=s.work??={goal:(recent[0]||'').slice(0,300),facts:(base.facts||view?.notes||actual).slice(0,2500),months:base.rows||'',standard:base.standard||false,notes:'',topics:suggested(a,fields,actual),stamp:revision(d)};
+  const changed=w.stamp!==revision(d);
+  const skill=a?.specialty;
+  const selected=()=>w.topics.map(k=>fields[k]).join(' · ')||t('不检索','No source lookup');
+  const intro=skill?(currentLang==='en'?skill.id:L(skill.title))+' · '+(({live:t('模型参与','AI assisted'),rules:t('基础模式','Rules'),mixed:t('混合模式','Mixed')})[a.mode]||t('备用模式','Fallback')):'';
+  node.className='pjStudio';
+  node.innerHTML=(intro?'<small>'+esc(intro)+(a?.research_topics?.length?t(' · 模型建议主题',' · AI topic suggestions'):'')+'</small>':'')+
+   (w.restored?'<div class="pjRestore">'+box(t('已恢复本地草稿。请核实后再执行，未导入任何已确认事实。','Restored as an unverified draft. Review it before running.'))+'</div>':'')+
+   (changed?box('<b>'+t('对话有新进展','New conversation details')+'</b><p>'+esc(recent.at(-1))+'</p><div class="deskRow">'+button('pjMerge',t('更新陈述','Refresh notes'))+button('pjKeep',t('保留手稿','Keep my notes'))+'</div>'):'')+
+   '<div id="pjResults"></div><div id="pjPlan">'+
+   textArea('pjGoal',t('这次想办成什么？','What do you need?'),w.goal,300,2)+
+   fold(t('核对事实与材料','Facts and evidence')+' · '+s.rows.length,t('仅作本人陈述，可直接更正。','Editable account, not verified facts.')+
+    textArea('pjFacts',t('已知情况','Your account'),w.facts,2500,4)+
+    (draft?fold(t('查看对话草稿','Conversation draft'),'<p>'+esc(draft)+'</p>'):'')+
+    '<div class="deskRow">'+button('pjFilesGo',t('整理证据','Evidence index')+' · '+s.rows.length)+button('pjForm',hk?t('调停准备','Conciliation'):t('申请草稿','Application'))+'</div>'+
+    (s.rows.length?option('pjIndex',t('附证据目录','Include index'),!w.restored)+option('pjExcerpt',t('同时核对每份前 1,200 字','Read up to 1,200 characters per file')):'')+
+    (s.form?.requests&&s.form?.narrative&&s.form.version===d.dossierVersion?option('pjApplication',t('附已填写的申请草稿','Include your application draft')):''))+
+   fold(t('核算工资差额','Reconcile pay')+' · '+(hk?'HKD':'CNY'),
+    textArea('pjMonths',t('每行填写月份、应付、已付','Month, expected and paid, one month per line'),w.months,2500)+
+    '<small>'+t('示例 2026-08 10000 8000。同一税费口径。','Example 2026-08 10000 8000. Use a consistent tax basis.')+'</small>'+
+    (hk?'<small>'+t('可再填约定加班时薪、时数。','Optionally add agreed hourly rate and hours.')+'</small>':
+     '<small>'+t('可再填时薪、工作日延时、休息日未补休、法定休假日时数。','Optional hourly rate, weekday, uncompensated rest-day and holiday hours.')+'</small>'+option('pjStd',t('确认按标准工时测算','Confirm standard hours'),w.standard)),!!w.months)+
+   fold(t('调整核查主题','Choose research topics')+' · <span id="pjPicked">'+esc(selected())+'</span>',
+     '<small>'+t('最多三个，按工作地查询。','Up to three topics, scoped by workplace.')+'</small><div class="pjTopics">'+Object.entries(fields).map(([k,v])=>option('pj-'+k,v,w.topics.includes(k))).join('')+'</div>')+
+   '<div id="pjOutline"></div>'+
+   (connections.mode()==='off'?'<small>'+t('联网已关，仅查本地索引。','Offline. Local index only.')+'</small>':option('pjOnline',t('本次并行查官网，只查工作地与所选主题','Check official sites for this area and topics only')))+
+   '<small>'+t('执行时将所填内容交本站生成中文草稿。不会发信、投递或提交申请。','Prepare Chinese drafts on this service. Nothing is sent to employers or filed.')+'</small>'+
+   '<div class="deskRow">'+button('pjRun',t('执行计划','Run plan'),true)+button('pjStop',t('停止','Stop'))+'</div></div>'+
+   fold(t('续办与加密存档','Notes and encrypted backup'),textArea('pjNotes',t('下次跟进 · 仅本机','Next steps · device only'),w.notes,1500)+
+    '<small>'+t('保存目标、陈述、月份、主题、跟进笔记及证据目录。原件、摘录、密钥、核算结论和申请表不随档保存。丢失口令无法找回。','Includes goal, account, monthly inputs, topics, notes and index only. No attachments, excerpts, keys, results or forms. Passphrase cannot be recovered.')+'</small>'+
+    '<label>'+t('存档口令 · 至少 10 位','Passphrase · 10+ characters')+'<input type="password" id="pjPass" autocomplete="new-password" maxlength="160"></label><div class="deskRow">'+button('pjSave',t('加密下载','Encrypt and save'))+
+    '<label class="deskPick">'+t('打开存档','Open backup')+'<input type="file" accept=".bay" id="pjLoad"></label></div>');
+  if(!changed && w.result && !w.dirty && w.fingerprint===stamp(d,s)){
+   for(const id of ['pjIndex'])if(byId(id))byId(id).checked=!!w.lastRun?.[id];
+  }
+  const run=byId('pjRun'),stop=byId('pjStop'),plan=byId('pjPlan');
+  stop.hidden=true;
+  const invalid=()=>{if(!w.dirty){w.dirty=true;show(tools,w,fields)}};
+  const checked=id=>!!byId(id)?.checked;
+  const outline=()=>{
+   const parts=[t('梳理事实','Intake')];
+   if(checked('pjIndex'))parts.push(t('证据时间线','Timeline'));
+   if(w.months.trim())parts.push(t('对账与催付函','Pay and letter'));
+   if(w.topics.length)parts.push(w.topics.length+t(' 项依据',' topics'));
+   if(checked('pjApplication'))parts.push(t('申请草稿','Application'));
+   parts.push(t('复核与打包','Review and export'));
+   byId('pjOutline').innerHTML=parts.map(x=>'<span>'+esc(x)+'</span>').join('<i aria-hidden="true">→</i>');
+   byId('pjPicked').textContent=selected();
+   if(byId('pjOnline')){byId('pjOnline').disabled=!w.topics.length;if(!w.topics.length)byId('pjOnline').checked=false}
+   if(byId('pjExcerpt')){byId('pjExcerpt').disabled=!checked('pjIndex');if(!checked('pjIndex'))byId('pjExcerpt').checked=false}
+   run.disabled=changed||!!s.indexing;
+   run.textContent=w.result?t('重新执行','Run again'):t('执行计划','Run plan');
+  };
+  if(changed){
+   const confirmChanges=merge=>{
+    if(merge){w.facts=actual.slice(0,2500);w.topics=suggested(a,fields,actual)}
+    w.stamp=revision(d);w.dirty=true;w.standard=false;select('project');
+   };
+   byId('pjMerge').onclick=()=>confirmChanges(true);byId('pjKeep').onclick=()=>confirmChanges(false);
+  }
+  byId('pjNotes').oninput=e=>w.notes=e.target.value;
+  byId('pjFilesGo').onclick=()=>select('files');byId('pjForm').onclick=()=>select('form');
+  plan.oninput=e=>{
+   const next=Object.keys(fields).filter(k=>checked('pj-'+k));
+   if(next.length>3){e.target.checked=false;return note(t('一次最多核查三个主题。','Choose up to three topics.'))}
+   Object.assign(w,{goal:byId('pjGoal').value,facts:byId('pjFacts').value,months:byId('pjMonths').value,standard:checked('pjStd'),topics:next});
+   note('');invalid();outline();
+  };
+  run.onclick=async()=>{
+   if(!w.goal.trim()){byId('pjGoal').focus();return note(t('先写一个办事目标。','Enter your objective.'))}
+   const payload={...region(d),lang:currentLang,goal:w.goal,facts:w.facts,topics:w.topics,online:checked('pjOnline')&&connections.mode()!=='off',wages:[],standard:!!w.standard};
+   if(d.dossierVersion&&d.dossier_id)Object.assign(payload,{dossier_id:d.dossier_id,version:d.dossierVersion});
+   if(checked('pjApplication'))Object.assign(payload,{requests:s.form.requests,narrative:s.form.narrative});
+   if(checked('pjIndex'))payload.evidence=s.rows.map(({name,date,source,purpose,basis,excerpt})=>({name,date,source,purpose,...(checked('pjExcerpt')?{basis,excerpt}:{basis:'仅目录'})}));
+   for(const line of w.months.split('\n').filter(x=>x.trim())){
+    const cols=line.trim().split(/[\s，,]+/);
+    if(![3,hk?5:7].includes(cols.length)||!cols.slice(1).every(x=>/^\d+(\.\d+)?$/.test(x))||(!hk&&cols.length===7&&!w.standard))return note(t('请核对工资列及工时制度。','Check monthly columns and work schedule.'));
+    const [period,due,paid,hourly,weekday,rest,holiday]=cols;
+    payload.wages.push({period,due,paid,hourly,weekday,rest,holiday});
+   }
+   if(!w.dirty&&w.result)invalid();
+   const start=stamp(d,s),ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),23000);
+   const buttons=[...plan.querySelectorAll('button,input,textarea')].filter(b=>b!==stop);
+   buttons.forEach(b=>b.disabled=true);stop.hidden=false;stop.onclick=()=>ctrl.abort();
+   const cancel=()=>ctrl.abort();byId('taskDesk').addEventListener('close',cancel,{once:true});
+   node.setAttribute('aria-busy','true');
+   note(payload.online?t('正在并行核对材料与官网…','Checking files and official sources…'):t('正在整理材料、复核并打包…','Checking and preparing files…'));
+   try{
+    const data=await post('project',payload,ctrl.signal);
+    if(!current()||ctrl.signal.aborted)return;
+    if(start!==stamp(d,s))return note(t('资料已变化，请重新执行。','Details changed. Please retry.'));
+    node.querySelector('.pjRestore')?.remove();
+    if(w.result)w.previous={months:w.result.reports.find(x=>x.sheets['月度工资'])?.summary,count:w.result.gaps.length,sources:w.result.branches};
+    w.lastRun=Object.fromEntries(['pjIndex'].map(id=>[id,checked(id)]));
+    Object.assign(w,{result:data,dirty:false,edits:{},done:[],restored:false,fingerprint:start});
+    for(const id of ['pjApplication','pjExcerpt','pjOnline'])if(byId(id))byId(id).checked=false;
+    show(tools,w,fields);note('');byId('taskDesk').scrollTop=0;
+   }catch(err){
+    note(ctrl.signal.aborted?t('已停止等待，可重试。','Stopped waiting. Retry when ready.'):err.message==='409'?t('工作地或案卷待核实，请先回对话确认。','Verify your workplace and file in chat.'):err.message==='422'?t('请检查月份、金额、证据及计划。','Check months, amounts, evidence and plan.'):t('暂未完成。保留当前输入，可减少主题或关闭联网再试。','Inputs retained. Try fewer topics or local mode.'));
+   }finally{
+    clearTimeout(timeout);byId('taskDesk').removeEventListener('close',cancel);
+    if(current()){
+     buttons.forEach(b=>b.disabled=false);stop.hidden=true;node.removeAttribute('aria-busy');outline();
+    }
+   }
+  };
+  outline();show(tools,w,fields);checkpoint(tools,w,fields,recent);
+ }
+ return {draw,editor};
+})();

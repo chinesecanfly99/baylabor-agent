@@ -19,6 +19,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from . import agent_evidence as evidence
 from . import (
     action_desk,
+    specialties,
+    desk_topics,
     professional,
     live_lookup,
     worker_mcp,
@@ -84,6 +86,7 @@ class Action(BaseModel):
     tool: Tool
     reply: str | None = Field(default=None, max_length=320)
     suggest: action_desk.SUGGEST | None = None
+    research_topics: list[str] = Field(default_factory=list, max_length=3)
     reading: case_turn.Reading | None = None
     then: list[Tool] = Field(default_factory=list, max_length=4)
     topic: str | None = Field(None, max_length=20)
@@ -1046,6 +1049,13 @@ class Mission:
                 role = "interaction" if set(allowed) <= {"draft","rank","ask","finish","brief"} else "execution"
                 if open_chat and fallback=="ask":role="interaction"
                 prompt+=professional.style(role,open_chat)
+                prompt += specialties.instruction(self)
+                scopes = desk_topics.TOPICS.get(self.region, set())
+                if scopes and self.kind not in ("resume","offers","coach"):
+                    prompt += (" For a concrete case, optionally propose research_topics as a JSON array"
+                               " with 1-3 relevant keys only from "+", ".join(sorted(scopes))+
+                               ". This previews a plan for the worker, never initiates a search."
+                               " For a request spanning evidence, calculations and research you can suggest project.")
                 if self.intake_chat:
                     prompt+=" Use ask with reply only. Address the workplace concern first. Use clarification_goal only for facts not already supplied. Do not imply a web result."
                 if role=="interaction":
@@ -1102,6 +1112,10 @@ class Mission:
                     raise ValueError()
                 if decision.style and decision.tool != "brief" or decision.repair and not can_repair:
                     raise ValueError()
+                if decision.research_topics and self.kind not in ("resume","offers","coach"):
+                    if len(set(decision.research_topics)) != len(decision.research_topics) or not set(decision.research_topics) <= scopes:
+                        raise ValueError()
+                    self.proposed_topics = decision.research_topics
                 if final and decision.suggest:
                     self.proposed = decision.suggest
                 record["status"]="accepted"
@@ -1480,6 +1494,13 @@ class Mission:
 
     async def add_sources(self, result):
         report = result["agent_report"]
+        if not self.outside and report.get("status") != "blocked":
+            report["specialty"] = specialties.brief(self)
+            proposed_topics = getattr(self, "proposed_topics", [])
+            if (proposed_topics and not self.knowledge.get("reason")=="region"
+                    and set(proposed_topics) <= desk_topics.TOPICS.get(report.get("region"),set())
+                    and not result.get("injection_blocked") and not report.get("simulation")):
+                report["research_topics"] = proposed_topics
         report["workflow"] = dict(
             intake="file" if self.file else "text",
             prior_turns=self.req.agent.memory.turns,

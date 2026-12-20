@@ -282,11 +282,14 @@ const bayAgent=(()=>{
   text('bayExample',tr('试试核对 14 薪','試試核對 14 薪','Try a pay discrepancy'));
   text('bayMode',d.optIn&&hasProvider?tr('模型已接入','模型已連接','Model connected'):hasProvider?tr('开启模型规划','啟用模型規劃','Enable model'):tr('连接模型 · API Key','連接模型 · API Key','Connect model · API Key'));
   text('baySources',tr('多份材料','多份文件','Add sources'));
+  text('bayDesk',tr('工作区','工作區','Workspace'));
+  byId('bayDesk').hidden=!!d.mission;
   const a=d.mission, show=a?.kind==='sign';
   const bar=byId('bayContinue');bar.hidden=!a||d.busy;
   if(bar.hidden)return;
   bar.innerHTML='<span>'+esc(names()[a.kind]||names().worker)+' · '+tr('续办中','跟進中','In progress')+'</span>'+
    (show?'<button data-task="edit">'+tr('核对或更正','核對或更正','Edit sources')+'</button><button data-task="save">'+(d.baySaved?tr('更新存档','更新存檔','Update saved'):tr('本机保存续办','本機儲存跟進','Save locally'))+'</button>':'')+
+   '<button data-task="project">'+tr('工作区','工作區','Workspace')+'</button>'+
    '<button data-task="clear">'+tr('结束并清除','結束並清除','End & clear')+'</button>';
  }
  function clearSaved(){
@@ -322,6 +325,7 @@ const bayAgent=(()=>{
  }
  byId('bayContinue').onclick=e=>{
   const d=activePractice(),k=e.target.dataset.task;
+  if(k==='project')taskDesk.open('project');
   if(k==='edit')edit();
   if(k==='save')save(d);
   if(k==='clear'&&confirm(tr('删除本次对话及本机续办材料？','刪除此對話及本機跟進資料？','Delete this chat and its saved task?')))removeChat(d);

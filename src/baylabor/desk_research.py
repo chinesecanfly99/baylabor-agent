@@ -22,6 +22,18 @@ router = APIRouter(prefix="/api/v3/worker/desk")
 # The first term is the only text that can leave for court search.
 _CACHE = {}
 _briefs = {}
+# Additional official pages for known gaps. Exact URLs only, never user input.
+_CONTRACT = "https://www.gjxfj.gov.cn/2012-12/28/c_139960029.htm"
+_HOURS = "https://www.court.gov.cn/zixun/xiangqing/319161.html"
+_HK_HOURS = "https://www.labour.gov.hk/tc/faq/cap57b_whole.htm"
+_HOLIDAY = "https://xzfg.moj.gov.cn/front/law/detail?LawID=208"
+_SUPPLEMENTS = {
+    ("PRC", "wages"): [(_CONTRACT, "劳动合同法 · 国家信访局转载", "law"),(_HOURS,"最高人民法院 · 超时加班争议典型案例","case")],
+    ("PRC", "overtime"): [(_HOURS, "人社部、最高人民法院 · 超时加班争议典型案例","case"), (_CONTRACT,"劳动合同法 · 国家信访局转载","law")],
+    ("PRC", "leave"): [(_HOLIDAY, "国家行政法规库 · 职工带薪年休假条例","law")],
+    ("HK", "overtime"): [(_HK_HOURS, "勞工處 · 僱傭條例常見問題","guide")],
+}
+
 
 
 class Query(BaseModel):
@@ -97,8 +109,8 @@ async def check_page(url, topic):
 
 
 async def news(key):
-    if work_news._cache.get(key, (0,))[0] <= time.monotonic():
-        await work_news.refresh(key)
+    # Sibling topic lookups share the regional feed and its existing TTL.
+    await work_news.ensure_current(key)
     return work_news._cache.get(key, (None, {}))[1]
 
 
@@ -110,10 +122,13 @@ def search_enabled():
     return env("WEB_SEARCH") == "tavily" and bool(env("TAVILY_API_KEY"))
 
 
+PINNED = {urlsplit(url).netloc: url for url in (_CONTRACT, _HOLIDAY)}
+
+
 def allowed_hosts(region, city):
     return {
         host for host, place in kb.HOSTS[region].items() if not place or place == city
-    }
+    } | (set(PINNED) if region == "PRC" else set())
 
 
 def approved_title(row, region, city, topic, hosts):
@@ -134,6 +149,7 @@ def approved_title(row, region, city, topic, hosts):
         return (
             u.scheme == "https"
             and u.netloc in hosts
+            and PINNED.get(u.netloc, url) == url
             and not u.query
             and not u.fragment
             and u.path.endswith((".htm", ".html", ".pdf"))
@@ -223,6 +239,7 @@ def prepare(req: Query):
     ):
         return {"state": "clarify"}
     topics = {c["topic"] for c in bank["cards"]} & TERMS.keys()
+    topics.update(k for area,k in _SUPPLEMENTS if area == region)
     topic = hit.get("topic")
     if topic not in topics or not overlaps(req.query, topic):
         # A short routing phrase ("查政策") alone must not pick an arbitrary topic.
@@ -273,8 +290,10 @@ def prepare(req: Query):
     rows = {}
     for c in cards[:3]:
         rows[c["url"]] = {"title": c["title"], "kind": c["kind"], "date": c["checked"]}
+    for url,title,kind in _SUPPLEMENTS.get((region,topic), []):
+        rows.setdefault(url, {"title":title, "kind":kind, "date":""})
     if topic == "dismissal" and region == "PRC":
-        rows["https://www.gjxfj.gov.cn/2012-12/28/c_139960029.htm"] = {
+        rows[_CONTRACT] = {
             "title": "中华人民共和国劳动合同法（2012 修正）· 国家信访局转载",
             "kind": "law",
             "date": "",

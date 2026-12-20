@@ -155,6 +155,73 @@ def main():
         try:
             region("深圳")
             screen("home")
+            p.click("#bayDesk")
+            p.fill("#pjGoal", "核对深圳工资与解除方案")
+            p.locator(
+                "details:has(> #pjNotes), details:has(label > #pjNotes)"
+            ).last.locator("summary").first.click()
+            p.fill("#pjNotes", "周五核对原件")
+            p.fill("#pjPass", "sample-run-only")
+            vault = download("#pjSave", "sample.bay")
+            assert "周五".encode() not in vault
+            p.click("#deskClose")
+            p.reload()
+            if (
+                not p.is_visible("#bayDesk")
+                or p.evaluate("activePractice().jurisdiction") == "UNSET"
+            ):
+                region("深圳")
+            p.click("#bayDesk")
+            p.locator("#pjPass").evaluate("e=>e.closest('details').open=true")
+            p.fill("#pjPass", "sample-run-only")
+            p.set_input_files(
+                "#pjLoad",
+                {
+                    "name": "test.bay",
+                    "mimeType": "application/octet-stream",
+                    "buffer": vault,
+                },
+            )
+            p.get_by_text("已恢复本地草稿", exact=False).wait_for()
+            assert p.input_value("#pjNotes") == "周五核对原件"
+            p.locator("#pjMonths").evaluate("e=>e.closest('details').open=true")
+            p.fill("#pjMonths", "2026-08 10000 8000")
+            p.locator("#pj-dismissal").evaluate("e=>e.closest('details').open=true")
+            p.check("#pj-dismissal")
+            p.check("#pj-wages")
+            p.locator("#pj-wages").evaluate("e=>e.closest('details').open=false")
+            screen("workspace")
+            p.click("#pjRun")
+            p.wait_for_selector("#pjZip")
+            assert "2,000.00" in p.inner_text("#pjResults")
+            screen("review")
+            assert download("#pjZip", "work.zip").startswith(b"PK")
+            p.locator("#edText").evaluate("e=>e.closest('details').open=true")
+            p.fill("#edText", "请书面列明工资差额。")
+            doc = Document(io.BytesIO(download("#edWord", "edition.docx")))
+            assert "请书面列明工资差额。" in [x.text for x in doc.paragraphs]
+            assert download("#edPdf", "edition.pdf").startswith(b"%PDF")
+            screen("editor")
+            p.click("#edRestore")
+            assert "请书面列明工资差额。" not in p.input_value("#edText")
+            p.click("#edUndo")
+            assert "请书面列明工资差额。" == p.input_value("#edText")
+            p.click("#deskClose")
+            p.click("#bayDesk")
+            assert "请书面列明工资差额。" == p.input_value("#edText")
+            assert p.evaluate(
+                "document.querySelector('#taskDesk').scrollWidth<=document.querySelector('#taskDesk').clientWidth+2"
+            )
+            p.fill("#pjMonths", "2026-08 10000 9000")
+            assert not p.is_visible("#pjZip")
+            p.click("#pjRun")
+            p.wait_for_selector("#pjZip")
+            assert "1,000.00" in p.inner_text(".pjSummary")
+            p.click("#deskClose")
+            print(
+                "PASS encrypted resume, two runs, changes, edited DOCX and PDF", width
+            )
+
             if not p.is_visible("#mySettings"):
                 p.click("#caseHistoryJump")
             p.click("#mySettings")
@@ -224,6 +291,14 @@ def main():
             assert not p.is_visible("#guidePanel")
             print("PASS chat help clears composer, large text, hide and restore", width)
             screen("talk")
+            p.fill("#chatInput", "打开工作区")
+            p.click("#btnSend")
+            p.wait_for_selector("#pjMerge")
+            assert not p.is_visible("#pjZip")
+            p.click("#pjMerge")
+            assert "工牌" in p.input_value("#pjFacts")
+            p.click("#deskClose")
+
             p.fill("#chatInput", "查找仲裁机构")
             p.click("#btnSend")
             p.wait_for_selector("#officeLinks a")
@@ -383,6 +458,20 @@ def main():
             assert b"DTSTART;VALUE=DATE:20270123" in cal and b"example.org" not in cal
             assert not any(x.endswith("/send") for x in paths)
             print("PASS EML, attachment and follow-up without sending")
+            p.click("#deskOther summary")
+            p.click("#deskProject")
+            if p.is_visible("#pjMerge"):
+                p.click("#pjMerge")
+            p.locator("#pjFacts").evaluate("e=>e.closest('details').open=true")
+            p.fill("#pjFacts", "待核对十月工资")
+            p.check("#pjIndex")
+            p.check("#pjExcerpt")
+            p.click("#pjRun")
+            p.wait_for_selector("#pjZip")
+            assert not p.is_checked("#pjExcerpt")
+            assert "4 份材料" in p.input_value("#edText")
+            assert not p.is_visible("#pjOnline")
+            print("PASS indexed files used with one-time excerpt permission")
             tab("files")
             p.click("#deskClean")
             many = [txt("=test" + str(n), "工资" + str(n)) for n in range(50)]
@@ -409,6 +498,26 @@ def main():
             assert "調停" in p.inner_text(
                 "#officeLinks"
             ) and "深圳" not in p.inner_text("#officeLinks")
+            p.click("#deskOther summary")
+            p.click("#deskProject")
+            assert not p.input_value("#pjGoal") and not p.input_value("#pjFacts")
+            assert not p.input_value("#pjMonths") and not p.is_visible("#pjZip")
+            assert (
+                p.locator("#pj-dismissal").count() == 0
+                and p.locator("#pj-notice").count() == 1
+            )
+            p.locator("#pjPass").evaluate("e=>e.closest('details').open=true")
+            p.fill("#pjPass", "sample-run-only")
+            p.set_input_files(
+                "#pjLoad",
+                {
+                    "name": "test.bay",
+                    "mimeType": "application/octet-stream",
+                    "buffer": vault,
+                },
+            )
+            p.get_by_text("地区不一致", exact=False).wait_for()
+            assert not p.input_value("#pjGoal")
             p.click("#deskClose")
             p.evaluate("""() => {
               const d=activePractice();

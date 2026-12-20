@@ -1,12 +1,13 @@
 """Task-level API. External calls require per-run opt-in and cannot be chosen by file content."""
 
 import asyncio
+import time
 import os
 
 import httpx
 from fastapi import APIRouter, HTTPException
 
-from . import desk_research, public_search, service_files, service_mcp
+from . import desk_research, public_search, service_files, service_mcp, studio
 from .service_reports import Request
 from .worker_archive import get_dossier_if_exists
 from .worker_coach import verification_required
@@ -109,6 +110,57 @@ async def run(q: Request):
     if case:
         snapshot(q)
     return {"reports": reports, "steps": log, "files": files, "zip": bundle}
+
+
+@router.post("/project")
+async def project(p: studio.Project):
+    started = time.monotonic()
+    task = p.task()
+    case = snapshot(task)
+    validate(task, case)
+    try:
+        async with asyncio.timeout(19):
+            result = await studio.execute(p, task, case)
+            files = await asyncio.to_thread(
+                service_files.make_files, task, result["reports"], case
+            )
+            bundle = await asyncio.to_thread(service_files.archive, files)
+    except (
+        TimeoutError,
+        ValueError,
+        RuntimeError,
+        KeyError,
+        TypeError,
+        ArithmeticError,
+    ):
+        raise HTTPException(503, "retry") from None
+    if case:
+        snapshot(task)
+    return dict(**result, files=files, zip=bundle, elapsed_ms=studio.elapsed(started))
+
+
+@router.post("/edition")
+async def edition(p: studio.Edition):
+    report = dict(title=p.title, summary=p.content, sections=[], links=[], sheets={})
+
+    # User content must never become a path, a template or a hyperlink.
+    def render():
+        import base64
+
+        lines = list(
+            service_files.contents(
+                report,
+                "BayLabor   /   " + (p.city or p.region) + "   /   编辑副本 · 请复核",
+            )
+        )
+        return {
+            "docx": base64.b64encode(service_files.word(lines)).decode("ascii"),
+            "pdf": base64.b64encode(service_files.pdf(lines, p.region == "HK")).decode(
+                "ascii"
+            ),
+        }
+
+    return await asyncio.to_thread(render)
 
 
 async def docling(raw):

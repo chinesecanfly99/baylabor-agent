@@ -133,7 +133,7 @@ def plan(dep, lang):
     }
 
 
-SUGGEST = Literal["plan", "research", "files", "form", "mail", "reply", "pay", "employer", "jobs", "resume", "bundle", "policy", "letter", "timeline", "monitor"]
+SUGGEST = Literal["project", "plan", "research", "files", "form", "mail", "reply", "pay", "employer", "jobs", "resume", "bundle", "policy", "letter", "timeline", "monitor"]
 
 
 def recommend(message, report, response, proposed=None):
@@ -162,6 +162,10 @@ def recommend(message, report, response, proposed=None):
     )
     eligible = []
     if report.get("region") in {"PRC","HK"}:
+        if re.search(r"综合核[查对]|并行核查|一并核对|办事工作区|整[理合].{0,8}证据.{0,10}(?:核算|工资|查法)|case workspace|cross.check everything",affirmative) or (
+            proposed=="project" and len(report.get("research_topics",[]))>1 and re.search(r"核对|核查|整理|查查|梳理|review|check",affirmative)
+        ):
+            eligible.append("project")
         needs = [
             ("bundle", r"整套材料|律师咨询|咨询材料包|律師諮詢|case pack"),
             ("letter", r"催付函|催薪函|payment letter"),

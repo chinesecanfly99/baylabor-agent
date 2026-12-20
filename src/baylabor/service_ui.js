@@ -62,6 +62,7 @@ const services=(()=>{
   }
   if(k==='jobs')getButton(downloads,names().resume,()=>select('resume'));
   if(k==='timeline')getButton(downloads,names().bundle,()=>select('bundle'));
+  studio.editor(tools,area,data.reports);
   area.scrollIntoView({block:'start',behavior:'instant'});
  }
  function draw(k,tools){
