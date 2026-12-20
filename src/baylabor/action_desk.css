@@ -1,8 +1,8 @@
 /* Keep the answer lightweight. All editing happens in one dialog. */
-.deskCard{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;padding:12px 15px;background:linear-gradient(108deg,#f0f6ff,#f6f5ff);border-radius:18px;margin:14px 0;line-height:1.55}
+.deskCard{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;padding:12px 15px;background:#fff;border:1px solid #e4eaf0;border-radius:15px;margin:14px 0;line-height:1.55}
 .deskNext div{flex:1 1 160px}
 .deskCard button,.deskRow button,#taskDesk button{font:inherit;font-size:14px;cursor:pointer;padding:9px 14px;color:var(--link);background:var(--control);border-radius:18px;border:none;font-weight:550;min-height:44px}
-.deskNext [data-suggest]{background:var(--card);border-radius:22px}
+.deskNext [data-suggest]{background:#fff;border:1px solid #d9e5ef;border-radius:12px;color:#225f9d}
 .deskCard small,#taskDesk small,.deskSources small{display:block;font-size:13px;color:var(--muted);overflow-wrap:anywhere;font-weight:400}
 .deskSources{font-size:14px;margin:12px 0}
 .deskSources summary{cursor:pointer;color:var(--link)}
@@ -195,8 +195,8 @@
 #taskDesk .pjNumbers strong{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px;color:#09182c;font-size:clamp(21px,5.8vw,28px);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 #taskDesk .pjNumbers>div+div strong{font-size:21px;color:var(--muted);font-weight:600}
 #taskDesk .pjNumbers strong span{color:var(--muted);font-size:14px;font-weight:500;letter-spacing:0}
-#taskDesk .pjNumbers:has(.long){grid-template-columns:1fr}
-#taskDesk .pjNumbers:has(.long)>div+div{border:0;padding-left:0}
+#taskDesk .pjNumbers.long{grid-template-columns:1fr}
+#taskDesk .pjNumbers.long>div+div{border:0;padding-left:0}
 #taskDesk .pjHint{border-top:1px solid var(--line);padding-top:10px;margin-top:12px;color:var(--muted);font-size:13px;display:flex;align-items:center;gap:7px}
 #taskDesk .pjNotice,#taskDesk .pjReread{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;border:1px solid var(--line);margin:12px 0}
 #taskDesk .pjNotice:before,#taskDesk .pjSubjects i{content:"";width:9px;height:9px;border-radius:50%;background:#b28609;flex:none}
@@ -245,7 +245,7 @@
 @media(max-width:570px){
  #taskDesk{border-radius:20px 20px 0 0;border:none}
  #taskDesk[open]:has(>#pjDock):not(:has(#deskOther[open])){height:94dvh;max-height:94dvh}
- #taskDesk .deskHead{padding:11px 15px}
+ #taskDesk .deskHead,#taskDesk:has(#deskOther[open]) .deskHead{padding:11px 15px}
  #taskDesk .deskHead header:has(#pjPlace){gap:7px}
  #taskDesk #deskOther summary{right:62px;top:11px}
  #taskDesk #deskTitle{font-size:17px}
@@ -272,3 +272,101 @@
  #taskDesk:has(>#pjDock) .deskHead{padding-block:5px}
  #taskDesk:has(>#pjDock) #deskOther summary{top:5px}
 }
+
+/* Every tool uses the same case header, working area and action strip. */
+#taskDesk .deskIdentity{display:flex;align-items:center;flex-wrap:wrap;gap:4px 9px;flex:1;padding-right:42px}
+#taskDesk .deskIdentity #deskTitle{max-width:100%}
+#taskDesk .deskIdentity #pjPlace{margin:0;max-width:100%;white-space:normal;line-height:1.45}
+#taskDesk .deskIdentity #pjPlace svg{flex-shrink:0}
+#taskDesk .deskRow:empty{display:none}
+#taskDesk #pjDock .deskMain{flex:1}
+#taskDesk #pjDock button:not(.deskMain){color:var(--ink);max-width:47%}
+#taskDesk #pjDock .pjGlyph{margin-right:5px}
+#taskDesk:not([data-tool="project"]) .deskPage{font-size:14px;line-height:1.65}
+#taskDesk:not([data-tool="project"]):has(>#pjDock):not(:has(#deskOther[open])){height:auto;max-height:min(91dvh,850px)}
+#taskDesk .deskPage :is(.deskCheck,.deskItems,.deskBox,.deskRef:first-child){margin-top:0}
+#taskDesk .deskPage :is(.deskCheck,.deskItems){border:1px solid var(--line);border-radius:14px;margin:12px 0;overflow:hidden}
+#taskDesk .deskPage :is(.deskCheck li,.deskItems details){padding:12px 14px;border-color:var(--line)}
+#taskDesk .deskItems li:last-child details{border:0}
+#taskDesk .deskCheck span:not(.done){background:#fcf6e8;color:#905a00}
+#taskDesk .deskCheck span.done{background:#eef7e9;color:#417435}
+#taskDesk .deskBox .pjBar,#taskDesk .deskRef .pjBar{margin:0 0 6px}
+#taskDesk .deskPage>div>small:first-child,#taskDesk #svcForm>small:first-child{padding:10px 13px;border-radius:13px;border:1px solid var(--line);color:#536783;display:block}
+#taskDesk .deskPage>div>small:first-child:empty{display:none}
+#taskDesk .deskPage>div>.svcLink{font-weight:500;font-size:13px;margin:10px 8px 0 0;padding:7px 11px;border:none;background:#f6f9fc}
+#taskDesk .deskPage button#svcRelated{margin-block:8px}
+#taskDesk #deskRead{accent-color:var(--action)}
+#taskDesk #deskIndexed .pjBar{margin-top:10px}
+#taskDesk .deskPick{background:#fbfdff;border:1px dashed #aac5df;color:#215b97;min-height:51px;margin-block:12px}
+#taskDesk .deskFold:not([open])>summary,#taskDesk .deskItems summary{font-weight:550;color:#213952}
+#taskDesk .deskFold summary{padding-block:14px}
+#taskDesk .deskFold summary::marker,#taskDesk .deskItems summary::marker{color:#6e819d}
+#taskDesk .deskPage .deskRef{border-color:var(--line);padding:12px 4px}
+#taskDesk .deskPage .deskRef:last-child{border-bottom:0}
+#taskDesk .deskPage .deskRef a{color:#215489;text-decoration:none;font-weight:600}
+#taskDesk .deskPage .deskRef a:hover{text-decoration:underline}
+#taskDesk #svcResult:not(:empty){margin:0;padding:0;border:0}
+#taskDesk #svcResult .pjSummary{margin:0 0 14px;border:1px solid var(--line);background:white;border-radius:15px;color:var(--ink);padding:16px 17px 11px}
+#taskDesk #svcResult:has(:is(#svcTabFiles,#svcTabLog)[aria-selected=true])>.pjSummary{display:none}
+#taskDesk #svcResult .deskFold{margin:10px 0;padding:0 13px;border:1px solid var(--line);border-radius:13px}
+#taskDesk #svcResult .deskFold[open]{padding-bottom:12px}
+#taskDesk #svcResult .deskFold[open]>summary{font-weight:650;color:var(--navy);border-bottom:1px solid var(--line)}
+#taskDesk .pjList .deskRef{padding:12px 14px}
+#taskDesk #svcTrace .deskRef:has(small:empty) .pjBar{margin:0}
+#taskDesk #svcAll button{white-space:normal;flex-shrink:0;max-width:36%}
+#taskDesk #svcAll .pjFileRow{flex-wrap:wrap}
+#taskDesk #svcAll .pjFileRow span{min-width:68px}
+#taskDesk #svcResult .deskRef p{margin:7px 0;color:#43546e;line-height:1.75}
+#taskDesk #svcDownloads button,#taskDesk #svcForm label:first-child{margin-top:0}
+#taskDesk .svcNav{background:#fbfcfd;border:1px solid var(--line);border-radius:14px;gap:2px}
+#taskDesk .svcNav button{border:none;background:transparent;padding:8px 3px;color:var(--muted)}
+#taskDesk .svcNav button[aria-pressed=true]{background:white;box-shadow:0 2px 6px #19345414,0 0 0 1px #ebeff390;color:var(--navy)}
+#taskDesk .deskTabs section{gap:9px}
+#taskDesk .deskTabs small{font-weight:600;color:#253850;padding:0}
+#taskDesk .deskTabs button{padding:12px 6px;border:1px solid var(--line);color:#314765;background:#fff}
+#taskDesk .deskTabs button[aria-pressed=true]{color:#1758a0;background:#f8fbff;border-color:#77a6df}
+#taskDesk #deskStatus:not(:empty){background:#f7fafc;border:1px solid #e9eff4;color:#365370;max-height:17dvh;overflow:auto}
+#taskDesk .deskPage .deskBox,#taskDesk #mailAdvice .deskBox{border:1px solid var(--line);color:var(--ink);background:#fff}
+#taskDesk #mailAdvice .deskBox{margin-top:14px}
+#taskDesk #mailAdvice strong{display:block;color:#185996;margin-bottom:7px}
+#taskDesk .deskPage .deskRow:has(#mailCase) button{flex:1}
+#taskDesk .deskPage .deskRow:has(#mailCopy){margin-bottom:4px}
+#taskDesk .deskPage .deskRow:has(#mailCopy) button{padding:5px}
+#taskDesk .deskPage .deskRow:has(#mailFilename:empty):not(:has(button:not([hidden]))){display:none}
+#taskDesk #mailAuth{font-size:13px;color:var(--muted)}
+#taskDesk .pjSummary .pjBar{margin-top:0}
+#taskDesk .deskPage .deskRef .pjPill{white-space:nowrap}
+#taskDesk .deskPage .deskRef small{line-height:1.6}
+#taskDesk .deskPage .deskFold[open]>.deskRow:last-child{margin-bottom:8px}
+#taskDesk :is(.deskCheck,.deskItems,.deskPage,#pjDock) :focus-visible{outline-color:#5794d5}
+#taskDesk #pjDock:has(#deskIndex:disabled):has(#deskCsv:disabled){display:none}
+@media(max-width:570px){
+ #taskDesk:not([data-tool="project"]):has(>#pjDock):not(:has(#deskOther[open])){max-height:94dvh}
+ #taskDesk .deskIdentity{gap:4px 7px}
+ #taskDesk .deskIdentity #deskTitle{font-size:17px}
+ #taskDesk .deskPage .deskRow:has(#mailCase){gap:6px}
+ #taskDesk #svcResult .pjSummary{padding:14px}
+}
+@media(max-width:355px){
+ #taskDesk .deskIdentity #deskTitle{font-size:16px}
+ #taskDesk .deskIdentity #pjPlace{font-size:11px}
+ #taskDesk #pjDock button{font-size:13px;padding:8px}
+}
+
+#taskDesk .pjSummary .pjPill{flex:none}
+#taskDesk #svcResult .pjSummary h3{font-size:16px;line-height:1.65}
+#taskDesk #svcResult .deskFold[open]>.deskRef:first-of-type{padding-top:10px}
+#taskDesk #pjDock #svcZip span{margin-left:3px}
+#taskDesk #deskResults .pjList{margin-bottom:14px}
+#taskDesk #deskResults .deskRef .pjBar{flex-wrap:wrap}
+#taskDesk #deskResults .deskRef small{overflow-wrap:anywhere}
+#taskDesk .pjNumbers.long strong{overflow-wrap:anywhere}
+#taskDesk button.deskMain:disabled{cursor:wait}
+#taskDesk #svcTrace .pjBar b{font-size:14px}
+#taskDesk .deskHead:has(#deskOther[open]) header{padding-bottom:8px;border-bottom:1px solid var(--line)}
+#taskDesk .deskPage:has(#svcResult:not([hidden])) #deskBack{margin-bottom:4px}
+#panelChat .deskSources,#panelChat .bayRun>.bayTrace{padding:10px 13px;border-radius:13px;border:1px solid #e6eaf0;background:white;color:#20354a}
+#panelChat .deskSources summary,#panelChat .bayRun>.bayTrace summary{color:#245785;font-weight:550;cursor:pointer}
+#panelChat .deskSources p,#panelChat .bayRun>.bayTrace li{margin:0;padding:11px 0;border-bottom:1px solid #edf0f4;line-height:1.65}
+#panelChat .deskSources p:last-of-type,#panelChat .bayRun>.bayTrace li:last-child{border:0}
+#panelChat .deskSources a{color:#225f9d;text-underline-offset:3px}

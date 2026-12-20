@@ -33,17 +33,35 @@ const services=(()=>{
     const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;
     if(main)b.className='deskMain';where.append(b);return b;
   };
-  area.innerHTML='<h3>'+esc(first.title)+'</h3><p>'+esc(first.summary)+'</p><div class="deskRow" id="svcDownloads"></div>'+
-   '<details class="deskFold" id="svcAll"><summary>'+t('分别下载','Individual files')+' · '+data.files.length+'</summary></details>'+
-   data.reports.map(r=>'<details class="deskFold"><summary>'+t('查看','View')+' '+esc(r.title)+'</summary>'+
+  const {bar,panel}=studio.segments('svc',[
+   ['Results',t('结果','Results'),data.reports.length],
+   ['Files',t('文件包','Files'),data.files.length],
+   ['Log',t('执行记录','Activity'),data.steps.length]
+  ],t);
+  const pay=data.reports.find(r=>r.sheets?.['月度工资']);
+  const details=data.reports.map((r,i)=>'<details class="deskFold" '+(i?'':'open')+'><summary>'+esc(r.title)+'</summary>'+
+    (r.summary&&r!==pay&&(pay||r!==first||r.summary.length>100)?'<p>'+esc(r.summary)+'</p>':'')+
     r.sections.map(x=>'<div class="deskRef"><b>'+esc(x.heading)+'</b>'+x.lines.map(l=>'<p>'+esc(l)+'</p>').join('')+'</div>').join('')+
-    r.links.map(x=>x.url.startsWith('https://')?'<a href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer">'+esc(x.title)+' ↗</a>':'').join('')+'</details>').join('')+
-   '<details class="deskFold" id="svcTrace"><summary>'+t('查看执行记录','Activity')+' · '+data.steps.length+'</summary>'+data.steps.map(x=>'<p>'+esc(x.name)+' · '+stateName(x.state)+(x.ms==null?'':' · '+x.ms+' ms')+(x.count==null?'':' · '+x.count)+(x.cached?t(' · 缓存',' · cache'):'')+'</p>').join('')+'</details>';
+    r.links.map(x=>x.url.startsWith('https://')?'<a href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer">'+esc(x.title)+' ↗</a>':'').join('')+'</details>').join('');
+  const activity={build_timeline:t('证据排序','Timeline'),reconcile_pay:t('核对工资','Pay review'),tailor_resume:t('匹配岗位要求','Tailor CV'),compare_vacancies:t('对比岗位','Compare roles'),check_employer:t('核对雇主信息','Employer review'),prepare_consultation:t('整理咨询材料','Prepare consultation'),payment_letter:t('生成催付函','Prepare letter'),regional_policy:t('核查地区依据','Official sources'),office_directory:t('办事机构','Offices')};
+  const trace=data.steps.map(x=>'<div class="deskRef"><div class="pjBar"><b>'+esc(activity[x.name]||x.name)+'</b><span class="pjPill '+(x.state==='ok'?'ok':'warn')+'">'+stateName(x.state)+'</span></div><small>'+
+    [x.ms==null?'':x.ms+' ms',x.count==null?'':x.count+t(' 项',' items'),x.cached?t('缓存','cache'):''].filter(Boolean).join(' · ')+'</small></div>').join('');
+  const partial=data.steps.some(x=>x.state!=='ok');
+  const summary=first.summary&&first.summary.length<=100?first.summary:first.title;
+  const head=pay?studio.topResult(data,{},pay.summary,t,names()[k]):
+   '<div class="pjSummary"><div class="pjBar"><span>'+t('生成结果','Output')+'</span><span class="pjPill '+(partial?'warn':'ok')+'">'+
+    (partial?t('部分待核','Partial'):t('已生成','Prepared'))+'</span></div><h3>'+esc(summary)+'</h3></div>';
+  area.innerHTML=head+bar+
+    panel(0,'<div id="svcDownloads" class="deskRow"></div>'+details)+
+    panel(1,'<div id="svcAll" class="pjList"></div><div id="svcEdit"></div>')+
+    panel(2,'<div id="svcTrace" class="pjList">'+trace+'</div>');
   const downloads=byId('svcDownloads');
-  getButton(downloads,t('下载全部 · ZIP','Download ZIP'),()=>save(new Blob([bytes(data.zip)],{type:'application/zip'}),'BayLabor-'+k+'.zip'),true).id='svcZip';
-  for(const f of data.files){
-    const line=document.createElement('div');line.className='deskRow';byId('svcAll').append(line);
-    getButton(line,f.name,()=>save(new Blob([bytes(f.base64)],{type:f.name.endsWith('.pdf')?'application/pdf':'application/octet-stream'}),f.name));
+  const zip=getButton(downloads,'',()=>save(new Blob([bytes(data.zip)],{type:'application/zip'}),'BayLabor-'+k+'.zip'),true);
+  zip.id='svcZip';
+  zip.innerHTML=studio.glyph('down')+t('整包下载','Download ZIP')+' ('+data.files.length+')';
+  const adjust=getButton(downloads,t('修改资料','Edit inputs'),()=>tools.inputs(true));
+  adjust.id='svcAdjust';
+  studio.fileGroups(data,save,t,byId('svcAll'),(line,f)=>{
     if(/^CV-\d+\.pdf$/.test(f.name)){
      getButton(line,t('带到邮件','Attach to draft'),()=>{
       if(!confirm(t('这是一份待核对的简历。放入邮件草稿并替换已有附件？不会发送。','Attach this CV draft and replace any attachment? No email is sent.')))return;
@@ -52,7 +70,7 @@ const services=(()=>{
       byId('mailFile').files=transfer.files;byId('mailFile').dispatchEvent(new Event('change'));s.mail.unfinished=s.mail.file;
      });
     }
-  }
+  });
   if(k==='letter'||data.reports.some(x=>x.title==='工资核对与催付函')){
     getButton(downloads,t('转为邮件草稿','Prepare email'),()=>{
       const r=data.reports.find(x=>x.title==='工资核对与催付函');
@@ -62,8 +80,15 @@ const services=(()=>{
   }
   if(k==='jobs')getButton(downloads,names().resume,()=>select('resume'));
   if(k==='timeline')getButton(downloads,names().bundle,()=>select('bundle'));
-  studio.editor(tools,area,data.reports);
-  area.scrollIntoView({block:'start',behavior:'instant'});
+  studio.editor(tools,byId('svcEdit'),data.reports);
+  studio.bindTabs(area);
+  tools.results=()=>{
+   byId('svcForm').hidden=true;area.hidden=false;
+   tools.dock(zip,adjust);
+   node.closest('.deskPage').scrollTop=0;
+   byId('svcTabResults').focus({preventScroll:true});
+  };
+  tools.results();
  }
  function draw(k,tools){
   const {node,button,current,d,s,note,select,view}=tools,hk=d.jurisdiction==='HK';
@@ -102,11 +127,23 @@ const services=(()=>{
   if(['policy','employer','jobs'].includes(k)){
    html+=fold(t('外部检索（选填）','Optional external search'),'<small>'+t('勾选后仅发送','Share only ')+(k==='employer'?t('单位登记全称和地区','the registered name and area'):t('地区和预设主题词','region and preset terms'))+t('，可能消耗服务额度。仅采纳官方域名的标题链接。',' with selected providers. Usage may count. Only official links are shown.')+'</small><div id="svcEngine"></div>');
   }
-  node.innerHTML=html+'<small class="svcNote">'+t('生成时提交以上内容至本站。文书为中文草稿，请核对后使用。','Submit these details to this service to prepare drafts in Chinese. Check before use.')+'</small><div class="deskRow">'+button('svcRun',t('生成并预览','Generate preview'),true)+
-   (k==='pay'?button('svcLetter',names().letter):'')+'</div><div id="svcResult"></div>';
+  node.innerHTML='<div id="svcForm">'+html+'<small class="svcNote">'+t('生成时提交以上内容至本站。文书为中文草稿，请核对后使用。','Submit these details to this service to prepare drafts in Chinese. Check before use.')+'</small><div class="deskRow">'+button('svcRun',t('生成并预览','Generate preview'),true)+
+   (k==='pay'?button('svcLetter',names().letter):'')+'</div></div><div id="svcResult" hidden></div>';
+  const run=byId('svcRun'),form=byId('svcForm'),area=byId('svcResult');
+  const shortcut=byId('svcLetter');
+  const back=document.createElement('button');
+  back.type='button';back.id='svcResume';back.textContent=t('返回结果','View results');
+  back.onclick=()=>tools.results?.();
+  tools.inputs=canReturn=>{
+   form.hidden=false;area.hidden=true;
+   tools.dock(run,canReturn?back:shortcut);
+   node.closest('.deskPage').scrollTop=0;
+   if(canReturn)form.querySelector('[data-svc],button')?.focus({preventScroll:true});
+  };
+  tools.inputs(false);
   if(byId('svcEngine'))mountEngines(tools.engines);
   if(byId('svcEvidence'))byId('svcEvidence').onclick=()=>select('files');
-  if(byId('svcLetter'))byId('svcLetter').onclick=()=>select('letter');
+  if(shortcut)shortcut.onclick=()=>select('letter');
   if(byId('svcStd'))byId('svcStd').checked=!!values.standard;
   node.querySelectorAll('[data-svc]').forEach(el=>{
    if(Object.hasOwn(values,el.dataset.svc))el.value=values[el.dataset.svc];
@@ -118,9 +155,12 @@ const services=(()=>{
   const sync=()=>{
    node.querySelectorAll('[data-svc]').forEach(el=>values[el.dataset.svc]=el.value);
    if(byId('svcStd'))values.standard=byId('svcStd').checked;
-   node.querySelector('#svcResult').replaceChildren();
+   if(tools.results){
+    tools.results=null;area.replaceChildren();back.remove();
+    if(shortcut)tools.dock(run,shortcut);
+   }
   };
-  node.oninput=sync;
+  form.oninput=sync;
   byId('svcRun').onclick=async e=>{
    sync();
    if(s.indexing)return note(t('请等待目录整理完毕。','Wait for indexing.'));
@@ -155,7 +195,7 @@ const services=(()=>{
     if(!confirm(t('允许以下服务进行本次公开查询？','Allow this public search?')+'\n'+engines.join(' · ')+'\n'+(payload.employer||payload.city||payload.region)+' · '+(payload.track||t('仅预设关键词','Preset terms only'))))return;
     payload.engines=engines;payload.consent=true;
    }
-   const version=d.dossierVersion,fields=[...node.querySelectorAll('button,input,textarea,select')];fields.forEach(x=>x.disabled=true);
+   const version=d.dossierVersion,fields=[run,...node.querySelectorAll('button,input,textarea,select')];fields.forEach(x=>x.disabled=true);
    note(t('正在调用工具并核对结果…','Preparing and reviewing…'));
    try{
      const r=await workerFetch('/api/v3/worker/desk/run',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(25000),body:JSON.stringify(payload)});
@@ -194,18 +234,21 @@ const services=(()=>{
    if(watchKey(d)===key&&readWatch(d)?.id===w.id)try{localStorage.setItem(key,JSON.stringify({...w,ts:Date.now(),error:true}))}catch{}
   }finally{pending.delete(key)}
  }
- function watch({d,node,current,button,note}){
+ function watch({d,node,current,button,note,dock}){
    const draw=()=>{
      if(!current())return;
+     dock();
      const w=readWatch(d);
-     node.innerHTML='<p>'+t('跟踪','Watch ')+(d.jurisdiction==='HK'?t('香港政府劳工动态','Hong Kong government employment news'):t('内地国家级就业与劳动政策','national Mainland employment policy'))+'</p>'+
-      '<small>'+t('开启后只在本机保存地区和公开标题链接。页面前台每 15 分钟检查一次，重新打开时补查。仅提示新标题，法规效力请核实原文。','Store public headlines locally. Check every 15 minutes in the foreground and on return. Verify effective dates.')+'</small>'+
+     node.innerHTML='<div class="deskBox"><div class="pjBar"><b>'+t('跟踪','Watch ')+(d.jurisdiction==='HK'?t('香港政府劳工动态','Hong Kong government employment news'):t('内地国家级就业与劳动政策','national Mainland employment policy'))+'</b><span class="pjPill '+(w?'ok':'local')+'">'+(w?t('已开启','Active'):t('未开启','Off'))+'</span></div>'+
+      '<small>'+t('开启后只在本机保存地区和公开标题链接。页面前台每 15 分钟检查一次，重新打开时补查。仅提示新标题，法规效力请核实原文。','Store public headlines locally. Check every 15 minutes in the foreground and on return. Verify effective dates.')+'</small></div>'+
       '<div class="deskRow">'+button('svcWatch',w?t('停止并清除','Stop and clear'):t('开启跟踪','Start monitoring'),!w)+(w?button('svcRefresh',t('立即检查','Refresh')):'')+'</div>'+
       (w?.error?'<p>'+t('动态源暂不可用，已保留上次结果。','Feed unavailable. Previous results retained.')+'</p>':'')+
       (w?.ts?'<small>'+t('上次检查','Last check')+' · '+esc(new Date(w.ts).toLocaleString())+'</small>':'')+
       (w?.list||[]).filter(x=>/^https:\/\/(?:www\.news\.gov\.hk|www\.gov\.cn)\//.test(x.url)).map(x=>'<div class="deskRef"><small>'+esc(x.date)+' '+(w.news?.includes(x.url)?t('新','New'):'')+'</small><a target="_blank" rel="noopener noreferrer" href="'+esc(x.url)+'">'+esc(x.title)+' ↗</a></div>').join('');
      const sync=async()=>{note(t('核对官方动态…','Checking headlines…'));await check(d,true);note('');draw()};
      if(w)byId('svcRefresh').onclick=sync;
+     if(w)byId('svcRefresh').className='deskMain';
+     dock(byId('svcRefresh'),byId('svcWatch'));
      byId('svcWatch').onclick=async()=>{
       try{
        if(w){localStorage.removeItem(watchKey(d));draw();return}

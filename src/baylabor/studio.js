@@ -252,15 +252,15 @@ const studio=(()=>{
   down:'<path d="M12 3v12m-5-5 5 5 5-5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/>',
   pin:'<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/>'
  })[key]+'</svg>';
- function topResult(r,fields,months,t){
+ function topResult(r,fields,months,t,caption){
   const hasReply=!!r.followup?.correspondence;
-  const title=hasReply?t('HR 回信核对','HR reply review'):r.branches.map(x=>fields[x.topic]).join(' · ')||t('材料核对','Case review');
+  const title=caption?caption:hasReply?t('HR 回信核对','HR reply review'):r.branches.map(x=>fields[x.topic]).join(' · ')||t('材料核对','Case review');
   // Present the exact two amounts independently verified by the server.
   const sums=months?.match(/^同口径差额 (CNY|HKD) (-?[\d,]+\.\d{2}) · 加班参考 (-?[\d,]+\.\d{2})（/);
-  const noHours=sums&&r.reports.find(x=>x.sheets['月度工资']).sheets['月度工资'].slice(1).every(row=>row.slice(6,9).every(n=>n===0));
+  const noHours=sums&&r.reports.find(x=>x.sheets?.['月度工资'])?.sheets['月度工资'].slice(1).every(row=>row.slice(6,9).every(n=>n===0));
   const value=(name,amount,unit='')=>'<div><small>'+name+'</small><strong>'+(unit?'<span>'+unit+'</span>':'')+esc(amount)+'</strong></div>';
   return '<div class="pjSummary"><div class="pjBar"><span>'+(sums?t('测算结果 · ','Review · '):'')+esc(title)+'</span><span class="pjOk">'+glyph('check')+
-   (sums?t('金额已复算','Math checked'):t('材料已整理','Files prepared'))+'</span></div>'+
+   (caption?t('已生成','Prepared'):sums?t('金额已复算','Math checked'):t('材料已整理','Files prepared'))+'</span></div>'+
    (sums?'<div class="pjNumbers">'+value(t('同口径差额','Pay gap'),sums[2],sums[1])+value(t('加班参考','Overtime'),sums[3])+'</div>'+
     '<div class="pjHint">'+glyph('info')+(noHours?t('未填加班时数。两项独立列示。','Hours not entered. Amounts shown separately.'):t('两项独立列示，避免重复相加','Amounts shown separately to avoid double counting.'))+'</div>':
     '<h3>'+esc(months|| (hasReply?r.followup.correspondence[0].title:t('办事材料已备好','Your files are ready')))+'</h3>')+'</div>';
@@ -276,17 +276,8 @@ const studio=(()=>{
   return '<div class="pjNotice'+(local||incomplete?'':' pjReady')+'"><div><b>'+heading+'</b><small>'+note+'</small></div>'+
    button('pjInspect',canRetry?t('联网重查','Check online'):t('看依据','Sources'))+'</div>';
  }
- function wireResults(tools,w,r){
-  const {t,button,node,d}=tools,modal=byId('taskDesk'),page=node.closest('.deskPage');
-  const dock=document.createElement('div');dock.id='pjDock';
-  dock.innerHTML='<div>'+glyph('warn')+t('仅本次对话暂存，刷新前请下载保存','Temporary files. Download before refreshing.')+'</div>'+
-   '<div>'+button('pjZip',glyph('down')+t('整包下载','Download ZIP')+'<span> ('+r.files.length+t('个文件)',' files)')+'</span>',true)+
-   button('pjNext',r.followup?.correspondence?t('下一封回信','Next reply'):t('下一步','Next step'))+'</div>';
-  modal.append(dock);
-  const badge=document.createElement('span');badge.id='pjPlace';
-  badge.innerHTML=glyph('pin')+esc(regionDisplay(d.jurisdiction,d.city).replace(/^(🇨🇳|🇭🇰)\s+/,''));
-  byId('deskTitle').after(badge);
-  byId('pjInputs').open=false;
+ function bindTabs(node){
+  const page=node.closest('.deskPage');
   const tabs=[...node.querySelectorAll('[role=tab]')];
   const activate=(tab,focus=true)=>{
    tabs.forEach(b=>{
@@ -307,9 +298,24 @@ const studio=(()=>{
   });
   activate(tabs[0],false);
   if([...node.querySelectorAll('.pjNumbers strong')].some(n=>n.textContent.length>14))node.querySelector('.pjNumbers')?.classList.add('long');
+  return ()=>activate(tabs[1]);
+ }
+ function segments(prefix,tabs,t){
+  const bar='<div id="pjTabs" role="tablist" aria-label="'+t('核查结果','Results')+'">'+tabs.map(([key,label,count])=>'<button type="button" id="'+prefix+'Tab'+key+'" role="tab" aria-controls="'+prefix+'Panel'+key+'">'+label+'<span>'+count+'</span></button>').join('')+'</div>';
+  const panel=(i,content)=>'<div id="'+prefix+'Panel'+tabs[i][0]+'" role="tabpanel" aria-labelledby="'+prefix+'Tab'+tabs[i][0]+'" tabindex="0"'+(i?' hidden':'')+'>'+content+'</div>';
+  return {bar,panel};
+ }
+ function wireResults(tools,w,r){
+  const {t,button,node,d}=tools,modal=byId('taskDesk'),page=node.closest('.deskPage');
+  const actions=document.createElement('div');
+  actions.innerHTML=button('pjZip',glyph('down')+t('整包下载','Download ZIP')+'<span> ('+r.files.length+t('个文件)',' files)')+'</span>',true)+
+    button('pjNext',r.followup?.correspondence?t('下一封回信','Next reply'):t('下一步','Next step'));
+  tools.dock(...actions.children);
+  byId('pjInputs').open=false;
+  const openRefs=bindTabs(node);
   if(byId('pjInspect'))byId('pjInspect').onclick=()=>{
    const online=byId('pjOnline');
-   if(!online||!r.branches.every(x=>!x.online)||connections.mode()==='off')return activate(tabs[1]);
+   if(!online||!r.branches.every(x=>!x.online)||connections.mode()==='off')return openRefs();
    // A second click is needed to execute. Never re-enable model or file permissions.
    byId('pjInputs').open=true;online.checked=true;tools.refreshOutline();
    tools.note(t('已选联网。请核对主题和材料范围，再确认执行。','Review topics and selected materials, then run to confirm.'));
@@ -317,7 +323,7 @@ const studio=(()=>{
   };
   page.scrollTop=0;modal.scrollTop=0;
  }
- function fileGroups(r,save,t){
+ function fileGroups(r,save,t,container=byId('pjFiles'),after){
   const grouped=new Map();
   for(const x of r.files){
    const name=x.name.replace(/\.[^.]+$/,'');
@@ -331,14 +337,14 @@ const studio=(()=>{
     const b=document.createElement('button'),ext=x.name.split('.').pop().toLowerCase();
     b.textContent=({docx:'Word',pdf:'PDF',xlsx:'Excel'})[ext]||ext.toUpperCase();
     b.setAttribute('aria-label',t('下载 ','Download ')+x.name);
-    b.onclick=()=>save(new Blob([unpack(x.base64)]),x.name);row.append(b);
+    b.onclick=()=>save(new Blob([unpack(x.base64)]),x.name);row.append(b);after?.(row,x);
    }
-   byId('pjFiles').append(row);
+   container.append(row);
   }
  }
  function show(tools,w,fields){
   const {s,d,t,button,box,save,select,node}=tools,area=byId('pjResults'),r=w.result;
-  byId('pjDock')?.remove();byId('pjPlace')?.remove();byId('pjInputs').open=true;
+  byId('pjDock')?.remove();byId('pjInputs').open=true;
   area.replaceChildren();
   if(!r)return;
   if(w.fingerprint!==stamp(d,s)||w.dirty){
@@ -376,7 +382,7 @@ const studio=(()=>{
    ['Refs',t('依据核查','Sources'),r.branches.length],
    ['Docs',t('文件包','Files'),r.files.length]
   ];
-  const panel=(i,content)=>'<div id="pjPanel'+tabs[i][0]+'" role="tabpanel" aria-labelledby="pjTab'+tabs[i][0]+'" tabindex="0"'+(i?' hidden':'')+'>'+content+'</div>';
+  const {bar,panel}=segments('pj',tabs,t);
   const checks=(first?'<div class="pjQuestion"><b>'+esc(first.question)+'</b><p>'+esc(first.detail)+'</p><div class="deskRow" id="pjChoices"></div></div>':'')+
     (review.correspondence?'<div id="pjCorrespondence"></div>':'')+
     (r.gaps.length?'<div class="pjBar"><b>'+t('待核清单','Checklist')+'</b><small>'+t('勾选仅标为已读','Mark as read only')+'</small></div><div class="pjList">'+
@@ -396,7 +402,7 @@ const studio=(()=>{
     (review.ignored?'<p>'+t('有补充与当前资料不符，已撤下。','Unmatched answers removed.')+'</p>':'')+
     (proposal?'<div class="pjCompare"><small>'+t('自填方案试算 · CNY','Your scenarios · CNY')+'</small>'+proposal.sections.slice(0,3).map(x=>'<div><b>'+esc(x.heading)+'</b> '+esc(x.lines[0])+'</div>').join('')+'</div>':'')+
     sourceBanner(r,t,button)+
-    '<div id="pjTabs" role="tablist" aria-label="'+t('核查结果','Results')+'">'+tabs.map(([key,label,count])=>'<button type="button" id="pjTab'+key+'" role="tab" aria-controls="pjPanel'+key+'">'+label+'<span>'+count+'</span></button>').join('')+'</div>'+
+    bar+
     panel(0,checks)+panel(1,sources||'<p class="pjEmpty">'+t('本次未选检索主题。展开下方的修改资料与计划即可选择。','No topics selected. Edit the plan below to choose sources.')+'</p>')+panel(2,docs);
   sourceBrowser(tools,w,r,fields,names);
   wireResults(tools,w,r);
@@ -597,5 +603,5 @@ const studio=(()=>{
   tools.refreshOutline=outline;
   decisions(tools,w);outline();show(tools,w,fields);checkpoint(tools,w,fields,recent);
  }
- return {draw,editor};
+ return {draw,editor,fileGroups,segments,bindTabs,topResult,glyph};
 })();

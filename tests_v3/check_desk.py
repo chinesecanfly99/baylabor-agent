@@ -19,13 +19,26 @@ from docx import Document
 from fastapi.testclient import TestClient
 from playwright.sync_api import sync_playwright
 
+from baylabor import desk_research
 from baylabor.api import app
+
+
+async def offline_research(query, budget):
+    local = desk_research.local(query)
+    return {
+        **local,
+        "paired": False,
+        "court": "unavailable",
+        "feed": "unavailable",
+        "rows": [{**row, "state": "unavailable"} for row in local["rows"]],
+    }
 
 
 def main():
     os.environ.pop("BAYLABOR_MCP_PUBLIC_DIRECTORIES", None)
     out = Path(os.environ["DESK_EXAMPLES"]) if os.getenv("DESK_EXAMPLES") else None
     with (
+        patch.object(desk_research, "collect", offline_research),
         TestClient(app) as api,
         sync_playwright() as pw,
         patch("urllib.request.urlopen", side_effect=AssertionError("Offline only")),
@@ -118,12 +131,28 @@ def main():
         p.set_default_timeout(6500)
 
         def screen(name):
+            if name != "failed" and p.is_visible("#taskDesk"):
+                assert p.locator("#taskDesk").evaluate(
+                    """e=>[e,e.querySelector('.deskPage')].every(x=>x.scrollWidth<=x.clientWidth+2)"""
+                ), name
+                assert p.locator("#deskClose").evaluate("""e=>{
+                    const r=e.getBoundingClientRect()
+                    return e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))
+                }"""), name
             if out:
+                p.wait_for_timeout(175)
                 p.screenshot(path=out / (name + ".png"))
 
         def tab(key):
             p.click("#deskOther summary")
-            p.click('[data-desk="' + key + '"]')
+            target = '[data-desk="' + key + '"]'
+            if not p.is_visible(target):
+                p.click(
+                    "#svcBasic"
+                    if p.get_attribute("#svcMore", "aria-pressed") == "true"
+                    else "#svcMore"
+                )
+            p.click(target)
             assert p.evaluate(
                 "document.querySelector('#taskDesk').scrollWidth<=document.querySelector('#taskDesk').clientWidth+2"
             )
@@ -190,6 +219,7 @@ def main():
             p.check("#pj-dismissal")
             p.check("#pj-wages")
             p.locator("#pj-wages").evaluate("e=>e.closest('details').open=false")
+            p.locator("#taskDesk").evaluate("e=>e.scrollTop=0")
             screen("workspace")
             p.click("#pjRun")
             p.wait_for_selector("#pjZip")
@@ -228,7 +258,7 @@ def main():
             assert p.locator("#taskDesk .deskPage").evaluate(
                 "e=>e.scrollWidth<=e.clientWidth+2"
             )
-            screen("files")
+            screen("downloads")
             assert download("#pjZip", "work.zip").startswith(b"PK")
             p.locator("#edText").evaluate("e=>e.closest('details').open=true")
             p.fill("#edText", "请书面列明工资差额。")
@@ -420,10 +450,13 @@ def main():
             p.click("#btnSend")
             p.wait_for_selector("#officeLinks a")
             assert "深圳" in p.inner_text("#officeLinks")
+            screen("offices")
             p.click("#deskClose")
             p.fill("#chatInput", "我被ai代替了 我在深圳工作1年怎么办 公司给我n2")
             p.click("#btnSend")
             p.wait_for_selector(".deskCard")
+            p.locator(".deskCard").first.scroll_into_view_if_needed()
+            screen("suggest")
             assert p.locator("[data-suggest]").count() == 1
             p.click('[data-suggest="plan"]')
             p.wait_for_selector("#deskPlan")
@@ -473,8 +506,10 @@ def main():
             assert len(doc.tables[-1].rows) == 5
             p.click("#svcRelated")
             p.check("#svcExcerpt")
+            screen("timeline-input")
             p.click("#svcRun")
             assert download("#svcZip", "timeline.zip").startswith(b"PK")
+            screen("timeline")
             tab("files")
             p.click("#deskUse")
             assert "N2" in p.input_value("#deskFacts")
@@ -487,6 +522,7 @@ def main():
                 "#deskFacts",
                 "2025 年 11 月 1 日入职，约定每月工资 10,000 元，次月 10 日发放（证据 1）。2026 年 10 月正常出勤（证据 2），工资单载明该月应付 10,000 元（证据 3）。11 月 10 日银行记录显示收到 7,000 元（证据 4）。如有其他付款或扣款，请对方提供明细及依据。",
             )
+            screen("application")
             appdoc = Document(
                 io.BytesIO(download("#deskApplication", "application.docx"))
             )
@@ -500,12 +536,54 @@ def main():
             assert p.get_attribute("#svcMore", "aria-pressed") == "true"
             p.wait_for_timeout(250)
             screen("more")
+            p.keyboard.press("Escape")
+            p.click("#deskOther summary")
+            p.click("#svcMore")
+            p.click('[data-desk="pay"]')
+            p.fill("#svc-rows", "2026-10 10000 7000 60 3 2 1")
+            p.check("#svcStd")
+            screen("pay-input")
+            p.click("#svcRun")
+            p.wait_for_selector("#svcZip")
+            assert "690.00" in p.inner_text(".pjNumbers")
+            screen("pay")
+            p.click("#svcAdjust")
+            p.click("#svcResume")
+            tab("pay")
+            p.click("#svcLetter")
+            p.fill("#svc-facts", "请核对十月工资差额并说明支付时间")
+            screen("letter-input")
+            p.click("#svcRun")
+            p.wait_for_selector("#svcZip")
+            screen("letter")
+            tab("employer")
+            p.fill("#svc-employer", "深圳市演示样本科技有限公司")
+            p.fill("#svc-signer", "深圳市演示样本服务有限公司")
+            p.locator("#flag-advance").evaluate("e=>e.closest('details').open=true")
+            p.check("#flag-advance")
+            screen("employer-input")
+            p.click("#svcRun")
+            p.wait_for_selector("#svcZip")
+            screen("employer")
+            tab("jobs")
+            p.fill(
+                "#svc-listings",
+                "软件测试 月薪12000元 Python 自动化测试\n运营助理 月薪9000元 内容策划",
+            )
+            p.locator("#svc-cv").evaluate("e=>e.closest('details').open=true")
+            p.fill("#svc-cv", "负责 Python 自动化测试和数据分析")
+            screen("jobs-input")
+            p.click("#svcRun")
+            p.wait_for_selector("#svcZip")
+            screen("jobs")
+            p.click("#deskOther summary")
             p.click('[data-desk="bundle"]')
-            p.locator("#svc-rows").locator("xpath=../..").locator("summary").click()
+            p.locator("#svc-rows").evaluate("e=>e.closest('details').open=true")
             p.fill("#svc-rows", "2026-10 10000 7000 60 3 2 1")
             p.fill("#svc-facts", "十月工资需核对")
             p.check("#svcStd")
             p.check("#svcApply")
+            screen("bundle-input")
             p.click("#svcRun")
             with ZipFile(io.BytesIO(download("#svcZip", "bundle.zip"))) as z:
                 assert "核对明细.xlsx" in z.namelist()
@@ -521,22 +599,58 @@ def main():
                 )
             assert "690.00" in p.text_content("#svcResult")
             screen("bundle")
+            p.click("#svcTabFiles")
+            screen("bundle-files")
+            p.click("#svcAdjust")
+            p.fill("#svc-facts", "十月工资需要更正")
+            assert not p.locator("#svcZip").count()
+            assert not p.locator("#svcResume").count()
             tab("resume")
             p.fill("#svc-cv", "曾用Python做自动化测试\n运营活动和市场营销")
             p.fill("#svc-targets", "Python开发\n市场运营")
+            screen("resume-input")
             p.click("#svcRun")
             with ZipFile(io.BytesIO(download("#svcZip", "resume.zip"))) as z:
                 assert z.read("CV-2.pdf").startswith(b"%PDF")
-            p.click("#svcAll summary")
+            screen("cv-result")
+            p.click("#svcTabLog")
+            assert p.is_visible("#svcTrace")
+            screen("run-log")
+            p.click("#svcTabFiles")
+            assert p.is_visible("#svcAll")
+            p.click("#svcAdjust")
+            assert p.is_visible("#svcRun")
+            p.click("#svcResume")
+            assert p.is_visible("#svcAll")
             screen("resume")
             tab("monitor")
             p.click("#svcWatch")
             p.locator("#taskDesk").get_by_text(
                 "虚构劳动政策动态", exact=False
             ).first.wait_for()
+            screen("monitor")
             p.click("#svcWatch")
             assert not p.is_visible("#svcRefresh")
             print("PASS timeline, bundle, pay, CV and local watch")
+            p.click("#deskOther summary")
+            p.click("#svcBasic")
+            p.keyboard.press("Escape")
+            tab("research")
+            p.locator("#officeLinks").evaluate("e=>e.closest('details').open=false")
+            p.fill("#deskQuery", "解除劳动合同")
+            p.click("#deskSearch")
+            p.wait_for_selector("#deskResults .pjFilters")
+            p.wait_for_selector("#deskSearch:enabled")
+            assert "本地索引" in p.inner_text("#deskResults")
+            screen("research")
+            p.click('#deskResults [data-filter="rules"]')
+            assert p.is_visible("#deskResults .deskRef")
+            p.click("#svcRelated")
+            p.fill("#svc-query", "解除劳动合同")
+            screen("policy-input")
+            p.click("#svcRun")
+            p.wait_for_selector("#svcZip")
+            screen("policy")
             p.click("#deskOther summary")
             p.click("#svcBasic")
             p.keyboard.press("Escape")
@@ -567,10 +681,12 @@ def main():
             p.fill("#mailReply", "HR说只给2N")
             p.click("#mailAnalyse")
             assert "基数" in p.inner_text("#mailAdvice")
+            screen("reply")
             assert not p.is_visible("#mailLoad")
             assert not p.is_visible("#mailStop")
             p.click("#mailReminder summary")
             p.fill("#mailDay", "2027-01-23")
+            screen("reminder")
             cal = download("#mailCalendar", "test.ics")
             assert b"DTSTART;VALUE=DATE:20270123" in cal and b"example.org" not in cal
             assert not any(x.endswith("/send") for x in paths)
@@ -594,6 +710,7 @@ def main():
             many = [txt("=test" + str(n), "工资" + str(n)) for n in range(50)]
             p.set_input_files("#deskFiles", many)
             p.wait_for_selector(".deskItems li:nth-child(50)")
+            screen("bulk")
             csv = download("#deskCsv", "bulk.csv").decode("utf-8-sig")
             assert len(csv.splitlines()) == 51 and "\"'=test" in csv
             bulk = Document(io.BytesIO(download("#deskIndex", "bulk.docx")))
@@ -611,7 +728,9 @@ def main():
                 and p.input_value("#deskFacts") == ""
             )
             assert "调停" in p.inner_text("#deskTitle")
+            screen("hk-form")
             p.click("#taskDesk .deskFold summary")
+            screen("hk-offices")
             assert "調停" in p.inner_text(
                 "#officeLinks"
             ) and "深圳" not in p.inner_text("#officeLinks")

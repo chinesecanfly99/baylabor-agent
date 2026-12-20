@@ -99,8 +99,8 @@ const taskDesk=(()=>{
   if(tab==='research'&&!goal&&latest(d)?.agent?.knowledge?.topic){ctx.query=latest(d).agent.knowledge.source?.title||'';ctx.result=null}
   if(goal&&tab==='mail'&&/简历|履歷|resume|cv/i.test(goal))ctx.mail.job=true;
   const state=ctx;
-  modal.innerHTML='<div class="deskHead"><header><h2 id="deskTitle"></h2>'+button('deskClose','×')+'</header>'+
-   '<small>'+esc(regionDisplay(d.jurisdiction,d.city))+' · '+t('仅本次对话，刷新前请下载','Current chat only. Download before refreshing.')+'</small>'+menu()+
+  modal.innerHTML='<div class="deskHead"><header><div class="deskIdentity"><h2 id="deskTitle"></h2><span id="pjPlace">'+studio.glyph('pin')+esc(regionDisplay(d.jurisdiction,d.city).replace(/^(🇨🇳|🇭🇰)\s+/,''))+'</span></div>'+button('deskClose','×')+'</header>'+
+   menu()+
    '<div role="status" id="deskStatus"></div></div><div class="deskPage"></div>';
   const more=byId('deskOther');
   more.ontoggle=()=>{if(more.open)modal.scrollTop=0};
@@ -137,15 +137,29 @@ const taskDesk=(()=>{
   return '<details class="deskFold" '+(expanded?'open':'')+'><summary>'+t('办事机构与官方入口','Offices and official links')+'</summary><div id="officeLinks">'+offices(d)+'</div></details>';
  }
  function select(k){
-  byId('pjDock')?.remove();byId('pjPlace')?.remove();
-  active=k;modal.scrollTop=0;byId('deskOther').open=false;text('deskTitle',k==='form'&&ctx.d.jurisdiction==='HK'?t('劳资调停准备单','Conciliation notes'):tabNames()[k]);
+  byId('pjDock')?.remove();
+  active=k;modal.dataset.tool=k;modal.scrollTop=0;panel.scrollTop=0;byId('deskOther').open=false;text('deskTitle',k==='form'&&ctx.d.jurisdiction==='HK'?t('劳资调停准备单','Conciliation notes'):tabNames()[k]);
   menuPage(services.groups().some(g=>g.slice(1).includes(k)));
   const s=ctx,d=s.d, lang=currentLang, node=document.createElement('div');panel.replaceChildren(node);
   const current=()=>modal.open&&ctx===s&&node.isConnected&&caseIsActive(d);
   const note=msg=>{if(current())text('deskStatus',msg)};
   note('');
   const m=latest(d),view=m?.agent?.exit_sheet?.views[lang],draft=view?.draft||m?.agent?.drafts?.[lang]||m?.responseData?.action_plan?.draft||'';
-  const tools={s,d,node,t,box,button,save,note,current,select,draft,view,providers:config?.providers||[],engines:config?.search_providers||[]};
+  const dock=(...actions)=>{
+   if(!current())return;
+   const controls=actions.filter(Boolean);
+   byId('pjDock')?.remove();
+   if(!controls.length)return;
+   const foot=document.createElement('footer');
+   foot.id='pjDock';
+   const notice=k==='monitor'?t('仅在本机记录公开动态','Public headlines stored locally'):
+     k==='mail'?t('下载或打开草稿不会发送邮件','Opening a draft does not send email'):
+     t('仅本次对话暂存，刷新前请下载保存','Temporary files. Download before refreshing.');
+   foot.innerHTML='<div>'+studio.glyph(k==='mail'||k==='monitor'?'info':'warn')+notice+'</div><div></div>';
+   foot.lastElementChild.append(...controls);
+   modal.append(foot);
+  };
+  const tools={s,d,node,t,box,button,save,note,current,select,draft,view,dock,providers:config?.providers||[],engines:config?.search_providers||[]};
   if(k==='project')studio.draw(tools);
   else if(Object.hasOwn(services.names(),k))services.draw(k,tools);
   else if(k==='mail'||k==='reply')deskMail.draw(k,tools);
@@ -154,7 +168,7 @@ const taskDesk=(()=>{
   else if(k==='form')form(tools);
   else overview(tools);
   if(s.work&&k!=='project'){
-   const back=document.createElement('button');back.className='svcLink';back.textContent=t('返回工作区','Back to workspace')+' →';back.onclick=()=>select('project');node.append(back);
+   const back=document.createElement('button');back.id='deskBack';back.className='svcLink';back.textContent=t('返回工作区','Back to workspace')+' →';back.onclick=()=>select('project');node.append(back);
   }
   const next={plan:'bundle',files:'timeline',research:'policy',form:'bundle',reply:'monitor',mail:'resume'};
   if(next[k]){
@@ -164,6 +178,10 @@ const taskDesk=(()=>{
     else if(k==='files')byId('deskIndexed').before(more);
     else node.append(more);
   }
+  const actions={plan:['deskPlan','deskAdd'],form:['deskApplication','deskEditRows'],
+   files:['deskIndex','deskCsv'],research:['deskSearch','svcRelated'],
+   reply:['mailAnalyse','mailCompare'],mail:['mailEML','mailApp']};
+  if(actions[k])dock(...actions[k].map(byId));
  }
  async function word({s,d,current,note},kind,extra={}){
   const version=kind==='plan'?latest(d)?.agent?.exit_sheet?.version:d.dossierVersion;
@@ -185,7 +203,7 @@ const taskDesk=(()=>{
  function overview(tools){
   const {node,d,view:p}=tools;
   const todo=p?.rows.filter(r=>!r.recorded)||[];
-  node.innerHTML=p?'<p>'+esc(p.notes)+'</p><small>'+t('已记录的内容仍需对照原件。','Check recorded details against originals.')+'</small>'+
+  node.innerHTML=p?'<div class="deskBox"><div class="pjBar"><b>'+t('离职情况','Departure')+'</b><span class="pjPill '+(todo.length?'warn':'ok')+'">'+t('已记录 ','Recorded ')+(p.rows.length-todo.length)+'/'+p.rows.length+'</span></div><p>'+esc(p.notes)+'</p><small>'+t('已记录的内容仍需对照原件。','Check recorded details against originals.')+'</small></div>'+
    '<ul class="deskCheck">'+p.rows.map(r=>'<li><div><b>'+esc(r.label)+'</b><small>'+esc(r.proof)+'</small></div><span class="'+(r.recorded?'done':'')+'">'+(r.recorded?t('已记录','Recorded'):t('待补充','Open'))+'</span></li>').join('')+'</ul>'+
    '<div class="deskRow">'+button('deskPlan',t('下载 Word','Save Word'),true)+
    (todo.length?button('deskAdd',t('回到对话补充','Add in chat')):'')+'</div>'+
@@ -250,12 +268,37 @@ const taskDesk=(()=>{
   const show=a=>{
    if(a.state!=='results')return note(t('请明确一个争议主题，再试一次。','Name one specific issue and try again.'));
    const labels={web:t('扩展搜索','Tavily'),law:t('法规','Law'),guide:t('指引','Guide'),example:t('相似问题','Related question'),case:t('案例','Case'),headline:t('动态','Headline'),award:t('裁决','Decision'),news:t('公告','Release')};
-   byId('deskResults').innerHTML='<strong>'+esc(a.terms[0])+' · '+esc(a.checked)+(a.cached?t(' · 近期缓存',' · Cached'):'')+'</strong><p>'+
-    (a.local?t('本地索引，正文尚未联网核实。','Local index. Text not verified live.'):a.paired?t('不同来源的指引或法规与个案资料均命中主题。','Guidance and cases from different sites match the topic.'):t('暂未在两类来源中同时找到主题。','Independent guidance and case matches are incomplete.'))+'</p>'+
-    '<small>'+t('只核对地区和主题词，不代表条文有效性、裁判结论或案情相同。','Region and topic match only. Check applicability and legal effect separately.')+'</small>'+
-    (['unavailable','busy','disabled'].includes(a.extension)?'<small>'+t('外部搜索不可用，已保留官方来源结果。','External search unavailable. Official sources retained.')+'</small>':'')+
-    (!a.local&&(a.feed!=='fresh'||a.court==='unavailable')?'<p>'+t('部分实时来源不可用，结果可能不完整。','Some live sources are unavailable.')+'</p>':'')+
-    a.rows.map(x=>'<div class="deskRef"><small>'+esc(labels[x.kind]||x.kind)+' · '+(x.state==='local'?t('本地索引','Local index')+' '+esc(x.date):x.state==='match'?t('正文命中','Text match')+' '+esc(x.matched.join(' / ')):x.state==='title'?t('仅标题','Title only')+' '+esc(x.date):t('正文未核实','Text not verified'))+'</small>'+link(x.url,x.title)+'</div>').join('');
+   const host=byId('deskResults');
+   const group=x=>['law','guide'].includes(x.kind)?'rules':['example','case','award'].includes(x.kind)?'cases':'other';
+   const rows=a.rows.slice().sort((x,y)=>Number(x.state==='match')-Number(y.state==='match'));
+   const groups={all:rows,rules:rows.filter(x=>group(x)==='rules'),cases:rows.filter(x=>group(x)==='cases'),other:rows.filter(x=>group(x)==='other')};
+   const filters={all:t('全部','All'),rules:t('法规与指引','Rules'),cases:t('参考案例','Cases'),other:t('其他','Other')};
+   const hits=items=>items.filter(x=>x.state==='match').length;
+   const incomplete=!a.local&&(!a.paired||a.feed!=='fresh'||a.court==='unavailable'||groups.rules.some(x=>x.state!=='match'));
+   const status=a.local?t('仅本地索引','Index only'):incomplete?t('部分待核','Partial'):t('已检索','Checked');
+   const note=a.local?t('仅展示本地索引，官网正文待核。','Local index only. Verify the original pages.'):
+    !hits(groups.rules)?t('请先核对法规原文，案例仅提供线索。','Check the original rules. Cases provide context only.'):
+    t('已定位相关正文，请核对适用日期和条件。','Review the original dates and applicability.');
+   const row=x=>{
+    const matched=x.state==='match',local=x.state==='local',bad=!matched&&!local&&x.state!=='title';
+    const state=matched?t('正文命中','Text match'):local?t('本地索引','Index only'):bad?t('正文待核','Verify text'):t('仅标题','Title only');
+    return '<div class="deskRef"><div class="pjBar"><span class="pjPill '+(matched?'ok':bad?'bad':'local')+'">'+state+'</span><small>'+esc(labels[x.kind]||x.kind)+' · '+esc(x.date||a.checked)+'</small></div>'+
+     link(x.url,x.title+' ↗')+(matched?'<small>'+esc((x.matched||[]).join(' · '))+'</small>':'')+'</div>';
+   };
+   const render=key=>{
+    const tabs=Object.keys(groups).filter(k=>k==='all'||groups[k].length);
+    host.innerHTML='<div class="pjBar"><b>'+esc(a.terms[0])+'</b><span class="pjPill '+(a.local?'local':incomplete?'warn':'ok')+'">'+status+'</span></div>'+
+     '<div class="pjCallout '+(incomplete?'warn':'')+'">'+studio.glyph(incomplete?'warn':'info')+'<div><b>'+note+'</b><small>'+esc(a.checked)+(a.cached?t(' · 近期缓存',' · Cached'):'')+'</small>'+
+     (['unavailable','busy','disabled'].includes(a.extension)?'<small>'+t('外部搜索不可用，已保留官方来源。','External search unavailable. Official sources retained.')+'</small>':'')+
+     (!a.local&&(a.feed!=='fresh'||a.court==='unavailable')?'<small>'+t('部分实时来源不可用。','Some live sources are unavailable.')+'</small>':'')+
+     '</div></div><div class="pjFilters">'+tabs.map(k=>'<button type="button" data-filter="'+k+'" aria-pressed="'+(key===k)+'">'+filters[k]+' '+groups[k].length+'</button>').join('')+'</div>'+
+     tabs.filter(k=>k!=='all'&&(key==='all'||k===key)).map(k=>'<div class="pjBar"><b>'+filters[k]+'</b><small>'+hits(groups[k])+'/'+groups[k].length+t(' 正文命中',' matched')+'</small></div><div class="pjList">'+groups[k].map(row).join('')+'</div>').join('')+
+     '<small>'+t('检索只比对地区和主题词，不能确认法规效力或个案结论。','Topic matches do not establish legal effect or outcome.')+'</small>';
+    host.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{
+     render(b.dataset.filter);host.querySelector('[aria-pressed=true]').focus({preventScroll:true});
+    });
+   };
+   render('all');
   };
   if(s.result)show(s.result);
   btn.onclick=async()=>{
@@ -264,15 +307,33 @@ const taskDesk=(()=>{
    s.query=q.value;s.result=null;
    try{
     const payload={region:d.jurisdiction,city:d.city||'',query:q.value};
+    // A failed live request must not discard a slower local response.
     let finished=false;
-    workerFetch(root+'local',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(3000)})
-     .then(r=>r.ok?r.json():null).then(a=>{if(!finished&&a?.state==='results'&&current()&&btn.disabled&&q.value===payload.query)show({...a,local:true})}).catch(()=>{});
-    const r=await workerFetch(root+'research',{method:'POST',signal:AbortSignal.timeout(8500),headers:{'Content-Type':'application/json'},body:JSON.stringify({region:d.jurisdiction,city:d.city||'',query:q.value,extend:!!config?.web_search&&byId('deskExtend').checked})});
-    finished=true;
-    if(r.status===409)return note(t('提到的地区与所选工作地不一致。请分地区查询。','Region mismatch. Check one region at a time.'));
-    if(!r.ok)throw Error();
-    const a=await r.json();if(current()){note('');s.result=a;show(a)}
-   }catch{note(t('请检查网络，确认问题与工作地区一致。','Check connectivity and region.'))}
+    const local=workerFetch(root+'local',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(3000)})
+     .then(r=>r.ok?r.json():null).then(a=>{
+      if(a?.state!=='results')return null;
+      const index={...a,local:true};
+      if(!finished&&current()&&btn.disabled&&q.value===payload.query)show(index);
+      return index;
+     }).catch(()=>null);
+    try{
+     const r=await workerFetch(root+'research',{method:'POST',signal:AbortSignal.timeout(8500),headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,extend:!!config?.web_search&&byId('deskExtend').checked})});
+     if(r.status===409){
+      finished=true;
+      if(current()){text('deskResults','');note(t('提到的地区与所选工作地不一致。请分地区查询。','Region mismatch. Check one region at a time.'))}
+      return;
+     }
+     if(!r.ok)throw Error();
+     const a=await r.json();finished=true;
+     if(current()){note('');text('deskResults','');s.result=a;show(a)}
+    }catch{
+     finished=true;
+     const index=await local;
+     if(!current())return;
+     if(index){s.result=index;show(index);note(t('官网未能读取，已保留本地索引。','Official lookup unavailable. Showing local entries.'))}
+     else note(t('请检查网络，确认问题与工作地区一致。','Check connectivity and region.'));
+    }
+   }catch{note(t('查询未完成，请重试。','Search interrupted. Please retry.'))}
    finally{btn.disabled=q.disabled=false}
   };
  }
@@ -302,13 +363,13 @@ const taskDesk=(()=>{
   node.innerHTML='<small>'+t('本机归类去重 · 最多 50 份 · 每份 5 MB','Local sorting by file name and TXT content. Up to 50 files, 5 MB each.')+'</small>'+
     '<label class="deskOpt"><input type="checkbox" id="deskRead"><span>'+t('同意上传脱敏 PDF、DOCX 和图片至本站识别。','Allow this service to extract text from redacted PDFs, DOCX and images.')+'</span></label>'+
     '<label class="deskPick"><span aria-hidden="true">＋</span>'+t('选择材料','Choose files')+'<input type="file" id="deskFiles" multiple accept=".txt,.pdf,.docx,.png,.jpg,.jpeg"></label>'+
-    '<div id="deskIndexed"><div class="deskRow">'+button('deskIndex',t('下载 Word','Save Word'),true)+button('deskCsv',t('下载 CSV','Save CSV'))+
+    '<div id="deskIndexed"><div class="pjBar"><b>'+t('证据清单','Evidence')+'</b><span id="deskCount" class="pjPill local"></span></div><div class="deskRow">'+button('deskIndex',t('下载 Word','Save Word'),true)+button('deskCsv',t('下载 CSV','Save CSV'))+
     '</div><small>'+t('按日期排列，点开核对来源与证明目的。','Sorted by date. Expand to check source and relevance.')+'</small><ul class="deskItems"></ul>'+
     '<div class="deskRow">'+button('deskUse',s.d.jurisdiction==='HK'?t('带入调停准备单','Use for conciliation'):t('带入申请草稿','Use in draft'))+button('deskClean',t('清空目录','Clear index'))+'</div></div>';
   const pick=byId('deskFiles'),list=node.querySelector('ul');
   function render(){
    list.replaceChildren();
-   pick.disabled=!!s.indexing;byId('deskIndexed').hidden=!s.rows.length;
+   text('deskCount',s.rows.length+t(' 份材料',' items'));pick.disabled=!!s.indexing;byId('deskIndexed').hidden=!s.rows.length;
    for(const id of ['deskCsv','deskIndex','deskUse','deskClean'])byId(id).disabled=!!s.indexing||!s.rows.length;
    s.rows.forEach((r,i)=>{
     const el=document.createElement('details'),li=document.createElement('li');
