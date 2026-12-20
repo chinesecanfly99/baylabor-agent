@@ -244,12 +244,14 @@ function alertRows(){
 }
 function refreshAlerts(){
  const rows=alertRows();
- text('alertCount',rows.length>99?'99+':String(rows.length));
- byId('alertCount').hidden=!rows.length;
- labelButton('myAlerts',tr('我的提醒','我的提醒','Reminders')+' ('+rows.length+')');
+ const count=rows.length+continuity.due().length;
+ text('alertCount',count>99?'99+':String(count));
+ byId('alertCount').hidden=!count;
+ labelButton('myAlerts',tr('我的提醒','我的提醒','Reminders')+' ('+count+')');
  if(sheetKind!=='alerts')return;
  const box=byId('reminderListMount');box.replaceChildren();
- if(!rows.length)box.textContent=tr('还没有提醒','暫時沒有提醒','No reminders yet');
+ continuity.alerts(box);
+ if(!rows.length&&!box.childElementCount)box.textContent=tr('还没有提醒','暫時沒有提醒','No reminders yet');
  for(const {item,d} of rows){
   const row=document.createElement('div'),b=document.createElement('button'),del=document.createElement('button');
   const sub=document.createElement('small');sub.textContent=item.due_date+' · '+dossierDisplayTitle(d);

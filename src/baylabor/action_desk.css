@@ -1,4 +1,15 @@
 /* Keep the answer lightweight. All editing happens in one dialog. */
+#vault{display:grid;gap:10px;min-width:0;margin-top:12px;background:#f7f9fc}
+#vault>*{min-width:0;max-width:100%}
+#vault select,#vault input[type=date]{width:100%;min-height:40px;box-sizing:border-box}
+#vault .deskRow{flex-wrap:wrap}
+#vault .deskOpt{display:flex;gap:8px;align-items:center}
+#vault .deskOpt input{width:18px;flex-shrink:0}
+#vaultState:empty{display:none}
+#vaultList summary{overflow-wrap:anywhere}
+.followNews a{display:block;padding:7px 0;line-height:1.65;color:#1d5fa7;overflow-wrap:anywhere}
+.followNews p{margin:8px 0;line-height:1.65}
+.followNews small{display:block;color:#536784;line-height:1.6}
 .deskCard{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;padding:12px 15px;background:#fff;border:1px solid #e4eaf0;border-radius:15px;margin:14px 0;line-height:1.55}
 .deskNext div{flex:1 1 160px}
 .deskCard button,.deskRow button,#taskDesk button{font:inherit;font-size:14px;cursor:pointer;padding:9px 14px;color:var(--link);background:var(--control);border-radius:18px;border:none;font-weight:550;min-height:44px}

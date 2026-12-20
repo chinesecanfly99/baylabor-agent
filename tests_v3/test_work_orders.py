@@ -57,6 +57,85 @@ def test_collect_resume_recalculate(client):
     assert "paid" in e["missing"] and not e["state"]["wage_note"]["paid"]
 
 
+def test_plan_after_reconciliation(client, monkeypatch):
+    from baylabor import llm_router
+
+    calls = []
+
+    def model(prompt, data, *args):
+        calls.append(data)
+        return {"tool": "letter", "evidence": "payroll", "gap": None}, "live"
+
+    monkeypatch.setattr(llm_router, "call_chat_json", model)
+    a = turn(
+        client,
+        "深圳，10月工资同口径应付10000元，已经给了7000元，想催薪。公司还说没批过我的加班，我该补哪些证据？",
+        use_live_llm=True,
+    )
+    assert not calls and a["missing"] == ["year"]
+    reply = turn(client, "2026年。", a["state"], use_live_llm=True)
+    order = reply["wage_order"]
+    assert len(calls) == 1 and reply["mode"] == "live"
+    assert "10000" not in calls[0] and "7000" not in calls[0]
+    assert order["plan"]["evidence"] == "hours"
+    assert [s["name"] for s in order["steps"]] == ["reconcile_pay", "payment_letter"]
+    assert "3,000.00" in order["preview"] and "2026-10" in order["preview"]
+
+
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        {"tool": "send", "evidence": "bank"},
+        {"tool": "letter", "evidence": "payroll", "amount": 1000},
+        {"tool": "ask", "gap": "year", "evidence": "payroll"},
+        {"tool": "bundle", "evidence": "bank", "gap": "paid"},
+    ],
+)
+def test_invalid_plan_keeps_verified_payment(client, monkeypatch, invalid):
+    from baylabor import llm_router
+
+    monkeypatch.setattr(llm_router, "call_chat_json", lambda *a: (invalid, "live"))
+    a = turn(client, DATED, use_live_llm=True)
+    assert a["mode"] == "fallback" and a["status"] == "waiting"
+    assert (
+        a["wage_order"]["estimate"] == "3,000.00" and "preview" not in a["wage_order"]
+    )
+
+
+def test_model_consultation_plan_and_missing_facts(client, monkeypatch):
+    from baylabor import llm_router
+
+    monkeypatch.setattr(
+        llm_router,
+        "call_chat_json",
+        lambda *a: ({"tool": "ask", "evidence": "bank", "gap": "paid"}, "live"),
+    )
+    a = turn(client, "10月工资应付9000元，帮我写催付函", use_live_llm=True)
+    assert a["missing"][0] == "paid" and "steps" not in a["wage_order"]
+    monkeypatch.setattr(
+        llm_router,
+        "call_chat_json",
+        lambda *a: ({"tool": "bundle", "evidence": "deduction"}, "live"),
+    )
+    b = turn(client, DATED, use_live_llm=True)
+    assert [step["name"] for step in b["wage_order"]["steps"]] == [
+        "reconcile_pay",
+        "prepare_consultation",
+        "office_directory",
+    ]
+    assert b["wage_order"]["preview"]
+    monkeypatch.setattr(
+        llm_router,
+        "call_chat_json",
+        lambda *a: ({"tool": "review", "evidence": "bank"}, "live"),
+    )
+    simple = turn(client, DATED, use_live_llm=True)
+    assert simple["wage_order"]["plan"]["tool"] == "review"
+    assert "preview" not in simple["wage_order"]
+    c = turn(client, DATED)
+    assert c["model_calls"] == 0 and c["mode"] == "rules"
+
+
 @pytest.mark.parametrize(
     "msg",
     [

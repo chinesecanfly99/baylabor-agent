@@ -13,5 +13,6 @@ tests_v2/
 .baylabor/
 *.sqlite3*
 .netlify/
+followup/
 tools/netlify-dist/
 BayLabor-Netlify*.zip

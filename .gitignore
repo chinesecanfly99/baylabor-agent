@@ -8,5 +8,6 @@ __pycache__/
 .baylabor/
 *.sqlite3*
 .netlify/
+node_modules/
 tools/netlify-dist/
 BayLabor-Netlify*.zip

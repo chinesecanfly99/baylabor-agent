@@ -137,6 +137,16 @@ def intake(req, text, ctx):
         note.due = due[0]
     if paid:
         note.paid = paid[0]
+    if re.search("催付|催薪|催款|demand letter", text, re.IGNORECASE):
+        note.requested = "letter"
+    elif re.search("证据|證據|材料|evidence", text, re.IGNORECASE):
+        note.requested = "bundle"
+    if re.search("加班|打卡|工时|工時|overtime", text, re.IGNORECASE):
+        note.priority = "hours"
+    elif re.search("扣款|扣除|克扣|deduct", text, re.IGNORECASE):
+        note.priority = "deduction"
+    elif re.search("到账|到帳|银行|銀行|流水|转账|轉賬|deposit|bank", text, re.IGNORECASE):
+        note.priority = "bank"
     if _MIXED.search(text):
         note.same = False
     elif _SAME.search(text):

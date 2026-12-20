@@ -1,4 +1,4 @@
-// Case work stays in the current taskDesk state. There is no implicit storage or background submission.
+// Working copies are temporary unless the user explicitly saves an encrypted snapshot.
 const studio=(()=>{
  const endpoint='/api/v3/worker/desk/';
  const unpack=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));
@@ -88,9 +88,10 @@ const studio=(()=>{
  function checkpoint(tools,w,fields,recent){
   const {s,d,t,save,note,current,select}=tools;
   const password=byId('pjPass');
+  const snapshot=()=>({...region(d),goal:w.goal,facts:w.facts,months:w.months,topics:w.topics,rows:metadata(s.rows),notes:w.notes});
   byId('pjSave').onclick=async()=>{
    if(password.value.length<10)return note(t('请输入至少 10 位的独立口令。','Use a separate passphrase of at least 10 characters.'));
-   const data={...region(d),goal:w.goal,facts:w.facts,months:w.months,topics:w.topics,rows:metadata(s.rows),notes:w.notes};
+   const data=snapshot();
    try{
     const out=await seal(password.value,data);password.value='';
     if(current())save(new Blob([JSON.stringify(out)]),'BayLabor-work.bay');
@@ -101,6 +102,10 @@ const studio=(()=>{
    try{
     if(file.size>300000)throw Error();
     const data=await seal(password.value,JSON.parse(await file.text()),true);password.value='';
+    restore(data);
+   }catch{note(t('口令或存档无效，未导入。','Invalid passphrase or file. Nothing imported.'))}
+  };
+  function restore(data){
     if(!current())return;
     if(data.region!==d.jurisdiction||data.city!==(d.city||''))return note(t('地区不一致，请在相同工作地的新对话里打开。','Open in a new chat for the same work region.'));
     const read=(v,max)=>{if(typeof v!=='string'||v.length>max)throw Error();return v};
@@ -109,8 +114,10 @@ const studio=(()=>{
     const state={goal:read(data.goal,300),facts:read(data.facts,2500),notes:read(data.notes,1500),months:read(data.months,2500),topics:data.topics,stamp:revision(d),restored:true};
     if(recent.length||s.rows.length||s.form?.requests||s.inputs?.rows||w.goal||w.facts||w.months||w.notes||w.result||w.incoming||w.prior)return note(t('请新建空白对话再导入，避免覆盖或混合材料。','Use an empty new chat to avoid mixing files.'));
     s.rows=rows;s.work=state;select('project');
-   }catch{note(t('口令或存档无效，未导入。','Invalid passphrase or file. Nothing imported.'))}
-  };
+  }
+  const topic=w.months?'pay':w.topics.includes('dismissal')||w.topics.includes('severance')?'exit':
+    /offer|招聘/i.test(w.goal)?'offer':w.topics.includes('wages')?'pay':'contract';
+  continuity.mount(tools,snapshot,seal,restore,topic);
  }
  function correspondence(tools,w,review){
   const {s,t,select,button}=tools,area=byId('pjCorrespondence'),rows=review.correspondence;
@@ -417,7 +424,15 @@ const studio=(()=>{
    byId('pjPanelChecks').insertAdjacentHTML('beforeend',fold(t('收到回复后怎么跟进','Follow up with HR'),
     '<small>'+t('自己选日期，下载后导入日历。提醒不含案情，不代表法定期限。','Choose a date and import the file. No case details or legal deadline.')+'</small>'+
     '<label>'+t('提醒日期','Reminder date')+'<input type="date" id="pjFollowDate"></label><div class="deskRow">'+
-    button('pjFollowCalendar',t('下载日历','Save calendar'))+button('pjFollowReply',t('核对 HR 回信','Check HR reply'))+'</div>'));
+    button('pjFollowCalendar',t('下载日历','Save calendar'))+button('pjFollowReply',t('核对 HR 回信','Check HR reply'))+
+    button('pjFollowSave',t('保存并跟进','Save & follow up'))+'</div>'));
+   byId('pjFollowSave').onclick=()=>{
+    const pass=byId('pjPass'),day=byId('pjFollowDate').value;
+    pass.closest('details').open=true;
+    if(byId('vaultCloud')&&day)byId('vaultDate').value=day;
+    if(w.months)byId('vaultTopic').value='pay';
+    pass.focus();
+   };
    byId('pjFollowCalendar').onclick=e=>{
     const day=byId('pjFollowDate');
     if(!day.value||!day.checkValidity()){day.focus();return tools.note(t('请先选日期。','Choose a date.'))}
@@ -527,7 +542,7 @@ const studio=(()=>{
    fold(t('续办与加密存档','Notes and encrypted backup'),textArea('pjNotes',t('下次跟进 · 仅本机','Next steps · device only'),w.notes,1500)+
     '<small>'+t('保存目标、陈述、月份、主题、跟进笔记及证据目录。原件、摘录、密钥、核算结论和申请表不随档保存。丢失口令无法找回。','Includes goal, account, monthly inputs, topics, notes and index only. No attachments, excerpts, keys, results or forms. Passphrase cannot be recovered.')+'</small>'+
     '<label>'+t('存档口令 · 至少 10 位','Passphrase · 10+ characters')+'<input type="password" id="pjPass" autocomplete="new-password" maxlength="160"></label><div class="deskRow">'+button('pjSave',t('加密下载','Encrypt and save'))+
-    '<label class="deskPick">'+t('打开存档','Open backup')+'<input type="file" accept=".bay" id="pjLoad"></label></div>');
+    '<label class="deskPick">'+t('打开存档','Open backup')+'<input type="file" accept=".bay" id="pjLoad"></label></div><div id="vault" class="deskBox"></div>');
   if(!changed && w.result && !w.dirty && w.fingerprint===stamp(d,s)){
    for(const id of ['pjIndex'])if(byId(id))byId(id).checked=!!w.lastRun?.[id];
   }

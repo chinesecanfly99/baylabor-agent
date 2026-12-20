@@ -46,7 +46,7 @@ class Experience(BaseModel):
 
     model_config = ConfigDict(extra="forbid", strict=True)
     goal: Kind
-    tool: Tool
+    tool: Literal[Tool, "pay_pack"]
     outcome: Literal["useful", "empty", "failed"]
     focus: Topic = "auto"
 
@@ -76,7 +76,7 @@ class Memory(BaseModel):
 
     def record(self, goal, focus, events):
         for e in events:
-            if e["by"] == "guard" or e["tool"] in ("ask", "finish"):
+            if e["by"] == "guard" or e["tool"] in ("ask", "finish", "planner"):
                 continue
             outcome = (
                 "failed"

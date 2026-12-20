@@ -20,6 +20,7 @@ from . import agent_evidence as evidence
 from . import (
     action_desk,
     wage_intake,
+    wage_planner,
     service_mcp,
     term_comparison,
     specialties,
@@ -475,7 +476,7 @@ class Mission:
             self.prepare_knowledge(previous)
         self.live_task=None
         self.wage_plan = None
-        wage_prompt = self.local_response and self.local_response.get("status")=="need_more" and self.knowledge.get("topic")=="wages"
+        wage_prompt = self.local_response and self.local_response.get("status")=="need_more" and self.knowledge.get("topic") in {"wages", "overtime"}
         if not (self.hold or self.blocked or self.casual or (self.local_response and not wage_prompt)
                 or self.knowledge.get("reason") == "region" or req.resume_pending
                 or req.confirmed_overrides or req.withdraw_confirmations
@@ -1438,7 +1439,11 @@ class Mission:
             self.record["missing"] = order["need"] or ["pay_" + order["phase"]]
             status = {"retry":"failed","review":"ok"}.get(order["phase"],"need_more")
             self.events.append({"tool":"paycheck","by":"rules","status":status})
-            self.events.append({"tool":"ask","by":"guard","status":"waiting"})
+            if self.online and (order["phase"] == "review" or len(order["need"]) > 1) and self.calls < MAX_CALLS:
+                yield {"type":"planning","phase":"plan"}
+                await wage_planner.advise(self, order, MODEL_SECONDS)
+            actor = "model" if order.get("plan", {}).get("tool") == "ask" else "guard"
+            self.events.append({"tool":"ask","by":actor,"status":"waiting"})
             result = self.review()
             await self.add_sources(result)
             for frame in completed():

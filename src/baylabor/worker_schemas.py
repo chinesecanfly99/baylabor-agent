@@ -74,6 +74,8 @@ class WageNote(BaseModel):
     due: str = Field("", pattern=r"^(?:[0-9]{1,7}(?:\.[0-9]{1,2})?)?$")
     paid: str = Field("", pattern=r"^(?:[0-9]{1,7}(?:\.[0-9]{1,2})?)?$")
     same: bool = Field(False, strict=True)
+    priority: Literal["bank", "hours", "deduction", "payroll"] | None = None
+    requested: Literal["letter", "bundle", "review"] = "review"
 
 
 class AgentContext(BaseModel):

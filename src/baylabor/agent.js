@@ -12,6 +12,7 @@ const bayAgent=(()=>{
   extract:tr('定位关键原句','找出關鍵原文','Locate excerpts'),calculate:tr('计算两种年薪','計算兩種年薪','Compare annual pay'),
   lookup:tr('检索本地官方资料库','搜尋本機官方資料庫','Search local official index'),draft:tr('拟写 HR 询问稿','草擬 HR 查詢','Draft HR message'),
   ask:tr('等待补充','等待補充','Await input'),finish:tr('完成任务','完成任務','Finish'),review:tr('复核执行结果','覆核執行結果','Verify results'),
+  pay_pack:tr('整理咨询清单','整理諮詢清單','Prepare consultation checklist'),
   departure:tr('离职权益核算','離職權益核算','Exit terms'),paycheck:tr('工资核对','薪金核對','Pay check'),
   offers:tr('比较两个岗位','比較兩個職位','Compare jobs'),resume:tr('匹配求职方向','配對求職方向','Match job skills'),
   rank:tr('选择求职方向和练习','選擇求職方向及練習','Prioritise a career track'),coach:tr('谈判演练','談判演練','Rehearse with HR'),planner:tr('模型规划','模型規劃','Planner'),region:tr('工作地区','工作地區','Region'),
@@ -216,7 +217,7 @@ const bayAgent=(()=>{
   const missing={year:t('年份','year'),month:t('月份','month'),due:t('应付金额','amount due'),paid:t('已付金额','amount paid'),same:t('两笔金额是否同一税费口径','whether both figures use the same tax basis')};
   const prompt={
    manual:t('有多笔、币种或金额需要核实。请按月份分行填写，暂不合计。','Check months, currencies and amounts separately. No total yet.'),
-   collect:t('还需要你确认','Please confirm')+' '+order.need.map(k=>missing[k]).join(' · '),
+   collect:t('还需要你确认','Please confirm')+' '+(order.plan?.gap?[order.plan.gap]:order.need).map(k=>missing[k]).join(' · '),
    retry:t('复算没通过，已暂停生成。可以重试或手动核对。','Cross-check unavailable. Retry or check manually.'),
    check:t('按这两笔金额没有正差额，先核对月份、补发和扣款。','No positive balance. Check month, back pay and deductions.'),
    review:t('已复算。确认月份和税费口径后，可生成差额表和催付函草稿。','Cross-checked. Review the month and tax basis before preparing a table and letter.')
@@ -226,6 +227,12 @@ const bayAgent=(()=>{
   let html='<section class="bayRun"><header><b>'+esc(heading)+'</b><span>'+modes()[a.mode]+'</span></header>'+
     (known?'<small>'+esc(known)+'</small>':'')+'<p>'+esc(prompt[phase])+'</p>'+
     '<small>'+t('可用工资条核对应付、流水核对到账。争议涉及工时再补考勤和审批。金额以你提供的情况为准。','Check payslips against deposits. Add attendance and approvals for disputed hours. Based on your account.')+'</small>';
+  if(order.plan){
+   const first={bank:t('先对照银行入账与付款凭证。','Compare bank credits and transfer receipts first.'),hours:t('先留好排班、打卡和加班审批记录。','Keep rosters, clock records and overtime approvals first.'),deduction:t('先索取扣款明细和依据。','Request an itemised deduction statement first.'),payroll:t('先核对工资条和约定的工资构成。','Compare payslips with agreed pay first.')};
+   html+='<p>'+esc(first[order.plan.evidence]||'')+'</p>';
+   if(order.preview)html+='<details><summary>'+t(order.plan.tool==='letter'?'查看催付函草稿 · 未发送':'查看咨询准备单','Preview in Chinese · not sent')+'</summary><p style="white-space:pre-line">'+esc(order.preview)+'</p></details>';
+   if(order.preview_failed)html+='<small>'+t('附加草稿未生成，可在工作区重试。','Preview unavailable. Retry in workspace.')+'</small>';
+  }
   if(a.online_sources||a.legal_sources?.length)html+=taskDesk.sources(a);
   html+=trace(a);
   if(latest){

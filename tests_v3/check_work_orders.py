@@ -164,6 +164,45 @@ def checks(api, browser, width):
         assert len(consultations) == count and new.locator(".msg-u").count() == 0
         shot("forum-confirmed")
         new.close()
+        fresh()
+        p.click("#bayDesk")
+        p.wait_for_selector("#pjPass", state="attached")
+        p.locator("details").filter(has=p.locator("#pjPass")).locator(
+            "summary"
+        ).first.click()
+        p.fill("#pjNotes", "vault-unique-example")
+        p.fill("#pjPass", "test-pass-10949")
+        p.click("#vaultSave")
+        expect(p.locator("#vaultList summary")).to_have_count(1)
+        assert not p.is_visible("#vaultCloud")
+        assert "vault-unique-example" not in p.evaluate("JSON.stringify(localStorage)")
+        shot("vault")
+        fresh()
+        p.click("#bayDesk")
+        p.wait_for_selector("#pjPass", state="attached")
+        p.locator("details").filter(has=p.locator("#pjPass")).locator(
+            "summary"
+        ).first.click()
+        p.click("#vaultList summary")
+        p.fill("#pjPass", "wrong-pass-10949")
+        p.click(".vaultLoad")
+        expect(p.locator("#vaultState")).not_to_be_empty()
+        assert not p.input_value("#pjNotes")
+        p.fill("#pjPass", "test-pass-10949")
+        p.click(".vaultLoad")
+        expect(p.locator("#pjNotes")).to_have_value("vault-unique-example")
+        p.locator("details").filter(has=p.locator("#pjPass")).locator(
+            "summary"
+        ).first.click()
+        p.click("#vaultList summary")
+        p.once("dialog", lambda d: d.accept())
+        p.click(".vaultDelete")
+        expect(p.locator("#vaultList summary")).to_have_count(0)
+        print(
+            "PASS",
+            width,
+            "encrypted device copy, reload, wrong password, restore and delete",
+        )
         assert not errors, errors
         print(
             "PASS",

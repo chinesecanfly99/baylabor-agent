@@ -2406,6 +2406,7 @@ async function clearAllPersonalData(){
     personalAI.reset();
     try{
       bayAgent.clearSaved();
+      if(!await continuity.clear())localOk=false;
       for(const key of Object.keys(localStorage)){
         if(key.startsWith(transcriptPrefix())||key===crossPrefKey())localStorage.removeItem(key);
       }
@@ -2489,6 +2490,7 @@ __DECISIONS_JS__
 __CAREERS_JS__
 __PERSONAL_JS__
 __AGENT_JS__
+__CONTINUITY_JS__
 __STUDIO_JS__
 __SERVICE_JS__
 __WORKBENCH_JS__
@@ -2502,6 +2504,7 @@ loadLocalTexts();bayAgent.load();
 createNewDossier(activeDossierId);
 applyUiLang(currentLang,true);
 initExperience();initStudio();initSidebar();refreshExperience(localDossiers[activeDossierId]);startMobile();
+continuity.boot();
 if(location.pathname.replace(/\/$/,"")==="/guides")switchTab("knowledge");
 }
 accountUI.start(startWorkspace);
@@ -2523,6 +2526,7 @@ for slot, filename in (("__PALETTE_CSS__", "palette.css"),
                        ("__CROSS_JS__", "promises.js"), ("__CASES_JS__", "case_notes.js"),
                        ("__CROSS_CSS__", "promises.css"), ("__AGENT_CSS__", "agent.css"), ("__AGENT_JS__", "agent.js"),
                        ("__WORKBENCH_CSS__", "workbench.css"), ("__WORKBENCH_JS__", "workbench.js"),
+                       ("__CONTINUITY_JS__", "continuity.js"),
                        ("__DESK_CSS__", "action_desk.css"), ("__STUDIO_JS__", "studio.js"), ("__SERVICE_JS__", "service_ui.js"), ("__DESK_JS__", "action_desk.js"), ("__MAIL_JS__", "desk_mail.js"), ("__CONNECTION_JS__", "connections.js"),
                        ("__PERSONAL_JS__", "personal_ai.js"), ("__SIGNING_HTML__", "signing.html"), ("__SIGNING_CSS__", "signing.css"),
                        ("__SIGNING_JS__", "signing.js"), ("__LIBRARY_JS__", "library.js"), ("__GUIDE_JS__", "guide.js"), ("__DECISIONS_JS__", "decisions.js"), ("__CAREERS_JS__", "careers.js"),

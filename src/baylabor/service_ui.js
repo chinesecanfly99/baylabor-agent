@@ -257,6 +257,7 @@ const services=(()=>{
       (w?.error?'<p>'+t('动态源暂不可用，已保留上次结果。','Feed unavailable. Previous results retained.')+'</p>':'')+
       (w?.ts?'<small>'+t('上次检查','Last check')+' · '+esc(new Date(w.ts).toLocaleString())+'</small>':'')+
       (w?.list||[]).filter(x=>/^https:\/\/(?:www\.news\.gov\.hk|www\.gov\.cn)\//.test(x.url)).map(x=>'<div class="deskRef"><small>'+esc(x.date)+' '+(w.news?.includes(x.url)?t('新','New'):'')+'</small><a target="_blank" rel="noopener noreferrer" href="'+esc(x.url)+'">'+esc(x.title)+' ↗</a></div>').join('');
+     continuity.daily(node,d.jurisdiction);
      const sync=async()=>{note(t('核对官方动态…','Checking headlines…'));await check(d,true);note('');draw()};
      if(w)byId('svcRefresh').onclick=sync;
      if(w)byId('svcRefresh').className='deskMain';
