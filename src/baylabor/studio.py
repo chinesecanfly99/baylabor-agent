@@ -9,7 +9,14 @@ from urllib.parse import urlsplit
 
 from pydantic import Field, model_validator
 
-from . import case_followup, desk_research, live_lookup, service_mcp, worker_mcp
+from . import (
+    case_followup,
+    desk_research,
+    live_lookup,
+    reply_review,
+    service_mcp,
+    worker_mcp,
+)
 from .desk_topics import TERMS, TOPICS
 from .service_reports import Entry, Request, Sheet, block, link, report
 
@@ -17,6 +24,7 @@ from .service_reports import Entry, Request, Sheet, block, link, report
 class Project(worker_mcp.Area):
     lang: Literal["zh-CN", "zh-HK", "en"] = "zh-CN"
     answers: list[case_followup.Answer] = Field(default_factory=list, max_length=64)
+    replies: reply_review.Replies | None = None
     proposal: case_followup.Proposal | None = None
     use_live_llm: bool = Field(default=False, strict=True)
     goal: str = Field(min_length=1, max_length=300)
@@ -57,6 +65,7 @@ class Project(worker_mcp.Area):
                     "facts",
                     "online",
                     "topics",
+                    "replies",
                     "proposal",
                     "answers",
                     "use_live_llm",
@@ -283,7 +292,7 @@ async def review(p, task, reports, log, branches):
     if task.wages and not math_review(task.wages, reports, task.region):
         raise ValueError("calculation mismatch")
     followup, gaps = case_followup.examine(p, task, reports)
-    await case_followup.prioritize(p, followup)
+    quote = None
     if p.proposal:
         quote = p.proposal.compare()
         # A separate cents-based calculation catches bad tool results before export.
@@ -298,6 +307,15 @@ async def review(p, task, reports, log, branches):
         if amounts != [twice, plus, twice - plus]:
             raise ValueError("proposal mismatch")
         reports.append(quote)
+    if p.replies:
+        check = time.monotonic()
+        followup["correspondence"] = reply_review.compare(p, followup, quote)
+        log.append({"name": "compare_replies", "state": "ok", "ms": elapsed(check)})
+    await case_followup.prioritize(p, followup)
+    items_reply = followup.get("correspondence", [])
+    if items_reply:
+        reports.append(reply_review.document(p.replies, items_reply))
+        gaps[:0] = [x["title"] + " · " + x["note"] for x in items_reply]
     if any(row.paid > row.due for row in task.wages):
         gaps.append("存在已付高于应付的月份，先查补发或跨期款项，不直接冲减其他月份。")
     for x in log:
@@ -384,17 +402,32 @@ async def review(p, task, reports, log, branches):
             ]
         ),
     )
-    if p.topics or followup["issues"]:
+    if p.topics or followup["issues"] or items_reply:
         draft = report("书面确认草稿", "您好，为便于双方核对，想请您协助确认以下事项。")
         items = sorted(
             followup["issues"], key=lambda x: bool(x["choice"]) and x["choice"] != "ask"
         )
-        targeted = [x["request"] for x in items]
         covered = {x["code"] for x in items}
+        covered.update(x["code"] for x in items_reply)
+        targeted = [x["ask"] for x in items_reply]
+        targeted.extend(
+            x["request"]
+            for x in items
+            if not (x["code"] == "n2" and "offer" in covered)
+        )
+        if items_reply:
+            draft["summary"] = (
+                "您好，谢谢您的回复。以下几项还想请您书面核实，方便双方对照记录。"
+            )
+
         for key in p.topics:
-            if key == "wages" and "pay" in covered:
+            if key == "bonus" and "variable" in covered:
                 continue
-            if key == "dismissal" and "n2" in covered:
+            if key == "severance" and "hk_end" in covered:
+                continue
+            if key == "wages" and {"pay", "pay_reply"} & covered:
+                continue
+            if key == "dismissal" and {"n2", "offer"} & covered:
                 targeted.append(
                     "另请书面说明解除理由和拟生效日期，并确认由哪一方提出。"
                 )
@@ -411,6 +444,14 @@ async def review(p, task, reports, log, branches):
         )
         block(draft, "回复方式", "烦请以书面形式回复，并附对应依据或明细。谢谢。")
         reports.append(draft)
+        if items_reply:
+            followup["outgoing"] = "\n\n".join(
+                [
+                    draft["summary"],
+                    "\n".join(draft["sections"][0]["lines"]),
+                    draft["sections"][1]["lines"][0],
+                ]
+            )
         if p.topics:
             reports.append(refs)
     out["sheets"]["复核清单"] = (

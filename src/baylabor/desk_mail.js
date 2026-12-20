@@ -51,7 +51,7 @@ const deskMail=(()=>{
   if(k==='reply'){
    node.innerHTML='<small>'+t('核对原文后再决定下一步，不会自动回复。','Review the original first. No automatic reply.')+'</small>'+
     '<div id="mailIncoming" role="status"></div><div class="deskRow">'+button('mailLoad',t('载入回信','Load reply'))+button('mailStop',t('停止跟进','Stop tracking'))+'</div>'+
-    '<textarea id="mailReply" placeholder="'+t('粘贴对方最新回复…','Paste the latest reply…')+'" maxlength="5000" rows="5" aria-label="'+t('回复原文','Reply')+'"></textarea><div class="deskRow">'+button('mailAnalyse',t('准备下一步','Plan next step'),true)+'</div><div id="mailAdvice"></div>';
+    '<textarea id="mailReply" placeholder="'+t('粘贴对方最新回复…','Paste the latest reply…')+'" maxlength="5000" rows="5" aria-label="'+t('回复原文','Reply')+'"></textarea><div class="deskRow">'+button('mailAnalyse',t('准备下一步','Plan next step'),true)+button('mailCompare',t('对照工作区','Compare in workspace'))+'</div><div id="mailAdvice"></div>';
    node.insertAdjacentHTML('beforeend','<details class="deskFold" id="mailReminder"><summary>'+t('添加跟进提醒','Set a reminder')+'</summary><label>'+t('跟进日期','Follow-up date')+'<input type="date" id="mailDay"></label><div class="deskRow">'+button('mailCalendar',t('存到日历 · 仅日期','Calendar · date only'))+'</div></details>');
    byId('mailCalendar').onclick=e=>{const day=byId('mailDay').value;if(day)connections.calendar(day,m.forJob?'job':'hr',e.currentTarget);else note(t('请先选择日期','Select a date'))};
    const reply=byId('mailReply');reply.value=m.reply||'';reply.oninput=()=>{m.reply=reply.value;text('mailAdvice','')};
@@ -63,6 +63,13 @@ const deskMail=(()=>{
     if(!m.incoming)return note(t('暂无可读取的纯文本，请检查邮箱。','No plain text yet. Check your mailbox.'));
     if(reply.value&&!confirm(t('替换当前输入？','Replace your input?')))return;
     reply.value=m.incoming;reply.oninput();m.received=false;text('mailIncoming','');
+   };
+   byId('mailCompare').onclick=()=>{
+    const raw=reply.value.trim();
+    if(!raw)return note(t('先粘贴本次回信正文。','Paste the latest reply first.'));
+    if(!['PRC','HK'].includes(d.jurisdiction))return note(t('请先选择工作地区。','Choose a workplace first.'));
+    if(s.work?.incoming&&s.work.incoming!==raw&&s.work.prior&&!confirm(t('将当前回信移到前信栏，替换更早一封？','Move the current reply to the previous field, replacing the older one?')))return;
+    s.pendingReply=raw;select('project');
    };
    byId('mailAnalyse').onclick=()=>{
     const raw=reply.value.trim();if(!raw)return;

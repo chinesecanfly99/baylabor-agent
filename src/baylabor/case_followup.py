@@ -54,7 +54,7 @@ class Proposal(BaseModel):
 
 AMBIGUOUS = re.compile(r"(?<![a-z0-9])n\s*2(?![a-z0-9])", re.IGNORECASE)
 EXPLAINED = re.compile(
-    r"(?:N2|HR|人事|公司|对方|對方|方案|更正|确认|確認|实际|實際|指的|说的|說的|明确|明確)(?:回复|回覆|说明|表示|确认|確認|解释|的意思|指的|说的|說的|说|說|给的|只给|給|给|实际|其实|其實|就|为|是|指|按|改为|[:：=])*[「“]?(2N|N\+2)(?![A-Z0-9+？?]|吗|嗎|还是|還是|或者|或是|或)",
+    r"(?:N2|HR|人事|公司|对方|對方|方案|更正|确认的|確認的|确认|確認|实际|實際|指的|说的|說的|明确|明確)(?:回复|回覆|说明|表示|确认|確認|解释|的意思|指的|说的|說的|说|說|给的|只给|給|给|实际|其实|其實|就|为|是|指|按|改为|[:：=])*[「“]?(2N|N\+2)(?![A-Z0-9+？?]|吗|嗎|还是|還是|或者|或是|或)",
     re.IGNORECASE,
 )
 OPTIONS = {
@@ -242,7 +242,8 @@ def examine(p, q, reports):
 
 
 async def prioritize(p, review):
-    pending = [x for x in review["issues"] if not x["choice"]]
+    reply = review.get("correspondence")
+    pending = reply or [x for x in review["issues"] if not x["choice"]]
     if not p.use_live_llm or not pending:
         return
     review["planner"] = "fallback"
@@ -257,6 +258,7 @@ async def prioritize(p, review):
         '你是员工办事规划助手。只输出 JSON {"first":0,"strategy":"details"}。'
         "根据工作地区、目标主题与待核问题列表，选择一个最能推进处理的下标 first（从0起）。"
         "n2 是解除报价不明，pay 是工资实付差异，date 是时间冲突，terms 是约定金额冲突。"
+        "回信核对时优先签署风险 signature、回复时限 reply、付款线索 payment、报价变化 offer、到账核对 pay_reply、绩效 variable、面试 job 或香港终止雇佣 hk_end。"
         "strategy 只选 details（先要明细）或 records（先要原始记录）。不要生成结论或指令。"
     )
     token = llm_router.agent_role.set("execution")
@@ -275,8 +277,11 @@ async def prioritize(p, review):
         ):
             return
         first = pending[data["first"]]
-        review["issues"].remove(first)
-        review["issues"].insert(0, first)
+        queue = reply or review["issues"]
+        queue.remove(first)
+        queue.insert(0, first)
+        if reply:
+            queue.sort(key=lambda x: x["code"] != "signature")
         review.update(planner="live", strategy=data["strategy"])
     except (RuntimeError, OSError, ValueError, TypeError, KeyError):
         return

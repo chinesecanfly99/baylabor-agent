@@ -239,6 +239,60 @@ def main():
             p.click("#pjRun")
             p.wait_for_selector("#pjChoices")
             p.click("#deskClose")
+            count = len(paths)
+            p.fill("#chatInput", "核对 HR 回信：方案按N+2，2027年1月12日打款。")
+            p.click("#btnSend")
+            p.wait_for_selector("#pjIncoming")
+            assert "1月12日" in p.input_value("#pjIncoming")
+            assert not any(
+                x.endswith(("/consult", "/desk/project")) for x in paths[count:]
+            )
+            tab("reply")
+            assert not p.is_visible("#mailSend")
+            p.fill("#mailReply", "方案按N+2，2027年1月12日打款。")
+            p.click("#mailCompare")
+            assert "N+2" in p.input_value("#pjIncoming")
+            p.click("#pjRun")
+            p.wait_for_selector("#pjCorrespondence")
+            assert not p.locator("#pjChoices").count()
+            p.click("#pjNext")
+            assert not p.locator("#pjZip").count()
+            assert "1月12日" in p.input_value("#pjPrior")
+            p.fill(
+                "#pjIncoming",
+                "本次按2N。请在2027年1月8日前签署结清协议。2026年8月工资将于2027年1月15日补发600元。<svg onload=alert(1)>",
+            )
+            p.click("#pjRun")
+            p.wait_for_selector("#pjCorrespondence")
+            assert not p.locator("#pjChoices").count()
+            assert "少 400.00" in p.text_content("#pjCorrespondence")
+            assert not p.locator("#pjCorrespondence svg").count()
+            assert p.evaluate(
+                "document.querySelector('#taskDesk').scrollWidth<=document.querySelector('#taskDesk').clientWidth+2"
+            )
+            screen("reply-review")
+            p.locator("#pjDay0").evaluate("e=>e.closest('details').open=true")
+            assert p.input_value("#pjDay0") == "2027-01-08"
+            ics = download("#pjCal0", "follow.ics")
+            assert b"DTSTART;VALUE=DATE:20270108" in ics and b"2N" not in ics
+            p.locator("#pjHRMail").evaluate("e=>e.closest('details').open=true")
+            p.click("#pjHRMail")
+            assert "2N" in p.input_value("#mailBody") and "svg" not in p.input_value(
+                "#mailBody"
+            )
+            assert not p.input_value("#mailTo")
+            assert not any(x.endswith("/send") for x in paths)
+            p.click("#deskOther summary")
+            p.click("#deskProject")
+            p.locator("#pjClearReply").evaluate("e=>e.closest('details').open=true")
+            p.click("#pjClearReply")
+            assert not p.input_value("#pjIncoming") and not p.locator("#pjZip").count()
+            p.click("#pjRun")
+            p.wait_for_selector("#pjChoices")
+            print(
+                "PASS reply comparison, update, ICS, email preview, withdrawal", width
+            )
+            p.click("#deskClose")
             print(
                 "PASS encrypted resume, two runs, changes, edited DOCX and PDF", width
             )
@@ -524,6 +578,7 @@ def main():
             assert not p.input_value("#pjGoal") and not p.input_value("#pjFacts")
             assert not p.input_value("#pjMonths") and not p.is_visible("#pjZip")
             assert not p.locator("#pjTerm0").count()
+            assert not p.input_value("#pjIncoming") and not p.input_value("#pjPrior")
             assert (
                 p.locator("#pj-dismissal").count() == 0
                 and p.locator("#pj-notice").count() == 1

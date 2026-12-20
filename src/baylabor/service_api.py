@@ -116,6 +116,12 @@ async def run(q: Request):
 async def project(p: studio.Project):
     started = time.monotonic()
     task = p.task()
+    if p.replies and any(
+        desk_research.kb.places(text, p.region, p.city) != (p.region, p.city)
+        for text in (p.replies.latest, p.replies.previous)
+        if text
+    ):
+        raise HTTPException(409, "region")
     case = snapshot(task)
     validate(task, case)
     try:

@@ -136,3 +136,11 @@
 #taskDesk #pjAnswers small{width:100%}
 #taskDesk #pjAnswers button,#taskDesk #pjChoices button{min-height:44px;white-space:normal;line-height:1.4;padding:9px 13px;max-width:100%;text-align:left}
 #taskDesk .pjResolved{font-size:14px;line-height:1.65;margin:9px 0}
+#taskDesk #pjCorrespondence{margin:12px 0;overflow-wrap:anywhere}
+#taskDesk .pjFocus{padding:13px 15px;border-radius:14px;background:var(--surface,#fff);line-height:1.6}
+#taskDesk .pjFocus b,#taskDesk .pjSource small{display:block;margin-top:5px}
+#taskDesk .pjSource{padding:12px 0;line-height:1.6;border-top:1px solid var(--divider)}
+#taskDesk .pjSource p,#taskDesk .pjFocus p{margin:5px 0 0}
+#taskDesk .pjLetter{white-space:pre-wrap;line-height:1.7}
+#taskDesk #pjCorrespondence input[type=date]{width:100%;min-width:0}
+#taskDesk #pjCorrespondence .deskRow label{flex:1 1 150px;min-width:0}

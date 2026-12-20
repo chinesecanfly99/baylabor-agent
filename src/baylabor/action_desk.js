@@ -54,6 +54,16 @@ const taskDesk=(()=>{
     '</div><button data-suggest="'+key+'" onclick="taskDesk.open(this.dataset.suggest)">'+label+' →</button></div>';
  }
  function route(s){
+  const match=/^(?:请|請|帮我|幫我|小湾|小灣|\s)*(?:(?:核对|核對|比对|比對|对照|對照|跟进|跟進)\s*(?:HR|人事)?\s*(?:回信|回复|回覆)|(?:check|compare|review)\s+(?:hr\s+)?repl(?:y|ies))\s*[：:]\s*([\s\S]*)$/i.exec(s||'');
+  if(match){
+   const d=localDossiers[activeDossierId],raw=match[1].trim();
+   if(!['PRC','HK'].includes(d?.jurisdiction)){showToast(t('先选工作地区，回信已保留在输入框。','Choose a work region first. Reply kept in composer.'));return true}
+   if(!raw||raw.length>5000){showToast(t('请贴入 1 至 5,000 字的回信正文。','Include 1–5,000 characters of reply text.'));return true}
+   if(d.busy||modal.open)return true;
+   const work=states.get(d)?.work;
+   if(work?.incoming&&work.incoming!==raw&&work.prior&&!confirm(t('把当前回信移到前信栏，替换更早一封？','Move the current reply to the previous field, replacing the older one?')))return true;
+   open('project','',raw);if(modal.open)byId('chatInput').value='';return true;
+  }
   if(!s||s.length>90||/不要|不用|不想|无需|無需|别帮|不打算|do not|don't|\d{3}|工资.{0,4}[万千]|月薪|(?:回复|回覆|说|說)[：:]/i.test(s))return false;
   const task=services.intent(s);
   if(task&&localDossiers[activeDossierId]?.jurisdiction!=='UNSET'){
@@ -73,10 +83,11 @@ const taskDesk=(()=>{
   open(key,s);if(modal.open)byId('chatInput').value='';return modal.open;
  }
  function latest(d){const m=d.messages.at(-1);return m&&!m.stale?m:null}
- function open(tab='plan',goal=''){
+ function open(tab='plan',goal='',reply=''){
   const d=localDossiers[activeDossierId];if(!d||d.busy||modal.open)return;
   if(!states.has(d))states.set(d,{d,rows:[],mail:{},tab:crypto.randomUUID().replaceAll('-','')});
   ctx=states.get(d);
+  if(tab==='project'&&reply)ctx.pendingReply=reply;
   if(tab==='policy'&&goal){
     ctx.inputs??={};ctx.inputs.query=goal.replace(/^.*?(法律分析报告|政策报告|法规案例报告|法律报告|深度检索|法規案例報告|research report)[：:\s，,]*/i,'');
   }

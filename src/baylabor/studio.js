@@ -103,9 +103,32 @@ const studio=(()=>{
     if(!Array.isArray(data.rows)||data.rows.length>50||!Array.isArray(data.topics)||data.topics.length>3||!data.topics.every(k=>typeof k==='string'&&Object.hasOwn(fields,k)))throw Error();
     const rows=data.rows.map(x=>({name:read(x.name,240),date:read(x.date,32),purpose:read(x.purpose,220),source:read(x.source,120),basis:t('仅目录','Index only'),excerpt:''}));
     const state={goal:read(data.goal,300),facts:read(data.facts,2500),notes:read(data.notes,1500),months:read(data.months,2500),topics:data.topics,stamp:revision(d),restored:true};
-    if(recent.length||s.rows.length||s.form?.requests||s.inputs?.rows||w.goal||w.facts||w.months||w.notes||w.result)return note(t('请新建空白对话再导入，避免覆盖或混合材料。','Use an empty new chat to avoid mixing files.'));
+    if(recent.length||s.rows.length||s.form?.requests||s.inputs?.rows||w.goal||w.facts||w.months||w.notes||w.result||w.incoming||w.prior)return note(t('请新建空白对话再导入，避免覆盖或混合材料。','Use an empty new chat to avoid mixing files.'));
     s.rows=rows;s.work=state;select('project');
    }catch{note(t('口令或存档无效，未导入。','Invalid passphrase or file. Nothing imported.'))}
+  };
+ }
+ function correspondence(tools,w,review){
+  const {s,t,select,button}=tools,area=byId('pjCorrespondence'),rows=review.correspondence;
+  if(!area||!rows?.length)return;
+  const dateRows=rows.filter(x=>x.day);
+  const detail=x=>'<div class="pjSource"><b>'+esc(x.title)+'</b><p>'+esc(x.note)+'</p>'+
+   (x.old?'<small>'+t('前信','Previous')+' · '+esc(x.old)+'</small>':'')+'<small>'+t('本次','Latest')+' · '+esc(x.source)+'</small></div>';
+  area.innerHTML='<div class="pjFocus"><small>'+t('回信核对','Reply review')+' · '+rows.length+'</small><b>'+esc(rows[0].title)+'</b><p>'+esc(rows[0].note)+'</p></div>'+
+   fold(t('查看原话与变化','Quotes and changes'),rows.map(detail).join(''))+
+   fold(t('查看回复草稿','Preview reply'),'<p class="pjLetter">'+esc(review.outgoing)+'</p>'+button('pjHRMail',t('带入邮件草稿','Use in email draft')))+
+   (dateRows.length?fold(t('选择跟进日期','Choose follow-up date'),'<small>'+t('请核对原件。只下载日期提醒，不会同步日历。','Verify the original. Downloads a date-only reminder without syncing.')+'</small>'+
+    dateRows.map((x,i)=>'<div class="deskRow"><label>'+esc(x.title)+'<input type="date" id="pjDay'+i+'" value="'+esc(x.day)+'"></label>'+button('pjCal'+i,t('下载提醒','Download ICS'))+'</div>').join('')):'');
+  dateRows.forEach((x,i)=>byId('pjCal'+i).onclick=e=>{
+   const day=byId('pjDay'+i).value;
+   if(!day)return tools.note(t('请选日期。','Choose a date.'));
+   connections.calendar(day,'hr',e.currentTarget);
+  });
+  byId('pjHRMail').onclick=()=>{
+   const m=s.mail;
+   if((m.body||m.file||m.subject||m.to)&&!confirm(t('替换邮件草稿，并清空原收件人和附件？','Replace the draft and clear the previous recipient and attachment?')))return;
+   Object.assign(m,{body:review.outgoing,subject:t('关于回信中相关安排的书面核对','Follow-up on your proposed arrangements'),to:'',file:null,job:false,forJob:false});
+   select('mail');
   };
  }
  function decisions(tools,w){
@@ -165,13 +188,15 @@ const studio=(()=>{
     (review.ignored?'<p>'+t('有补充与当前资料不符，已撤下。','Unmatched answers removed.')+'</p>':'')+
     (proposal?'<div class="pjCompare"><small>'+t('自填方案试算 · CNY','Your scenarios · CNY')+'</small>'+proposal.sections.slice(0,3).map(x=>'<div><b>'+esc(x.heading)+'</b> '+esc(x.lines[0])+'</div>').join('')+'</div>':'')+
     (resolved.length?'<div class="pjResolved">'+t('已记录，待原件核实','Recorded, pending proof')+' · '+resolved.map(x=>esc(x.label)+(x.origin==='text'?t('（据陈述）',' (from notes)'):'')).join(' · ')+'</div>':'')+
-    (first?'<div class="pjQuestion"><b>'+esc(first.question)+'</b><p>'+esc(first.detail)+'</p><div class="deskRow" id="pjChoices"></div></div>':r.gaps.length?'<p>'+esc(r.gaps[0])+'</p>':'')+
-    (resolved.length?fold(t('可以这样问 HR','Draft for HR'),[...new Set(resolved.map(x=>x.request))].map(x=>'<p>'+esc(x)+'</p>').join('')):'')+
-    '<div class="deskRow">'+button('pjZip',t('整包下载','Download ZIP'),true)+button('pjNext',t('下一步','Next step'))+'</div></div>'+diff+
+    (review.correspondence?'<div id="pjCorrespondence"></div>':'')+
+    (first?'<div class="pjQuestion"><b>'+esc(first.question)+'</b><p>'+esc(first.detail)+'</p><div class="deskRow" id="pjChoices"></div></div>':r.gaps.length&&!review.correspondence?'<p>'+esc(r.gaps[0])+'</p>':'')+
+    (resolved.length&&!review.correspondence?fold(t('可以这样问 HR','Draft for HR'),[...new Set(resolved.map(x=>x.request))].map(x=>'<p>'+esc(x)+'</p>').join('')):'')+
+    '<div class="deskRow">'+button('pjZip',t('整包下载','Download ZIP'),true)+button('pjNext',review.correspondence?t('下一封回信','Next reply'):t('下一步','Next step'))+'</div></div>'+diff+
     (r.gaps.length?fold(t('待核清单 · 勾选仅标为已读','Checklist · mark as read')+' · '+r.gaps.length,r.gaps.map((x,i)=>option('pjCheck'+i,esc(x),w.done.includes(i))).join('')):'')+
     sources+fold(t('分别下载','Individual downloads'),'<div id="pjFiles" class="deskRow"></div>')+
     fold(t('执行记录','Run history'),trace.map(x=>'<p>'+esc(x.name)+' · '+esc(x.state)+' · '+x.ms+' ms</p>').join('')+button('pjTrace',t('导出匿名记录','Export timings')))+
     '<div id="pjEdit"></div>';
+  correspondence(tools,w,review);
   if(first){
    for(const opt of first.options){
     const b=document.createElement('button');b.dataset.answer=opt.key;
@@ -191,6 +216,10 @@ const studio=(()=>{
   byId('pjZip').onclick=()=>save(new Blob([unpack(r.zip)],{type:'application/zip'}),'BayLabor-work.zip');
   byId('pjTrace').onclick=()=>save(new Blob([JSON.stringify({schema:1,mode:r.mode,elapsed_ms:r.elapsed_ms,steps:trace})],{type:'application/json'}),'BayLabor-timings.json');
   byId('pjNext').onclick=()=>select(r.gaps.some(x=>/目录|材料|原件|日期与|不同记录/.test(x))?'files':r.branches.some(x=>x.failed||!['multi','match'].includes(x.state))?'research':r.reports.some(x=>x.title.includes('催付'))?'letter':'reply');
+  if(review.correspondence)byId('pjNext').onclick=()=>{
+   if(w.prior&&!confirm(t('把本次回信移到前信栏，替换更早一封？','Move the latest reply to the previous field, replacing the older one?')))return;
+   w.prior=w.incoming;w.incoming='';w.dirty=true;select('project');byId('pjIncoming').focus();
+  };
   for(const x of r.files){
    const b=document.createElement('button');b.textContent=x.name;b.onclick=()=>save(new Blob([unpack(x.base64)]),x.name);byId('pjFiles').append(b);
   }
@@ -207,6 +236,13 @@ const studio=(()=>{
   w.seen??=d.messages.length;
   w.answers??=[];
   w.terms??=['','',''];
+  w.incoming??='';w.prior??='';
+  if(s.pendingReply){
+   if(w.incoming&&w.incoming!==s.pendingReply)w.prior=w.incoming;
+   w.incoming=s.pendingReply;delete s.pendingReply;
+   if(!w.goal.trim())w.goal=t('核对 HR 回信，准备下一步回复','Compare HR replies and prepare my response');
+   w.dirty=true;
+  }
   const changed=w.stamp!==revision(d);
   const skill=a?.specialty;
   const selected=()=>w.topics.map(k=>fields[k]).join(' · ')||t('不检索','No source lookup');
@@ -217,6 +253,11 @@ const studio=(()=>{
    (changed?box('<b>'+t('对话有新进展','New conversation details')+'</b><p>'+esc(recent.at(-1))+'</p><div class="deskRow">'+button('pjMerge',t('追加新消息','Append updates'))+button('pjKeep',t('保留手稿','Keep my notes'))+'</div>'):'')+
    '<div id="pjResults"></div><div id="pjPlan">'+
    textArea('pjGoal',t('这次想办成什么？','What do you need?'),w.goal,300,2)+
+   fold(t('核对 HR 回信','Compare HR replies')+(w.incoming||w.prior?' · '+[w.incoming,w.prior].filter(Boolean).length:''),
+    '<small>'+t('只贴正文并隐去个人信息。执行时交本站核对，不随加密存档保存。','Paste redacted body text only. Reviewed on this service when you run, excluded from backups.')+'</small>'+
+    textArea('pjIncoming',t('本次回信','Latest reply'),w.incoming,5000,3)+
+    textArea('pjPrior',t('前一封 · 可选','Previous reply · optional'),w.prior,5000,2)+
+    '<div class="deskRow">'+button('pjClearReply',t('清空回信','Clear replies'))+'</div>',!!((w.incoming||w.prior)&&(!w.result||w.dirty)))+
    fold(t('核对事实与材料','Facts and evidence')+' · '+s.rows.length,t('仅作本人陈述，可直接更正。','Editable account, not verified facts.')+
     textArea('pjFacts',t('已知情况','Your account'),w.facts,2500,4)+
     (draft?fold(t('查看对话草稿','Conversation draft'),'<p>'+esc(draft)+'</p>'):'')+
@@ -252,6 +293,7 @@ const studio=(()=>{
   const outline=()=>{
    const parts=[t('梳理事实','Intake')];
    if(checked('pjIndex'))parts.push(t('证据时间线','Timeline'));
+   if(w.incoming.trim())parts.push(t('对照回信','Check replies'));
    if(w.months.trim())parts.push(t('对账与催付函','Pay and letter'));
    if(!hk&&w.terms.some(Boolean))parts.push(t('报价试算','Scenarios'));
    if(w.topics.length)parts.push(w.topics.length+t(' 项依据',' topics'));
@@ -278,18 +320,23 @@ const studio=(()=>{
    };
    byId('pjMerge').onclick=()=>confirmChanges(true);byId('pjKeep').onclick=()=>confirmChanges(false);
   }
+  byId('pjClearReply').onclick=()=>{
+   w.incoming='';w.prior='';w.dirty=true;w.result=null;w.previous=null;w.edits={};select('project');
+  };
   byId('pjNotes').oninput=e=>w.notes=e.target.value;
   byId('pjFilesGo').onclick=()=>select('files');byId('pjForm').onclick=()=>select('form');
   plan.oninput=e=>{
    const next=Object.keys(fields).filter(k=>checked('pj-'+k));
    if(next.length>3){e.target.checked=false;return note(t('一次最多核查三个主题。','Choose up to three topics.'))}
    if(!hk)w.terms=w.terms.map((_,i)=>byId('pjTerm'+i).value.trim());
-   Object.assign(w,{goal:byId('pjGoal').value,facts:byId('pjFacts').value,months:byId('pjMonths').value,standard:checked('pjStd'),topics:next});
+   Object.assign(w,{incoming:byId('pjIncoming').value,prior:byId('pjPrior').value,goal:byId('pjGoal').value,facts:byId('pjFacts').value,months:byId('pjMonths').value,standard:checked('pjStd'),topics:next});
    note('');invalid();outline();
   };
   run.onclick=async()=>{
    if(!w.goal.trim()){byId('pjGoal').focus();return note(t('先写一个办事目标。','Enter your objective.'))}
    const payload={...region(d),lang:currentLang,goal:w.goal,facts:w.facts,topics:w.topics,online:checked('pjOnline')&&connections.mode()!=='off',wages:[],standard:!!w.standard};
+   if(w.prior.trim()&&!w.incoming.trim()){byId('pjIncoming').closest('details').open=true;byId('pjIncoming').focus();return note(t('请填写本次回信，或清空前信。','Add a current reply or remove the previous one.'))}
+   if(w.incoming.trim())payload.replies={latest:w.incoming.trim(),previous:w.prior.trim()};
    payload.answers=w.answers.map(({id,choice})=>({id,choice}));
    payload.use_live_llm=checked('pjAI');
    if(!hk&&w.terms.some(Boolean)){
@@ -322,11 +369,11 @@ const studio=(()=>{
     w.lastRun=Object.fromEntries(['pjIndex'].map(id=>[id,checked(id)]));
     Object.assign(w,{result:data,dirty:false,edits:{},done:[],restored:false,fingerprint:start});
     w.needsText=payload.evidence?.some(x=>x.excerpt);
-    w.answers=w.answers.filter(a=>data.followup?.issues.some(x=>x.id===a.id&&x.origin==='selection'&&x.choice===a.choice));
+    w.answers=w.answers.filter(a=>a.id===data.followup?.earlier_answer||data.followup?.issues.some(x=>x.id===a.id&&x.origin==='selection'&&x.choice===a.choice));
     decisions(tools,w);
     show(tools,w,fields);note('');byId('taskDesk').scrollTop=0;
    }catch(err){
-    note(ctrl.signal.aborted?t('已停止等待，可重试。','Stopped waiting. Retry when ready.'):err.message==='409'?t('工作地或案卷待核实，请先回对话确认。','Verify your workplace and file in chat.'):err.message==='422'?t('请检查月份、金额、证据及计划。','Check months, amounts, evidence and plan.'):t('暂未完成。保留当前输入，可减少主题或关闭联网再试。','Inputs retained. Try fewer topics or local mode.'));
+    note(ctrl.signal.aborted?t('已停止等待，可重试。','Stopped waiting. Retry when ready.'):err.message==='409'?t('工作地或案卷待核实，请先回对话确认。','Verify your workplace and file in chat.'):err.message==='422'?t('请检查月份、金额和材料。回信只贴新正文，去掉引用及邮件头。','Check months, amounts, evidence and plan.'):t('暂未完成。保留当前输入，可减少主题或关闭联网再试。','Inputs retained. Try fewer topics or local mode.'));
    }finally{
     clearTimeout(timeout);byId('taskDesk').removeEventListener('close',cancel);
     if(current()){
