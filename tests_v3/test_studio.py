@@ -306,3 +306,26 @@ def test_offline_diagnostics_reject_free_text(tmp_path):
     assert out["slow_steps"] == ["sources/wages"]
     assert out["investigate"] == {"sources/wages / empty": 1}
     assert "case-private" not in str(out)
+
+
+def test_concurrent_offline_index_without_chat_timeout(monkeypatch):
+    async def no_chat_transport(*args, **kwargs):
+        pytest.fail("workspace citations must not compete for the chat deadline")
+
+    monkeypatch.setattr(studio.worker_mcp, "references", no_chat_transport)
+
+    async def run():
+        return await asyncio.gather(
+            *(
+                studio.source(
+                    studio.worker_mcp.Lookup(region="PRC", city="深圳", topic=k), False
+                )
+                for _ in range(3)
+                for k in ("dismissal", "wages", "overtime", "leave")
+            )
+        )
+
+    rows = asyncio.run(run())
+    assert all(x["state"] == "library" and x["rows"] and not x["failed"] for x in rows)
+    assert rows[0]["rows"] == rows[4]["rows"] == rows[8]["rows"]
+    assert all(not item["excerpt"] for x in rows for item in x["rows"])

@@ -94,6 +94,19 @@ def approved(row, scope):
         return False
 
 
+def library(scope):
+    # Directly call the same private, date-checked resource. Sharing the chat
+    # transport's 350 ms timeout caused missing citations on concurrent cold starts.
+    snapshot = worker_mcp.local_sources(scope)
+    if snapshot.get("region") != scope.region or snapshot.get("state") not in (
+        "ok",
+        "no_source",
+    ):
+        return []
+    vetted = [x for x in snapshot["rows"] if x["kind"] in ("law", "guide")][:3]
+    return vetted + desk_research.supplemental_links(scope.region, scope.topic)
+
+
 async def source(scope, online):
     start = time.monotonic()
 
@@ -114,7 +127,7 @@ async def source(scope, online):
             # Isolate failures, never publish a transport exception or raw server body.
             return default
 
-    jobs = [attempt(worker_mcp.references(scope.model_dump()), 0.9, [])]
+    jobs = [attempt(asyncio.to_thread(library, scope), 4.0, None)]
     if online:
         jobs.append(attempt(live_lookup.fetch(scope, exa=False), 6.7, {}))
     local, *live = await asyncio.gather(*jobs)
@@ -138,7 +151,7 @@ async def source(scope, online):
                 if x["state"] == "match"
                 else "",
             }
-    for x in local:
+    for x in local or []:
         if approved(x, scope):
             rows.setdefault(
                 x["url"],
@@ -170,7 +183,8 @@ async def source(scope, online):
         "ms": elapsed(start),
         "cached": bool(data.get("cached")),
         "online": online,
-        "failed": online
+        "failed": local is None
+        or online
         and (
             data.get("state") in (None, "unavailable", "busy")
             or bool(data.get("failed"))
@@ -308,7 +322,7 @@ def review(p, task, reports, log, branches):
         label = TERMS[branch["topic"]][0]
         status = LABELS[branch["state"]]
         if branch["failed"]:
-            status += " · 部分实时查询未完成"
+            status += " · 部分查询未完成"
         if branch["cached"]:
             status += " · 缓存"
         if branch["state"] not in ("multi", "match") or branch["failed"]:

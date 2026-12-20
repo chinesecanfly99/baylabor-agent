@@ -125,6 +125,10 @@ def search_enabled():
 PINNED = {urlsplit(url).netloc: url for url in (_CONTRACT, _HOLIDAY)}
 
 
+def supplemental_links(region,topic):
+    return [{"url":url,"title":title,"kind":kind} for url,title,kind in _SUPPLEMENTS.get((region,topic), ())]
+
+
 def allowed_hosts(region, city):
     return {
         host for host, place in kb.HOSTS[region].items() if not place or place == city
@@ -290,8 +294,8 @@ def prepare(req: Query):
     rows = {}
     for c in cards[:3]:
         rows[c["url"]] = {"title": c["title"], "kind": c["kind"], "date": c["checked"]}
-    for url,title,kind in _SUPPLEMENTS.get((region,topic), []):
-        rows.setdefault(url, {"title":title, "kind":kind, "date":""})
+    for extra in supplemental_links(region,topic):
+        rows.setdefault(extra["url"], {"title":extra["title"], "kind":extra["kind"], "date":""})
     if topic == "dismissal" and region == "PRC":
         rows[_CONTRACT] = {
             "title": "中华人民共和国劳动合同法（2012 修正）· 国家信访局转载",
