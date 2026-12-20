@@ -36,6 +36,8 @@ def fake_model(payload):
     prompt = payload["messages"][0]["content"]
     if "ready" in prompt[:75]:
         return {"ready":True}
+    if "员工办事规划助手" in prompt:
+        return {"first":0,"strategy":"records"}
     if "job contract" in prompt:
         return dict(quote="每周加班",risk="加班确认流程尚不清晰。",ask="可以提供加班审批流程吗？")
     if "Rank up to" in prompt:
@@ -318,3 +320,20 @@ def test_dual_model_routing_is_session_scoped(rig,monkeypatch):
     assert len(observed)==report["model_calls"]<=6
     assert report["suggestion"]["key"]=="plan"
     assert llm_router.agent_role.get()=="interaction"
+
+def test_personal_planner_metadata_only(rig):
+    c,calls,_=rig
+    headers=token(c,"sk-"+secrets.token_hex(26),provider="deepseek",model="deepseek-flash")
+    url=W+"desk/project"
+    q={"region":"PRC","city":"深圳","goal":"HR说给N2","facts":"私人备忘12345","topics":["dismissal"]}
+    assert c.post(url,json=q,headers=headers).json()["followup"]["planner"]=="rules"
+    q["use_live_llm"]=True
+    assert c.post(url,json=q).json()["followup"]["planner"]=="fallback"
+    assert len(calls)==1
+    result=c.post(url,json=q,headers=headers).json()
+    assert result["followup"]["planner"]=="live"
+    assert "原始记录" in next(x for x in result["reports"] if x["title"]=="书面确认草稿")["summary"]
+    assert len(calls)==2
+    messages=calls[1][-1]["messages"]
+    assert json.loads(messages[1]["content"])=={"region":"PRC","topics":["dismissal"],"checks":["n2"]}
+    assert "私人备忘" not in str(messages) and "12345" not in str(messages) and "深圳" not in str(messages)

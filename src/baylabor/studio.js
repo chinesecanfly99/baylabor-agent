@@ -108,13 +108,33 @@ const studio=(()=>{
    }catch{note(t('口令或存档无效，未导入。','Invalid passphrase or file. Nothing imported.'))}
   };
  }
-function show(tools,w,fields){
+ function decisions(tools,w){
+  const {t,select}=tools,area=byId('pjAnswers');
+  if(!area)return;
+  area.replaceChildren();
+  if(!w.answers?.length)return;
+  const h=document.createElement('small');
+  h.textContent=t('本次补充 · 更改材料后重新匹配','Your notes · rechecked against current evidence');
+  area.append(h);
+  for(const a of w.answers){
+   const btn=document.createElement('button');
+   btn.textContent=a.label+' ×';btn.title=t('撤回这条说明','Remove this note')+' · '+a.detail;
+   btn.setAttribute('aria-label',btn.title);
+   btn.onclick=()=>{w.answers=w.answers.filter(x=>x.id!==a.id);w.dirty=true;select('project')};
+   area.append(btn);
+  }
+ }
+ function show(tools,w,fields){
   const {s,d,t,button,box,save,select,node}=tools,area=byId('pjResults'),r=w.result;
   area.replaceChildren();
   if(!r)return;
   if(w.fingerprint!==stamp(d,s)||w.dirty){
    area.innerHTML=box(t('资料或计划已有变动，请重新执行。旧文件已收起。','Inputs changed. Run again for current files.'));return;
   }
+  const review=r.followup||{issues:[]},first=review.issues.find(x=>!x.choice);
+  const resolved=review.issues.filter(x=>x.choice);
+  const mode=review.planner==='live'?t('模型安排优先级 · 程序核算','AI priority · rule checks'):review.planner==='fallback'?t('模型未完成 · 已用程序复核','AI unavailable · rule checks'):t('程序复核','Rule review');
+  const proposal=r.reports.find(x=>x.sheets['方案试算']);
   const last=w.previous,months=r.reports.find(x=>x.sheets['月度工资'])?.summary;
   const names={multi:t('多站正文','Several sites'),match:t('单站正文','One site'),title:t('仅标题','Titles only'),library:t('本地索引','Local index'),empty:t('待核实','No source')};
   const sources=r.branches.map(x=>fold(fields[x.topic]+' · '+names[x.state]+(x.cached?t(' · 缓存',' · cached'):'')+(x.failed?t(' · 查询不全',' · partial'):''),
@@ -131,14 +151,42 @@ function show(tools,w,fields){
     updates.push(fields[branch.topic]+' · '+names[prev.state]+' → '+names[branch.state]+' · '+count+t(' 条新增或有变动，请核对原文',' new or updated entries. Check originals.'));
    }
   }
+  const movement=(last?.issues||[]).map(x=>{
+   const now=review.issues.find(y=>y.id===x.id);
+   if(!now)return t('资料变动或未纳入本次核对','Changed or excluded this run')+' · '+x.detail;
+   if(now.choice===x.choice)return '';
+   return x.detail+' · '+(x.label||t('待说明','Open'))+' → '+(now.label||t('待说明','Open'));
+  }).filter(Boolean);
+  if(last)for(const x of review.issues)if(!last.issues.some(y=>y.id===x.id))movement.push(t('本次新增','Added this run')+' · '+x.detail);
+  updates.push(...movement);
   const diff=last?fold(t('与上次对比','Changes since last run'),'<p>'+esc(last.months||'—')+' → '+esc(months||'—')+'</p><p>'+t('待核项','Checks')+' '+last.count+' → '+r.gaps.length+'</p>'+updates.map(x=>'<p>'+esc(x)+'</p>').join('')):'';
-  area.innerHTML='<div class="pjSummary"><small>'+t('程序复核','Rule review')+' · '+r.elapsed_ms+' ms · '+r.files.length+t(' 个文件',' files')+'</small><h3>'+esc(months||t('已整理办事材料','Case files prepared'))+'</h3>'+
-    (r.gaps.length?'<p>'+esc(r.gaps[0])+'</p>':'')+
+  area.innerHTML='<div class="pjSummary"><small>'+mode+' · '+r.elapsed_ms+' ms · '+r.files.length+t(' 个文件',' files')+'</small><h3>'+esc(months||t('已整理办事材料','Case files prepared'))+'</h3>'+
+    (r.missing?.length?'<p role="alert">'+t('以下格式未生成，已保留其他文件。','Missing exports. Other files are available.')+' '+esc(r.missing.join(' · '))+'</p>':'')+
+    (review.ignored?'<p>'+t('有补充与当前资料不符，已撤下。','Unmatched answers removed.')+'</p>':'')+
+    (proposal?'<div class="pjCompare"><small>'+t('自填方案试算 · CNY','Your scenarios · CNY')+'</small>'+proposal.sections.slice(0,3).map(x=>'<div><b>'+esc(x.heading)+'</b> '+esc(x.lines[0])+'</div>').join('')+'</div>':'')+
+    (resolved.length?'<div class="pjResolved">'+t('已记录，待原件核实','Recorded, pending proof')+' · '+resolved.map(x=>esc(x.label)+(x.origin==='text'?t('（据陈述）',' (from notes)'):'')).join(' · ')+'</div>':'')+
+    (first?'<div class="pjQuestion"><b>'+esc(first.question)+'</b><p>'+esc(first.detail)+'</p><div class="deskRow" id="pjChoices"></div></div>':r.gaps.length?'<p>'+esc(r.gaps[0])+'</p>':'')+
+    (resolved.length?fold(t('可以这样问 HR','Draft for HR'),[...new Set(resolved.map(x=>x.request))].map(x=>'<p>'+esc(x)+'</p>').join('')):'')+
     '<div class="deskRow">'+button('pjZip',t('整包下载','Download ZIP'),true)+button('pjNext',t('下一步','Next step'))+'</div></div>'+diff+
-    (r.gaps.length?fold(t('逐项核实','Review checklist')+' · '+r.gaps.length,r.gaps.map((x,i)=>option('pjCheck'+i,esc(x),w.done.includes(i))).join('')):'')+
+    (r.gaps.length?fold(t('待核清单 · 勾选仅标为已读','Checklist · mark as read')+' · '+r.gaps.length,r.gaps.map((x,i)=>option('pjCheck'+i,esc(x),w.done.includes(i))).join('')):'')+
     sources+fold(t('分别下载','Individual downloads'),'<div id="pjFiles" class="deskRow"></div>')+
     fold(t('执行记录','Run history'),trace.map(x=>'<p>'+esc(x.name)+' · '+esc(x.state)+' · '+x.ms+' ms</p>').join('')+button('pjTrace',t('导出匿名记录','Export timings')))+
     '<div id="pjEdit"></div>';
+  if(first){
+   for(const opt of first.options){
+    const b=document.createElement('button');b.dataset.answer=opt.key;
+    const english={twice:'2N',plus_two:'N+2',period:'Different periods',basis:'Different basis',revised:'Later correction',ask:'Not sure, draft a request'};
+    b.textContent=t(opt.label,english[opt.key]);b.onclick=()=>{
+     w.answers.push({id:first.id,choice:opt.key,label:b.textContent,detail:first.detail});
+     w.dirty=true;decisions(tools,w);show(tools,w,fields);
+     const need=w.needsText;
+     if(need&&byId('pjExcerpt'))byId('pjExcerpt').closest('details').open=true;
+     tools.note(need?t('请再次勾选核对原文，重新执行后更新文件。','Include excerpts again, then rerun.'):t('已补充，重新执行即可更新文件。','Note added. Rerun to update files.'));
+     (need&&byId('pjExcerpt')||byId('pjRun')).focus();
+    };
+    byId('pjChoices').append(b);
+   }
+  }
   r.gaps.forEach((_,i)=>byId('pjCheck'+i).onchange=e=>{w.done=w.done.filter(j=>j!==i);if(e.target.checked)w.done.push(i)});
   byId('pjZip').onclick=()=>save(new Blob([unpack(r.zip)],{type:'application/zip'}),'BayLabor-work.zip');
   byId('pjTrace').onclick=()=>save(new Blob([JSON.stringify({schema:1,mode:r.mode,elapsed_ms:r.elapsed_ms,steps:trace})],{type:'application/json'}),'BayLabor-timings.json');
@@ -156,6 +204,9 @@ function show(tools,w,fields){
   const actual=recent.join('\n');
   const base=s.revision===d.dossierVersion?s.inputs||{}:{};
   const w=s.work??={goal:(recent[0]||'').slice(0,300),facts:(base.facts||view?.notes||actual).slice(0,2500),months:base.rows||'',standard:base.standard||false,notes:'',topics:suggested(a,fields,actual),stamp:revision(d)};
+  w.seen??=d.messages.length;
+  w.answers??=[];
+  w.terms??=['','',''];
   const changed=w.stamp!==revision(d);
   const skill=a?.specialty;
   const selected=()=>w.topics.map(k=>fields[k]).join(' · ')||t('不检索','No source lookup');
@@ -163,7 +214,7 @@ function show(tools,w,fields){
   node.className='pjStudio';
   node.innerHTML=(intro?'<small>'+esc(intro)+(a?.research_topics?.length?t(' · 模型建议主题',' · AI topic suggestions'):'')+'</small>':'')+
    (w.restored?'<div class="pjRestore">'+box(t('已恢复本地草稿。请核实后再执行，未导入任何已确认事实。','Restored as an unverified draft. Review it before running.'))+'</div>':'')+
-   (changed?box('<b>'+t('对话有新进展','New conversation details')+'</b><p>'+esc(recent.at(-1))+'</p><div class="deskRow">'+button('pjMerge',t('更新陈述','Refresh notes'))+button('pjKeep',t('保留手稿','Keep my notes'))+'</div>'):'')+
+   (changed?box('<b>'+t('对话有新进展','New conversation details')+'</b><p>'+esc(recent.at(-1))+'</p><div class="deskRow">'+button('pjMerge',t('追加新消息','Append updates'))+button('pjKeep',t('保留手稿','Keep my notes'))+'</div>'):'')+
    '<div id="pjResults"></div><div id="pjPlan">'+
    textArea('pjGoal',t('这次想办成什么？','What do you need?'),w.goal,300,2)+
    fold(t('核对事实与材料','Facts and evidence')+' · '+s.rows.length,t('仅作本人陈述，可直接更正。','Editable account, not verified facts.')+
@@ -177,9 +228,13 @@ function show(tools,w,fields){
     '<small>'+t('示例 2026-08 10000 8000。同一税费口径。','Example 2026-08 10000 8000. Use a consistent tax basis.')+'</small>'+
     (hk?'<small>'+t('可再填约定加班时薪、时数。','Optionally add agreed hourly rate and hours.')+'</small>':
      '<small>'+t('可再填时薪、工作日延时、休息日未补休、法定休假日时数。','Optional hourly rate, weekday, uncompensated rest-day and holiday hours.')+'</small>'+option('pjStd',t('确认按标准工时测算','Confirm standard hours'),w.standard)),!!w.months)+
+   (hk?'':fold(t('对比 2N 与 N+2','Compare 2N and N+2')+' · CNY',
+     '<small>'+t('只按填写的报价试算，不推算工龄或应得金额。三项都留空可跳过。','Optional pricing scenarios only. Leave all three inputs blank to skip.')+'</small><div class="pjTerms">'+
+     [t('N 系数','N factor'),t('N 的月基数','Monthly base'),t('额外每月金额','Extra per month')].map((name,i)=>'<label>'+name+'<input id="pjTerm'+i+'" inputmode="decimal" autocomplete="off" maxlength="12" value="'+esc(w.terms[i])+'"></label>').join('')+'</div>',w.terms.some(Boolean)))+
    fold(t('调整核查主题','Choose research topics')+' · <span id="pjPicked">'+esc(selected())+'</span>',
      '<small>'+t('最多三个，按工作地查询。','Up to three topics, scoped by workplace.')+'</small><div class="pjTopics">'+Object.entries(fields).map(([k,v])=>option('pj-'+k,v,w.topics.includes(k))).join('')+'</div>')+
-   '<div id="pjOutline"></div>'+
+   '<div id="pjAnswers"></div><div id="pjOutline"></div>'+
+   (personalAI.connected()?option('pjAI',t('本次请已连接的模型安排核实顺序，只传地区、主题和问题类别','Let the connected model prioritize this run using only region, topics and issue types')):'')+
    (connections.mode()==='off'?'<small>'+t('联网已关，仅查本地索引。','Offline. Local index only.')+'</small>':option('pjOnline',t('本次并行查官网，只查工作地与所选主题','Check official sites for this area and topics only')))+
    '<small>'+t('执行时将所填内容交本站生成中文草稿。不会发信、投递或提交申请。','Prepare Chinese drafts on this service. Nothing is sent to employers or filed.')+'</small>'+
    '<div class="deskRow">'+button('pjRun',t('执行计划','Run plan'),true)+button('pjStop',t('停止','Stop'))+'</div></div>'+
@@ -198,6 +253,7 @@ function show(tools,w,fields){
    const parts=[t('梳理事实','Intake')];
    if(checked('pjIndex'))parts.push(t('证据时间线','Timeline'));
    if(w.months.trim())parts.push(t('对账与催付函','Pay and letter'));
+   if(!hk&&w.terms.some(Boolean))parts.push(t('报价试算','Scenarios'));
    if(w.topics.length)parts.push(w.topics.length+t(' 项依据',' topics'));
    if(checked('pjApplication'))parts.push(t('申请草稿','Application'));
    parts.push(t('复核与打包','Review and export'));
@@ -210,7 +266,14 @@ function show(tools,w,fields){
   };
   if(changed){
    const confirmChanges=merge=>{
-    if(merge){w.facts=actual.slice(0,2500);w.topics=suggested(a,fields,actual)}
+    if(merge){
+     const added=d.messages.slice(Math.max(w.seen,d.studioFrom||0)).filter(x=>x.role==='user'&&!x.savedText&&x.rawText).map(x=>x.rawText.trim());
+     const oldLines=new Set(w.facts.split('\n'));
+     const merged=[w.facts,...added.filter(x=>!oldLines.has(x))].filter(Boolean).join('\n');
+     if(merged.length>2500)return note(t('合并后超过 2500 字。请先精简陈述或保留手稿。','Over 2,500 characters. Shorten your notes or keep your draft.'));
+     w.facts=merged;if(!w.topics.length)w.topics=suggested(a,fields,added.join('\n'));
+    }
+    w.seen=d.messages.length;
     w.stamp=revision(d);w.dirty=true;w.standard=false;select('project');
    };
    byId('pjMerge').onclick=()=>confirmChanges(true);byId('pjKeep').onclick=()=>confirmChanges(false);
@@ -220,12 +283,19 @@ function show(tools,w,fields){
   plan.oninput=e=>{
    const next=Object.keys(fields).filter(k=>checked('pj-'+k));
    if(next.length>3){e.target.checked=false;return note(t('一次最多核查三个主题。','Choose up to three topics.'))}
+   if(!hk)w.terms=w.terms.map((_,i)=>byId('pjTerm'+i).value.trim());
    Object.assign(w,{goal:byId('pjGoal').value,facts:byId('pjFacts').value,months:byId('pjMonths').value,standard:checked('pjStd'),topics:next});
    note('');invalid();outline();
   };
   run.onclick=async()=>{
    if(!w.goal.trim()){byId('pjGoal').focus();return note(t('先写一个办事目标。','Enter your objective.'))}
    const payload={...region(d),lang:currentLang,goal:w.goal,facts:w.facts,topics:w.topics,online:checked('pjOnline')&&connections.mode()!=='off',wages:[],standard:!!w.standard};
+   payload.answers=w.answers.map(({id,choice})=>({id,choice}));
+   payload.use_live_llm=checked('pjAI');
+   if(!hk&&w.terms.some(Boolean)){
+    if(!w.terms.every((x,i)=>/^\d+(?:\.\d{1,2})?$/.test(x)&&+x>0&&+x<=(i?10000000:100)))return note(t('请填齐三项正数，系数不超过 100，金额不超过一千万，最多两位小数。','Enter three positive values, N up to 100 and amounts up to 10 million, max two decimals.'));
+    const [n,base,extra]=w.terms;payload.proposal={n,base,extra};
+   }
    if(d.dossierVersion&&d.dossier_id)Object.assign(payload,{dossier_id:d.dossier_id,version:d.dossierVersion});
    if(checked('pjApplication'))Object.assign(payload,{requests:s.form.requests,narrative:s.form.narrative});
    if(checked('pjIndex'))payload.evidence=s.rows.map(({name,date,source,purpose,basis,excerpt})=>({name,date,source,purpose,...(checked('pjExcerpt')?{basis,excerpt}:{basis:'仅目录'})}));
@@ -236,6 +306,7 @@ function show(tools,w,fields){
     payload.wages.push({period,due,paid,hourly,weekday,rest,holiday});
    }
    if(!w.dirty&&w.result)invalid();
+   for(const id of ['pjAI','pjOnline','pjExcerpt','pjApplication'])if(byId(id))byId(id).checked=false;
    const start=stamp(d,s),ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),23000);
    const buttons=[...plan.querySelectorAll('button,input,textarea')].filter(b=>b!==stop);
    buttons.forEach(b=>b.disabled=true);stop.hidden=false;stop.onclick=()=>ctrl.abort();
@@ -247,10 +318,12 @@ function show(tools,w,fields){
     if(!current()||ctrl.signal.aborted)return;
     if(start!==stamp(d,s))return note(t('资料已变化，请重新执行。','Details changed. Please retry.'));
     node.querySelector('.pjRestore')?.remove();
-    if(w.result)w.previous={months:w.result.reports.find(x=>x.sheets['月度工资'])?.summary,count:w.result.gaps.length,sources:w.result.branches};
+    if(w.result)w.previous={months:w.result.reports.find(x=>x.sheets['月度工资'])?.summary,count:w.result.gaps.length,sources:w.result.branches,issues:w.result.followup?.issues||[]};
     w.lastRun=Object.fromEntries(['pjIndex'].map(id=>[id,checked(id)]));
     Object.assign(w,{result:data,dirty:false,edits:{},done:[],restored:false,fingerprint:start});
-    for(const id of ['pjApplication','pjExcerpt','pjOnline'])if(byId(id))byId(id).checked=false;
+    w.needsText=payload.evidence?.some(x=>x.excerpt);
+    w.answers=w.answers.filter(a=>data.followup?.issues.some(x=>x.id===a.id&&x.origin==='selection'&&x.choice===a.choice));
+    decisions(tools,w);
     show(tools,w,fields);note('');byId('taskDesk').scrollTop=0;
    }catch(err){
     note(ctrl.signal.aborted?t('已停止等待，可重试。','Stopped waiting. Retry when ready.'):err.message==='409'?t('工作地或案卷待核实，请先回对话确认。','Verify your workplace and file in chat.'):err.message==='422'?t('请检查月份、金额、证据及计划。','Check months, amounts, evidence and plan.'):t('暂未完成。保留当前输入，可减少主题或关闭联网再试。','Inputs retained. Try fewer topics or local mode.'));
@@ -261,7 +334,7 @@ function show(tools,w,fields){
     }
    }
   };
-  outline();show(tools,w,fields);checkpoint(tools,w,fields,recent);
+  decisions(tools,w);outline();show(tools,w,fields);checkpoint(tools,w,fields,recent);
  }
  return {draw,editor};
 })();

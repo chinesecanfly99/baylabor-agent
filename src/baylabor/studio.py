@@ -9,13 +9,16 @@ from urllib.parse import urlsplit
 
 from pydantic import Field, model_validator
 
-from . import desk_research, live_lookup, service_mcp, worker_mcp
+from . import case_followup, desk_research, live_lookup, service_mcp, worker_mcp
 from .desk_topics import TERMS, TOPICS
 from .service_reports import Entry, Request, Sheet, block, link, report
 
 
 class Project(worker_mcp.Area):
     lang: Literal["zh-CN", "zh-HK", "en"] = "zh-CN"
+    answers: list[case_followup.Answer] = Field(default_factory=list, max_length=64)
+    proposal: case_followup.Proposal | None = None
+    use_live_llm: bool = Field(default=False, strict=True)
     goal: str = Field(min_length=1, max_length=300)
     topics: list[str] = Field(default_factory=list, max_length=3)
     online: bool = False
@@ -32,6 +35,8 @@ class Project(worker_mcp.Area):
     def check(self):
         if (
             not self.goal.strip()
+            or len(self.answers) != len({x.id for x in self.answers})
+            or (self.proposal is not None and self.region != "PRC")
             or len(self.topics) != len(set(self.topics))
             or not set(self.topics) <= TOPICS[self.region]
             or (self.online and not self.topics)
@@ -46,7 +51,17 @@ class Project(worker_mcp.Area):
         return Request(
             kind="bundle",
             summary=self.goal.strip() + "\n" + self.facts.strip(),
-            **self.model_dump(exclude={"goal", "facts", "online", "topics"}),
+            **self.model_dump(
+                exclude={
+                    "goal",
+                    "facts",
+                    "online",
+                    "topics",
+                    "proposal",
+                    "answers",
+                    "use_live_llm",
+                }
+            ),
         )
 
 
@@ -237,38 +252,6 @@ def math_review(wages, reports, region):
     )
 
 
-def check_evidence(q, reports):
-    if not q.evidence:
-        return []
-    line = next((r for r in reports if r["title"] == "证据时间线"), None)
-    if not line:
-        return ["时间线未生成，请先单独整理证据。"]
-    gaps = []
-    for group in line["sections"]:
-        if group["heading"] == "可能存在差异":
-            gaps.extend(x for x in group["lines"] if "出现不同记录" in x)
-    unread = sum(not x.excerpt for x in q.evidence)
-    if unread:
-        gaps.append(f"{unread} 份仅有目录，不能据此判断原文内容。")
-    for num, item in enumerate(q.evidence, 1):
-        if not item.date or not item.purpose.strip():
-            gaps.append(f"#{num} {item.name} 请补齐日期与待证明事项。")
-        for row in q.wages:
-            if item.date[:7] != row.period:
-                continue
-            for m in re.finditer(
-                r"(应发|應發|实发|實發)\s*[:：]?\s*(\d[\d,]{0,16}(?:\.\d{1,2})?)(?![\d,.万萬千])",
-                item.excerpt,
-            ):
-                amount = row.paid if m[1] in ("实发", "實發") else row.due
-                if Decimal(m[2].replace(",", "")) != amount:
-                    gaps.append(
-                        f"#{num}「{m[0]}」与 {row.period} 表内 {amount} 不同，先核对所属月份、税费与补发。"
-                    )
-                    break
-    return gaps[:16]
-
-
 LABELS = {
     "multi": "多站正文命中",
     "match": "单站正文命中",
@@ -295,17 +278,28 @@ FOLLOWUP = {
 }
 
 
-def review(p, task, reports, log, branches):
+async def review(p, task, reports, log, branches):
     start = time.monotonic()
     if task.wages and not math_review(task.wages, reports, task.region):
         raise ValueError("calculation mismatch")
-    gaps = check_evidence(task, reports)
+    followup, gaps = case_followup.examine(p, task, reports)
+    await case_followup.prioritize(p, followup)
+    if p.proposal:
+        quote = p.proposal.compare()
+        # A separate cents-based calculation catches bad tool results before export.
+        factor, base, extra = (
+            int(x * 100) for x in (p.proposal.n, p.proposal.base, p.proposal.extra)
+        )
+        twice = (2 * factor * base + 50) // 100
+        plus = (factor * base + 50) // 100 + 2 * extra
+        amounts = [
+            Decimal(str(row[2])) * 100 for row in quote["sheets"]["方案试算"][1:]
+        ]
+        if amounts != [twice, plus, twice - plus]:
+            raise ValueError("proposal mismatch")
+        reports.append(quote)
     if any(row.paid > row.due for row in task.wages):
         gaps.append("存在已付高于应付的月份，先查补发或跨期款项，不直接冲减其他月份。")
-    if re.search(
-        r"\bn\s*2\b|(?<=[\u4e00-\u9fff])n\s*2(?!\d)", task.summary, re.IGNORECASE
-    ):
-        gaps.append("N2 的含义待核，请索取具体金额与计算方式。")
     for x in log:
         if x["state"] == "failed":
             gaps.append(x["name"] + " 未完成，请单独重试。")
@@ -365,32 +359,73 @@ def review(p, task, reports, log, branches):
         if task.wages
         else "本次没有独立的月度对账。",
     )
+    if p.proposal:
+        block(out, "报价试算复核", "两项试算已按分复核。自填报价与工资核算分别列示。")
+    pending = case_followup.ledger(out, followup)
+    gaps = pending + gaps
+    for doc in reports:
+        if doc["title"] == "律师咨询准备单" and followup["issues"]:
+            doc["sections"][0] = {
+                "heading": "重点核实 · 仅为本人陈述",
+                "lines": [
+                    i["detail"] + " · " + (i["label"] or i["question"])
+                    for i in followup["issues"]
+                ],
+            }
     block(
         out,
         "优先核对",
-        *(gaps or ["未发现已检查字段冲突。仍须确认材料真实性、时限与适用范围。"]),
+        *(
+            gaps
+            or [
+                "已记录说明，仍请向对方取得书面依据。"
+                if followup["issues"]
+                else "未发现已检查字段冲突。仍须确认材料真实性、时限与适用范围。"
+            ]
+        ),
     )
-    if p.topics:
+    if p.topics or followup["issues"]:
         draft = report("书面确认草稿", "您好，为便于双方核对，想请您协助确认以下事项。")
-        block(draft, "待确认事项", *(FOLLOWUP[key] for key in p.topics))
+        items = sorted(
+            followup["issues"], key=lambda x: bool(x["choice"]) and x["choice"] != "ask"
+        )
+        targeted = [x["request"] for x in items]
+        if followup.get("strategy") == "records":
+            draft["summary"] = (
+                "您好，想先请您提供以下事项对应的原始记录，再一起核对明细。"
+            )
+        block(
+            draft,
+            "待确认事项",
+            *dict.fromkeys(targeted + [FOLLOWUP[key] for key in p.topics]),
+        )
         block(draft, "回复方式", "烦请以书面形式回复，并附对应依据或明细。谢谢。")
         reports.append(draft)
-        reports.append(refs)
+        if p.topics:
+            reports.append(refs)
     out["sheets"]["复核清单"] = (
         [["序号", "待核事项", "办理记录"]]
         + [[i, item, ""] for i, item in enumerate(gaps, 1)]
         if gaps
-        else [["范围", "说明"], ["已查字段", "未发现冲突，仍需核对原件"]]
+        else [
+            ["范围", "说明"],
+            [
+                "已查字段",
+                "已记录补充，待取得书面依据"
+                if followup["issues"]
+                else "未发现冲突，仍需核对原件",
+            ],
+        ]
     )
     reports.insert(0, out)
     log.append(
         {
             "name": "independent_review",
-            "state": "review" if gaps else "ok",
+            "state": "review" if gaps or followup["issues"] else "ok",
             "ms": elapsed(start),
         }
     )
-    return gaps
+    return gaps, followup
 
 
 async def execute(p, task, case):
@@ -402,11 +437,12 @@ async def execute(p, task, case):
         ),
     )
     reports, log = local
-    gaps = review(p, task, reports, log, branches)
+    gaps, followup = await review(p, task, reports, log, branches)
     return {
         "reports": reports,
         "steps": log,
         "gaps": gaps,
+        "followup": followup,
         "branches": branches,
         "mode": "rules",
     }

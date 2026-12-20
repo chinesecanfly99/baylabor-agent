@@ -158,8 +158,11 @@ const taskDesk=(()=>{
   if(!version||version!==d.dossierVersion||d.busy||!current())return;
   note(t('正在生成 Word…','Building Word file…'));
   try{
-   const r=await workerFetch(root+'document',{method:'POST',headers:{'Content-Type':'application/json'},
+   const requestDoc=()=>workerFetch(root+'document',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({kind,dossier_id:d.dossier_id,version,region:d.jurisdiction,city:d.city||'',lang:currentLang,...extra})});
+   let r=await requestDoc();
+   if([500,502,503,504].includes(r.status)&&current()&&version===d.dossierVersion)r=await requestDoc();
+   if(r.status>=500)return note(t('文件服务暂时不可用，请稍后重试。','File service unavailable. Please retry later.'));
    if(!r.ok)throw Error();
    const blob=await r.blob();
    if(!current()||version!==d.dossierVersion)return;

@@ -127,3 +127,12 @@
 #taskDesk #edText{line-height:1.6}
 #taskDesk #deskProject{padding-inline:10px}
 #bayActions [hidden]{display:none!important}
+#taskDesk .pjTerms{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(110px,100%),1fr));gap:8px}
+#taskDesk .pjTerms label{min-width:0;font-size:13px}
+#taskDesk .pjCompare,#taskDesk .pjQuestion{margin:12px 0;padding:14px 15px;border-radius:15px;background:var(--surface,#fff);line-height:1.7;overflow-wrap:anywhere}
+#taskDesk .pjCompare{font-variant-numeric:tabular-nums}
+#taskDesk .pjCompare b{display:inline-block;min-width:3em}
+#taskDesk #pjAnswers:not(:empty){display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+#taskDesk #pjAnswers small{width:100%}
+#taskDesk #pjAnswers button,#taskDesk #pjChoices button{min-height:44px;white-space:normal;line-height:1.4;padding:9px 13px;max-width:100%;text-align:left}
+#taskDesk .pjResolved{font-size:14px;line-height:1.65;margin:9px 0}

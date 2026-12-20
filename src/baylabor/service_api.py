@@ -1,8 +1,8 @@
 """Task-level API. External calls require per-run opt-in and cannot be chosen by file content."""
 
 import asyncio
-import time
 import os
+import time
 
 import httpx
 from fastapi import APIRouter, HTTPException
@@ -121,9 +121,11 @@ async def project(p: studio.Project):
     try:
         async with asyncio.timeout(19):
             result = await studio.execute(p, task, case)
+            missing = []
             files = await asyncio.to_thread(
-                service_files.make_files, task, result["reports"], case
+                service_files.make_files, task, result["reports"], case, missing=missing
             )
+            result["missing"] = missing
             bundle = await asyncio.to_thread(service_files.archive, files)
     except (
         TimeoutError,
@@ -141,7 +143,13 @@ async def project(p: studio.Project):
 
 @router.post("/edition")
 async def edition(p: studio.Edition):
-    report = dict(title=p.title, summary=p.content, sections=[], links=[], sheets={})
+    report = {
+        "title": p.title,
+        "summary": p.content,
+        "sections": [],
+        "links": [],
+        "sheets": {},
+    }
 
     # User content must never become a path, a template or a hyperlink.
     def render():

@@ -217,6 +217,27 @@ def main():
             p.click("#pjRun")
             p.wait_for_selector("#pjZip")
             assert "1,000.00" in p.inner_text(".pjSummary")
+            p.fill("#pjGoal", "人事说给N2，帮我比较两个方案")
+            p.locator("#pjTerm0").evaluate("e=>e.closest('details').open=true")
+            for i, val in enumerate(["3", "10000", "8500"]):
+                p.fill(f"#pjTerm{i}", val)
+            assert not p.locator("#pjAI").count()
+            p.click("#pjRun")
+            p.wait_for_selector("#pjChoices")
+            assert "13,000.00" in p.inner_text(".pjCompare")
+            screen("resolution")
+            p.click("[data-answer=plus_two]")
+            assert not p.is_visible("#pjZip")
+            assert "N+2" in p.inner_text("#pjAnswers")
+            p.click("#pjRun")
+            p.wait_for_selector("#pjZip")
+            assert "N+2" in p.inner_text(".pjResolved")
+            assert not p.locator("#pjChoices").count()
+            assert download("#pjZip", "clarified.zip").startswith(b"PK")
+            p.click("#pjAnswers button")
+            assert not p.is_visible("#pjZip")
+            p.click("#pjRun")
+            p.wait_for_selector("#pjChoices")
             p.click("#deskClose")
             print(
                 "PASS encrypted resume, two runs, changes, edited DOCX and PDF", width
@@ -502,6 +523,7 @@ def main():
             p.click("#deskProject")
             assert not p.input_value("#pjGoal") and not p.input_value("#pjFacts")
             assert not p.input_value("#pjMonths") and not p.is_visible("#pjZip")
+            assert not p.locator("#pjTerm0").count()
             assert (
                 p.locator("#pj-dismissal").count() == 0
                 and p.locator("#pj-notice").count() == 1

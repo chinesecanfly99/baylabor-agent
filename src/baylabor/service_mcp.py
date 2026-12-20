@@ -340,24 +340,55 @@ def plan(q):
 async def run(q, case):
     log = []
     actions = plan(q)
-    async with Client(server) as client:
-        jobs = [call(client, k, arg, log) for k, arg in actions]
-        if q.engines:
-            fields = (
-                {"engines", "consent", "track"}
-                if q.kind == "jobs"
-                else {"engines", "consent", "employer"}
-                if q.kind == "employer"
-                else {"engines", "consent"}
+    local_only = q.kind == "bundle" and not q.query and not q.engines
+    try:
+        async with Client(server) as client:
+            jobs = [call(client, k, arg, log) for k, arg in actions]
+            if q.engines:
+                fields = (
+                    {"engines", "consent", "track"}
+                    if q.kind == "jobs"
+                    else {"engines", "consent", "employer"}
+                    if q.kind == "employer"
+                    else {"engines", "consent"}
+                )
+                safe = narrow(q, q.kind, fields)
+                if q.kind == "policy":
+                    safe.query = desk_research.prepare(
+                        desk_research.Query(region=q.region, city=q.city, query=q.query)
+                    )["topic"]
+                jobs.append(call(client, "search_public_sources", safe, log))
+            outputs = list(await asyncio.gather(*jobs))
+            extra = outputs.pop() if q.engines else {}
+    except (OSError, RuntimeError, TimeoutError, ExceptionGroup):
+        if not local_only:
+            raise
+        outputs = [{} for _ in actions]
+        extra = {}
+    if local_only:
+        # Only pure, narrowly scoped tools may be retried. Never repeat a network action.
+        pure = {
+            "prepare_consultation": prepare_consultation,
+            "build_timeline": build_timeline,
+            "reconcile_pay": reconcile_pay,
+            "payment_letter": payment_letter,
+        }
+        for i, (key, arg) in enumerate(actions):
+            if outputs[i].get("title") or key not in pure:
+                continue
+            start = time.monotonic()
+            try:
+                outputs[i] = pure[key](arg)
+            except (ValueError, TypeError, KeyError, RuntimeError, ArithmeticError):
+                continue
+            log[:] = [x for x in log if x["name"] != key]
+            log.append(
+                {
+                    "name": key,
+                    "state": "fallback",
+                    "ms": round((time.monotonic() - start) * 1000),
+                }
             )
-            safe = narrow(q, q.kind, fields)
-            if q.kind == "policy":
-                safe.query = desk_research.prepare(
-                    desk_research.Query(region=q.region, city=q.city, query=q.query)
-                )["topic"]
-            jobs.append(call(client, "search_public_sources", safe, log))
-        outputs = list(await asyncio.gather(*jobs))
-        extra = outputs.pop() if q.engines else {}
     reports = [x for x in outputs if x.get("title")]
     if not reports or not outputs[0].get("title"):
         raise ValueError("no result")

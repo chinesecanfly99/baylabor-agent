@@ -158,15 +158,30 @@ def excel(sheets):
     return b.getvalue()
 
 
-def make_files(q, reports, case):
+def make_files(q, reports, case, *, missing=None):
     stamp = "BayLabor   /   " + (q.city or q.region) + "   /   核对草稿"
     docs = {}
     sheets = {}
 
+    def render(name, fn, *args):
+        try:
+            docs[name] = fn(*args)
+        except (
+            RuntimeError,
+            ValueError,
+            TypeError,
+            OSError,
+            KeyError,
+            ArithmeticError,
+        ):
+            if missing is None:
+                raise
+            missing.append(name)
+
     def add(name, r, tag=stamp):
         lines = list(contents(r, tag))
-        docs[name + ".docx"] = word(lines)
-        docs[name + ".pdf"] = pdf(lines, q.region == "HK")
+        render(name + ".docx", word, lines)
+        render(name + ".pdf", pdf, lines, q.region == "HK")
 
     for i, r in enumerate(reports, 1):
         sheets.update(r["sheets"])
@@ -178,7 +193,7 @@ def make_files(q, reports, case):
                 block(cv, "相关经历", *entry["lines"])
                 add(f"CV-{j}", cv, "CURRICULUM VITAE")
     if sheets:
-        docs["核对明细.xlsx"] = excel(sheets)
+        render("核对明细.xlsx", excel, sheets)
     if q.kind == "bundle" and q.evidence:
         data = desk.IndexRequest(
             lang=q.lang,
@@ -187,7 +202,7 @@ def make_files(q, reports, case):
                 for x in q.evidence
             ],
         )
-        docs["证据目录.docx"] = desk.index_document(data).body
+        render("证据目录.docx", lambda: desk.index_document(data).body)
     if q.kind == "bundle" and case and q.requests:
         form = desk.DocumentRequest(
             kind="application",
@@ -211,6 +226,8 @@ def make_files(q, reports, case):
         docs[name] = desk.render(case, q.lang, form)
     if q.kind == "bundle" and case and desk.eligible(case.get("last_departure_check")):
         docs["离职核对单.docx"] = desk.render(case, q.lang)
+    if not docs:
+        raise ValueError("no export available")
     return [
         {"name": name, "base64": base64.b64encode(raw).decode("ascii")}
         for name, raw in docs.items()

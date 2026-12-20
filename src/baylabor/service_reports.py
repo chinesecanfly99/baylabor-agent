@@ -9,6 +9,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .action_desk import Evidence
+from .pay_mentions import pay_mentions, pay_period
 from .public_search import TRACKS
 from .worker_mcp import Area
 
@@ -200,31 +201,31 @@ def chronology(q: Request):
             gaps.append(f"材料 {i} 缺少有效日期")
         if not r.excerpt:
             gaps.append(f"材料 {i} 未读取正文")
-        for pattern in (
-            r"(月薪|基本工资|基本工資|固定工资|實發|实发|应发|應發)\s*[为為:：]?\s*(?:人民币|港币|HKD|CNY|￥)?\s*(\d[\d,]*(?:\.\d+)?)",
-            r"(入职日|入職日|离职日|離職日|入职日期|最後工作日|最后工作日)\s*[:：]?\s*(20\d\d[-/年]\d{1,2}[-/月]\d{1,2})",
-        ):
-            for m in re.finditer(pattern, r.excerpt):
-                name = (
-                    m[1]
-                    .translate(str.maketrans("實發應職離後資", "实发应职离后资"))
-                    .removesuffix("期")
-                )
-                amount = m[2].replace(",", "")
-                if "日" in name:
-                    y, month, d = map(int, re.split("[-/年月]", amount))
-                    amount = f"{y:04}-{month:02}-{d:02}"
-                else:
-                    if len(amount) > 30:
-                        continue
-                    amount = format(Decimal(amount).normalize(), "f")
-                    if name in {"实发", "应发"}:
-                        name += f"（材料月 {dt[:7] or '待核'}）"
-                observations.setdefault(name, {}).setdefault(amount, []).append(
-                    f"#{i} {m.group()[:70]}"
-                )
+        period, _ = pay_period(r)
+        for obs in pay_mentions(r.excerpt, q.region):
+            label = obs.label
+            if label in {"实发", "应发", "到账"}:
+                if not period:
+                    continue
+                label += f"（参考月 {period}）"
+            label += f" {obs.currency}"
+            observations.setdefault(label, {}).setdefault(obs.value, []).append(
+                f"#{i} {obs.quote}"
+            )
+        date_pattern = r"(入职日|入職日|离职日|離職日|入职日期|最後工作日|最后工作日)\s*[:：]?\s*(20\d\d[-/年]\d{1,2}[-/月]\d{1,2})"
+        for m in re.finditer(date_pattern, r.excerpt):
+            name = m[1].translate(str.maketrans("職離後", "职离后")).removesuffix("期")
+            y, month, d = map(int, re.split("[-/年月]", m[2]))
+            try:
+                day_value = date(y, month, d).isoformat()
+            except ValueError:
+                gaps.append(f"材料 {i} 的「{m[0]}」不是有效日期")
+                continue
+            observations.setdefault(name, {}).setdefault(day_value, []).append(
+                f"#{i} {m[0][:70]}"
+            )
     conflicts = [
-        f"{label}出现不同记录，核对是否为不同期间或薪酬调整。"
+        f"{label}出现不同记录，请核对原件、版本与适用期间。"
         + " / ".join(v[0] for v in values.values())
         for label, values in observations.items()
         if len(values) > 1

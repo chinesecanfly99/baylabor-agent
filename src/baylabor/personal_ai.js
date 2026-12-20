@@ -8,7 +8,7 @@ const personalAI=(()=>{
   qwen:'https://help.aliyun.com/zh/model-studio/get-api-key',deepseek:'https://platform.deepseek.com/api_keys'};
  const opts={cache:'no-store',credentials:'same-origin',redirect:'error',referrerPolicy:'no-referrer'};
  const scope=()=>({'X-BayLabor-Space':spaceTag});
- const paths=new Set(['consult','consult-with-file','follow-up','paycheck-check','paycheck-check/upload',
+ const paths=new Set(['desk/project','consult','consult-with-file','follow-up','paycheck-check','paycheck-check/upload',
                       'career','signing/check','signing/compare','signing/cases','coach','coach/turn','coach/review'].map(s=>'/api/v3/worker/'+s));
  let handle='',until=0,siteModel=hasProvider,hideTimer,expiry,controller=null,version=0,selectedName='';
  function say(t){text('pkStatus',t)}
@@ -235,5 +235,5 @@ const personalAI=(()=>{
   result(pendingStreams.get(response),value);
   pendingStreams.delete(response);
  }
- return {describe,reset,leave,request,settled,fromCoach,site(value){siteModel=value;hasProvider=!!handle||siteModel}};
+ return {connected:()=>!!handle&&Date.now()<until,describe,reset,leave,request,settled,fromCoach,site(value){siteModel=value;hasProvider=!!handle||siteModel}};
 })();
