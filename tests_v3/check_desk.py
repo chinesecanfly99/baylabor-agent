@@ -500,7 +500,7 @@ def main():
                 txt("劳动合同", "2025-11-01 约定月薪10000元"),
                 txt("十月考勤", "2026-10-31 考勤表"),
                 txt("十月工资单", "2026-11-03 工资应发明细"),
-                txt("银行流水", "2026-11-10 流水入账明细"),
+                txt("银行流水", "2026-11-10 流水入账明细，附言为十月工资"),
             ]
             p.set_input_files("#deskFiles", [*docs, docs[0]])
             p.wait_for_selector(".deskItems li:nth-child(4)")
@@ -522,6 +522,9 @@ def main():
                 row.locator("input").nth(3).fill(why)
                 row.locator("summary").click()
             p.evaluate("document.querySelector('#taskDesk').scrollTop=0")
+            assert p.locator(".deskItems summary em").all_text_contents() == [
+                "用工文件", "出勤记录", "工资记录", "银行记录"
+            ]
             p.fill("#fileFilters input", "十月")
             assert 0 < p.locator(".deskItems li:visible").count() < 4
             p.fill("#fileFilters input", "")

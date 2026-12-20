@@ -356,16 +356,18 @@ const taskDesk=(()=>{
   };
  }
 
- function classify(text){
+ function classify(name,excerpt=""){
   const groups=[
    [/解除|辞退|解僱|退工|终止|離職|裁员|離職|dismiss|termination/i,t('离职通知','Exit notice'),t('核实解除理由、通知与生效日','Check notice, reasons and date')],
    [/工资|薪资|薪酬|糧單|工資|pay.?slip|salary/i,t('工资记录','Pay record'),t('核实工资期、应发及扣款','Check pay period, gross pay and deductions')],
-   [/流水|转账|轉賬|bank/i,t('银行记录','Bank records'),t('核实到账日期、付款方和实收金额','Check payment date, sender and amount')],
+   [/流水|银行回单|銀行回單|銀行月結單|转账|轉賬|bank/i,t('银行记录','Bank records'),t('核实到账日期、付款方和实收金额','Check payment date, sender and amount')],
    [/考勤|打卡|加班|排班|attendance|overtime/i,t('出勤记录','Attendance'),t('核实工作日期、工时及排班','Check dates, shifts and hours')],
    [/合同|合約|offer|contract/i,t('用工文件','Terms'),t('核实用人单位及约定条款','Check employer and terms')],
    [/微信|聊天|邮件|電郵|chat|email|whatsapp/i,t('沟通记录','Correspondence'),t('核实沟通双方及承诺原文','Check parties and wording')]
   ];
-  return groups.find(([pattern])=>pattern.test(text))?.slice(1)||[t('待分类','Unclassified'),''];
+  // A deposit may mention salary in the memo, but it is still a bank record.
+  const identify=text=>groups.find(([pattern])=>pattern.test(text));
+  return (identify(name)||identify(excerpt))?.slice(1)||[t('待分类','Unclassified'),''];
  }
  function table(lines,name){
   const quote=x=>'"'+String(x).replace(/^(\s*[=+\-@\t\r])/,"'$1").replaceAll('"','""')+'"';
@@ -395,7 +397,7 @@ const taskDesk=(()=>{
    for(const id of ['deskCsv','deskIndex','deskUse','deskClean'])byId(id).disabled=!!s.indexing||!s.rows.length;
    s.rows.forEach((r,i)=>{
     const el=document.createElement('details'),li=document.createElement('li');
-    const category=r.category||classify(r.name+' '+r.source)[0];
+    const category=r.category??=classify(r.name,r.source)[0];
     el.innerHTML='<summary><i>'+String(i+1).padStart(2,'0')+'</i><span><span></span><small></small></span><em class="pjPill '+(/工资|工資|Pay|銀行|银行|Bank/.test(category)?'ok':/沟通|溝通|Correspond/.test(category)?'warn':'local')+'">'+esc(category)+'</em></summary><small>'+esc(r.basis)+'</small>';
     const title=()=>{
      el.querySelector('summary span span').textContent=r.name;
@@ -453,7 +455,7 @@ const taskDesk=(()=>{
       }catch{unread++;basis=t('提取失败，仅按文件名','Unreadable. File name only.')}
      }
      if(!current())break;
-     const [source,purpose]=classify(f.name+' '+body.slice(0,12000));
+     const [source,purpose]=classify(f.name,body.slice(0,12000));
      const match=(f.name+' '+body).match(/(20\d{2})[-.年_/](1[0-2]|0?[1-9])[-.月_/](3[01]|[12]\d|0?[1-9])(?!\d)/);
      let date=match?match[1]+'-'+match[2].padStart(2,'0')+'-'+match[3].padStart(2,'0'):'';
      if(date&&new Date(date).toISOString().slice(0,10)!==date)date='';
