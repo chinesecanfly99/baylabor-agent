@@ -40,6 +40,14 @@ _SIGN = re.compile(
     r"自[愿願][离離][职職]|主[动動][辞辭][职職]|[个個]人原因|[辞辭][职職]信|放[弃棄]|[结結]清|不再追究|无争议|無爭議|[签簽].{0,8}(?:才|再|就|后|後)|(?:先|要求|尽快|請|请).{0,6}[签簽]|resign|waiv|full and final|sign (?:before|first)",
     re.IGNORECASE,
 )
+_SIGN_ACTION = re.compile(r"[签簽](?:署|字|名|[订訂约約]|回)|\bsign\b", re.IGNORECASE)
+_REPLY_ACTION = re.compile(
+    r"回复|回覆|答复|答覆|确认|確認|答[应應]|\b(?:respond|reply)\b", re.IGNORECASE
+)
+_NO_ACTION = re.compile(
+    r"[无無]需|不用|不必|不需|不要求|无需再|毋須|毋须|暫停|暂停|不[签簽]|不要|不[须須]|已[签簽]|已回复|已回覆|need not|no need|already signed",
+    re.IGNORECASE,
+)
 _URGENT = re.compile(
     r"截止|最[晚遲迟]|之?前.{0,10}(?:回复|回覆|答复|答覆|[签簽]|确认|確認|答[应應])|(?:回复|回覆|签署|簽署|签字|簽字|確認|确认).{0,8}(?:期限|之前|前|逾期)|deadline|respond by|reply by|sign by",
     re.IGNORECASE,
@@ -180,6 +188,7 @@ def dates(rows):
             if (
                 not (deadline or payment)
                 or (deadline and payment)
+                or _NO_ACTION.search(part)
                 or _UNCLEAR.search(line)
                 or _DENY.search(line)
                 or _PAID.search(part)
@@ -203,8 +212,16 @@ def dates(rows):
                 re.IGNORECASE,
             ):
                 continue
-            kind = "reply" if deadline else "payment"
-            hits.setdefault(kind, {})[day] = cite(row, _DATE)
+            kind = "payment"
+            if deadline:
+                signing = bool(_SIGN_ACTION.search(part))
+                replying = bool(_REPLY_ACTION.search(part))
+                # A generic deadline or mixed request is not a verified event.
+                if signing == replying:
+                    continue
+                kind = "sign_by" if signing else "reply"
+            token = _DATE.search(part).group()
+            hits.setdefault(kind, {})[day] = cite(row, re.compile(re.escape(token)))
     return {
         k: next(iter(values.items())) for k, values in hits.items() if len(values) == 1
     }
@@ -232,8 +249,15 @@ def compare(p, followup, quote):
         (
             x
             for x in current
-            if _SIGN.search(x[1])
-            and not re.search(r"无需签|無需簽|不用签|不必签|不要求签|不用簽", x[1])
+            if (
+                _SIGN.search(x[1])
+                or (_SIGN_ACTION.search(x[1]) and _URGENT.search(x[1]))
+            )
+            and not re.search(
+                r"(?:[无無]需|不用|不必|不要求|不需|毋須|毋须|不要).{0,20}[签簽]|no need to sign",
+                x[1],
+                re.IGNORECASE,
+            )
         ),
         None,
     )
@@ -241,13 +265,14 @@ def compare(p, followup, quote):
         add(
             "signature",
             "签署与结清",
-            cite(sign, _SIGN),
+            cite(sign, _SIGN if _SIGN.search(sign[1]) else _SIGN_ACTION),
             "核对是谁提出、是否附带签署条件以及涵盖哪些款项。回信中的说法不能代替你的同意或到账记录。",
             "请先提供拟签文件全文，并明确签署与付款是否互为条件、涉及哪些项目。",
         )
     before = dates(previous)
     after = dates(current)
     for code, title in [
+        ("sign_by", "签署期限"),
         ("reply", "回复日期"),
         ("payment", "付款日期"),
     ]:
@@ -260,7 +285,9 @@ def compare(p, followup, quote):
             if old and old != day
             else f"回信提到 {day}，请核对时间、时区和完整条件。"
         )
-        if code == "reply":
+        if code == "sign_by":
+            ask = f"请确认 {day} 是否为签署期限、具体截止时间和时区，以及能否留出审阅时间。"
+        elif code == "reply":
             ask = f"回信提到 {day}，请确认最晚回复时间、时区及回复方式。"
         elif old and old != day:
             ask = (

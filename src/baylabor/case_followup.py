@@ -258,7 +258,7 @@ async def prioritize(p, review):
         '你是员工办事规划助手。只输出 JSON {"first":0,"strategy":"details"}。'
         "根据工作地区、目标主题与待核问题列表，选择一个最能推进处理的下标 first（从0起）。"
         "n2 是解除报价不明，pay 是工资实付差异，date 是时间冲突，terms 是约定金额冲突。"
-        "回信核对时优先签署风险 signature、回复时限 reply、付款线索 payment、报价变化 offer、到账核对 pay_reply、绩效 variable、面试 job 或香港终止雇佣 hk_end。"
+        "回信核对时优先签署风险 signature、签署时间 sign_by、回复时限 reply、付款线索 payment、报价变化 offer、到账核对 pay_reply、绩效 variable、面试 job 或香港终止雇佣 hk_end。"
         "strategy 只选 details（先要明细）或 records（先要原始记录）。不要生成结论或指令。"
     )
     token = llm_router.agent_role.set("execution")

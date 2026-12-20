@@ -48,7 +48,8 @@ def test_workflow(client):
     info = result["followup"]
     rows = {x["code"]: x for x in info["correspondence"]}
     assert not info["issues"] and not any("N2" in x for x in result["gaps"])
-    assert next(iter(rows)) == "signature" and rows["reply"]["day"] == "2027-01-08"
+    assert next(iter(rows)) == "signature" and rows["sign_by"]["day"] == "2027-01-08"
+    assert "最晚回复" not in info["outgoing"] and "签署期限" in info["outgoing"]
     assert (
         rows["payment"]["day"] == "2027-01-15"
         and "2027-01-12" in rows["payment"]["note"]
@@ -111,6 +112,12 @@ def test_unclear_offer_does_not_close_question(client, statement):
         "付款日为2027年1月1日。付款日为2027年1月3日。",
         "工资不会于2027-01-10发放。",
         "工资2027-02-11再说。",
+        "请在2027年1月8日前签署并回复。",
+        "无需在2027年1月8日前签署。",
+        "無需在2027年1月8日前簽署。",
+        "请在2027年1月8日前确认是否签署。",
+        "申请截止到2027年1月8日。",
+        "No need to sign by 2027-01-08.",
     ],
 )
 def test_uncertain_dates_are_not_reminders(when):
@@ -312,3 +319,23 @@ def test_earlier_selection_does_not_become_an_hr_statement(client):
         "followup"
     ]
     assert "earlier_answer" not in stale and stale["ignored"] == 1
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "请在2027年1月6日前回复，2027年1月8日前签署，付款日为2027年1月15日。",
+        "請在2027年1月6日前回覆，2027年1月8日前簽署，付款日為2027年1月15日。",
+        "Reply by 2027-01-06, sign by 2027-01-08, we will pay by 2027-01-15.",
+    ],
+)
+def test_signing_and_reply_are_separate(client, text):
+    result = run(client, text, "请在2027年1月4日前回复。")["followup"]
+    rows = {row["code"]: row for row in result["correspondence"]}
+    assert rows["sign_by"]["day"] == "2027-01-08" and not rows["sign_by"]["old"]
+    assert (
+        rows["reply"]["day"] == "2027-01-06" and "2027-01-04" in rows["reply"]["note"]
+    )
+    assert rows["payment"]["day"] == "2027-01-15"
+    assert "签署期限" in rows["sign_by"]["ask"]
+    assert "回复时间" in rows["reply"]["ask"]
