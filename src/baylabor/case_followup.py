@@ -125,6 +125,12 @@ def examine(p, q, reports):
         if choice in ("twice", "plus_two"):
             formula = "2N" if choice == "twice" else "N+2"
             request = f"关于此前提到的 {formula} 方案，请书面列明基数、系数、各项金额及付款日期。"
+        elif code == "terms" and choice == "period":
+            request = "请按各版薪酬约定列出起止月份和对应金额，并附调薪通知。"
+        elif code == "terms" and choice == "basis":
+            request = (
+                "请明确约定月薪中固定工资、绩效和津贴各占多少，哪些项目有发放条件。"
+            )
         elif choice == "period":
             request = "请按工资所属期间分列金额，并注明实际入账日期、补发或跨期款项。"
         elif choice == "basis":
@@ -204,7 +210,7 @@ def examine(p, q, reports):
                     f"#{i}「{obs.quote}」与 {period} 表内 {amount:,.2f} {currency} 不同（{source}）。",
                     "这两笔记录的月份和口径一致吗？",
                     ["period", "basis"],
-                    f"请提供 {period} 工资所属期间、应发与实发的分项明细和入账凭证。",
+                    f"请提供 {period} 工资所属期间、应发与实发的分项明细、扣款说明和入账凭证。",
                     [i, item.model_dump(mode="json"), w.model_dump(mode="json")],
                 )
                 break

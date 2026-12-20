@@ -390,6 +390,16 @@ async def review(p, task, reports, log, branches):
             followup["issues"], key=lambda x: bool(x["choice"]) and x["choice"] != "ask"
         )
         targeted = [x["request"] for x in items]
+        covered = {x["code"] for x in items}
+        for key in p.topics:
+            if key == "wages" and "pay" in covered:
+                continue
+            if key == "dismissal" and "n2" in covered:
+                targeted.append(
+                    "另请书面说明解除理由和拟生效日期，并确认由哪一方提出。"
+                )
+            else:
+                targeted.append(FOLLOWUP[key])
         if followup.get("strategy") == "records":
             draft["summary"] = (
                 "您好，想先请您提供以下事项对应的原始记录，再一起核对明细。"
@@ -397,7 +407,7 @@ async def review(p, task, reports, log, branches):
         block(
             draft,
             "待确认事项",
-            *dict.fromkeys(targeted + [FOLLOWUP[key] for key in p.topics]),
+            *(f"{i}. {text}" for i, text in enumerate(dict.fromkeys(targeted), 1)),
         )
         block(draft, "回复方式", "烦请以书面形式回复，并附对应依据或明细。谢谢。")
         reports.append(draft)

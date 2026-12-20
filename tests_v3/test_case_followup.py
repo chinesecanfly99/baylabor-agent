@@ -3,11 +3,13 @@
 import asyncio
 import json
 from base64 import b64decode
+from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
 from types import SimpleNamespace
 from zipfile import ZipFile
 
 import pytest
+from docx import Document
 from fastapi.testclient import TestClient
 
 from baylabor import case_followup, service_files, service_mcp, studio
@@ -243,3 +245,37 @@ def test_guard_against_bad_scenario_tool(client, monkeypatch):
     monkeypatch.setattr(case_followup.Proposal, "compare", faulty)
     response = client.post(URL, json=AREA | {"proposal": terms})
     assert response.status_code == 503 and "zip" not in response.json()
+
+
+def test_shared_word_styles_have_no_shared_content():
+    def render(i):
+        value = f"案卷-{i:04}-<标记>&薪酬\n下一行\t单列"
+        data = service_files.word([(0, "工作区"), (1, "标题"), (3, "原文"), (2, value)])
+        with ZipFile(BytesIO(data)) as archive:
+            assert archive.testzip() is None
+            assert archive.namelist().count("word/document.xml") == 1
+            assert archive.read("word/document.xml").decode().count("案卷-") == 1
+        doc = Document(BytesIO(data))
+        assert [x.text for x in doc.paragraphs] == ["工作区", "标题", "原文", value]
+        assert doc.paragraphs[1].runs[0].bold
+        assert "BayLabor" in doc.sections[0].footer.paragraphs[0].text
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        list(pool.map(render, range(12)))
+    for part in service_files._blank_word():
+        assert "案卷-".encode() not in part
+
+
+def test_employer_note_groups_repeated_requests(client):
+    response = run(
+        client,
+        topics=["wages", "dismissal"],
+        facts="私人想法不要透露",
+        wages=[PAY],
+        evidence=[OFFER | {"excerpt": "2026年9月工资，实发8千元"}],
+    )
+    note = next(r for r in response["reports"] if r["title"] == "书面确认草稿")
+    lines = note["sections"][0]["lines"]
+    assert len(lines) == 3
+    assert lines[0].startswith("1. ") and "2026-09" in lines[1] and "扣款" in lines[1]
+    assert "私人想法" not in str(note) and "原件" not in str(note)

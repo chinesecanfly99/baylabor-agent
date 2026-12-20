@@ -4,10 +4,14 @@ import base64
 import io
 import re
 import zipfile
+from copy import deepcopy
+from functools import lru_cache
 from pathlib import Path
 from xml.sax.saxutils import escape
 
 import xlsxwriter
+from docx.opc.oxml import serialize_part_xml
+from docx.oxml import parse_xml
 from docx.shared import Pt, RGBColor
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
@@ -43,13 +47,15 @@ def contents(r, stamp):
             yield 0, x["url"]
 
 
-def word(lines):
+@lru_cache(maxsize=1)
+def _blank_word():
+    """Cache only the fixed, empty OPC parts and four paragraph styles as bytes."""
     doc = desk.base_document()
-    for level, s in lines:
+    for level in range(4):
         p = doc.add_paragraph()
         p.paragraph_format.keep_with_next = level in (1, 3)
         p.paragraph_format.space_before = Pt([3, 6, 0, 10][level])
-        r = p.add_run(desk.clean(s))
+        r = p.add_run()
         r.font.bold = level in (1, 3)
         r.font.size = Pt([9, 19, 11, 12][level])
         r.font.color.rgb = RGBColor.from_string(
@@ -57,7 +63,35 @@ def word(lines):
         )
     b = io.BytesIO()
     doc.save(b)
-    return b.getvalue()
+    static = io.BytesIO()
+    with (
+        zipfile.ZipFile(b) as src,
+        zipfile.ZipFile(static, "w", zipfile.ZIP_DEFLATED) as dest,
+    ):
+        template = src.read("word/document.xml")
+        for name in src.namelist():
+            if name != "word/document.xml":
+                dest.writestr(name, src.read(name))
+    return static.getvalue(), template
+
+
+def word(lines):
+    # Each request owns its XML tree and output buffer. Text goes through
+    # python-docx's run setter for XML escaping, newlines and tabs.
+    static, template = _blank_word()
+    root = parse_xml(template)
+    body = root.body
+    styles = list(body.p_lst)
+    for item in styles:
+        body.remove(item)
+    for level, text in lines:
+        paragraph = deepcopy(styles[level])
+        paragraph.r_lst[0].text = desk.clean(text)
+        body.insert_element_before(paragraph, "w:sectPr")
+    output = io.BytesIO(static)
+    with zipfile.ZipFile(output, "a", zipfile.ZIP_DEFLATED) as package:
+        package.writestr("word/document.xml", serialize_part_xml(root))
+    return output.getvalue()
 
 
 def pdf(lines, hk):
