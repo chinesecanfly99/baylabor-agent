@@ -178,12 +178,14 @@ def checks(api, browser, width):
         assert "vault-unique-example" not in p.evaluate("JSON.stringify(localStorage)")
         shot("vault")
         fresh()
-        p.click("#bayDesk")
-        p.wait_for_selector("#pjPass", state="attached")
-        p.locator("details").filter(has=p.locator("#pjPass")).locator(
-            "summary"
-        ).first.click()
-        p.click("#vaultList summary")
+        p.click("#caseHistoryJump")
+        p.click("#myAlerts")
+        p.locator("#reminderListMount button").first.click()
+        expect(p.locator("#caseHistoryJump")).to_have_attribute(
+            "aria-expanded", "false"
+        )
+        expect(p.locator("#mainSurface")).to_have_js_property("inert", False)
+        expect(p.locator(".vaultLoad")).to_be_visible()
         p.fill("#pjPass", "wrong-pass-10949")
         p.click(".vaultLoad")
         expect(p.locator("#vaultState")).not_to_be_empty()

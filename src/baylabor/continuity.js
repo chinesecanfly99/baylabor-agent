@@ -66,7 +66,7 @@ const continuity=(()=>{
    b.onclick=()=>{
     const d=activePractice();
     if(d.jurisdiction!==r.area||(d.city||'')!==r.city)return showToast(t('请先切换到对应工作地区。','Select the matching work region first.'));
-    closePersonal();taskDesk.open('project');open(r.key);
+    closePersonal();setDrawer(false);taskDesk.open('project');open(r.key);
    };row.append(b);box.append(row);
   }
  }

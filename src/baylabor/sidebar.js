@@ -233,7 +233,7 @@ function refreshSidebar(){
  text('remMore',tr('类型与备注','類型及備註','Category & notes'));
  text('remBack',tr('返回列表','返回列表','Back to list'));
  text('addAlert',tr('为当前对话添加提醒','為目前對話新增提醒','Add a reminder to this chat'));
- text('alertsNote',tr('仅列出当前页面中各对话的提醒，不发送系统通知。','只列出目前頁面內各對話的提醒，不會發送系統通知。','Reminders from chats on this page only. No push notifications.'));
+ text('alertsNote',tr('本机案卷和当前页面的对话提醒，回站查看，无系统推送。','本機案卷和目前頁面的對話提醒，回站查看，無系統推送。','Device cases and reminders from chats on this page. Check here on return. No push notifications.'));
  text('qrDescription',tr('用手机相机或微信扫一扫，直接打开所选功能。只传递公开网址，不带对话、文件或登录状态。','用手機相機或微信掃碼開啟功能。只包含公開網址，不含對話、檔案或登入狀態。','Scan with your camera or WeChat to open this tool. No conversations, files or sign-in data are included.'));
  if(sheetKind)text('sheetTitle',({settings,qr,account,alerts,connections:byId('connectionLabel').textContent})[sheetKind]);
  refreshAlerts();
