@@ -217,10 +217,46 @@ function renderMine(publicRows){
    ${drafting?`<button onclick="editDraft('${p.id}')">${icon('create')}${tr('继续编辑','繼續編輯','Edit draft')}</button>`:
      original?`<button onclick="locateThread('${original.id}',true,'${p.parent&&!drafting?p.id:''}')">${p.parent?tr('查看原帖','查看原帖','Original post'):tr('跟进讨论','跟進討論','Follow thread')} ${detail}</button>`:
      `<button onclick="previewMine('${p.id}')">${tr('查看内容','查看內容','View submission')}</button>`}
+   ${!p.parent?'<button type="button" data-private-id="'+safe(p.id)+'" data-draft="'+Number(drafting)+'">'+tr('私下问小湾','私下問小灣','Ask privately')+'</button>':''}
    <button class="removeOwn" onclick="removeMine('${p.id}',${drafting})">${drafting?tr('删除草稿','刪除草稿','Delete draft'):tr('撤回并删除','撤回並刪除','Withdraw')}</button></div></article>`
  }).join('');
  el('feed').innerHTML=statusLine()+info+(items||(!drafting&&(!loaded||unavailable)?'':empty));
 }
+// Private text goes through a single-use same-origin channel. No draft content in the URL.
+function privatePreview(host,subject,situation){
+ host.replaceChildren();
+ const label=document.createElement('label'),text=document.createElement('textarea'),go=document.createElement('button');
+ label.textContent=tr('仅带入下面的文字。请隐去个人信息。不会发布、附带资料或自动发送。','只帶入以下文字。請隱去個人資料。不會發佈、附加文件或自動傳送。','Review and redact this text. No attachments, publication or automatic submission.');
+ text.rows=5;text.maxLength=1200;text.autocomplete='off';text.value=[subject,situation].filter(Boolean).join('\n');
+ label.append(text);
+ go.type='button';go.className='primary';go.id='privateGo';
+ go.textContent=tr('同意带入新对话','同意帶入新對話','Use in a new chat');
+ host.append(label,go);
+ go.onclick=()=>{
+  const value=text.value.trim();
+  if(!value||value.length>1200||/sk-[a-z0-9_-]{12,}/i.test(value)){
+   text.focus();notice(tr('请填写问题，并移除密钥。','請填寫問題，並移除密鑰。','Enter a question and remove any keys.'));return
+  }
+  if(!window.BroadcastChannel||!crypto.randomUUID){notice(tr('请手动复制到新对话。','請手動複製至新對話。','Copy the text into a new chat.'));return}
+  const token='bay-draft-'+crypto.randomUUID(),channel=new BroadcastChannel(token);
+  go.disabled=true;
+  const close=()=>{clearTimeout(timer);channel.close();go.disabled=false};
+  const timer=setTimeout(()=>{close();if(go.isConnected)notice(tr('转入超时，可重试或手动复制。','轉入逾時，可重試或手動複製。','Timed out. Retry or copy manually.'))},20000);
+  channel.onmessage=e=>{
+   if(e.data==='ready'&&modal.open&&text.isConnected&&text.value.trim()===value){
+    channel.postMessage({text:value});close();host.replaceChildren();
+   }
+  };
+  window.open(app+'#'+token,'_blank','noopener,noreferrer');
+ };
+}
+el('feed').addEventListener('click',e=>{
+ const b=e.target.closest('[data-private-id]');if(!b)return;
+ const p=(b.dataset.draft==='1'?drafts:mine).find(x=>x.id===b.dataset.privateId&&!x.parent);
+ if(!p)return;
+ dialog(tr('私下问小湾','私下問小灣','Ask privately'),'<div id="privateReview"></div>');
+ privatePreview(el('privateReview'),p.subject,p.situation);
+});
 function previewMine(id){
  const p=mine.find(x=>x.id===id);
  if(p)dialog(p.subject||tr('我的回复','我的回覆','My reply'),[p.situation,p.steps,p.outcome].filter(Boolean).map(s=>'<p>'+safe(s)+'</p>').join(''))
@@ -391,6 +427,16 @@ function writePost(parent='',t=selected,editing=null){
  ${semanticAvailable?'<label><input type="checkbox" id="allowAI"> '+tr('允许平台将这条评论交给 DeepSeek 辅助审核（可选）','允許平台將此回覆交給 DeepSeek 輔助審核（可選）','Allow DeepSeek to help review this comment (optional)')+'</label>':''}</div>
  <div class="row draftActions"><button id="saveDraft" type="button">${tr('存草稿','存草稿','Save draft')}</button><button type="button" onclick="copyDraft()">${tr('复制草稿','複製草稿','Copy draft')}</button><button type="submit" class="primary">${tr('预览','預覽','Preview')}</button></div></form><div id="preview" hidden></div>`);
  const form=el('draft'),preview=el('preview');
+ if(!parent){
+  const toggle=document.createElement('button'),host=document.createElement('div');
+  toggle.id='privateAsk';toggle.type='button';toggle.textContent=tr('不公开，私下问小湾','不公開，私下問小灣','Ask privately instead');
+  toggle.onclick=()=>{
+   if(host.firstChild){host.replaceChildren();return}
+   privatePreview(host,el('subject').value.trim(),el('situation').value.trim());
+   host.scrollIntoView({block:'nearest'});
+  };
+  form.after(toggle,host);
+ }
  if(editing){
   for(const key of ['subject','situation','steps','outcome','material','price'])if(el(key))el(key).value=editing[key]??'';
   if(editing.material)el('attach').open=true;

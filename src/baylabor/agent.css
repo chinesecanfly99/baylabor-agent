@@ -12,6 +12,13 @@ body:not(.blank-case) #bayExample{display:none}
 #bayEditor input{max-width:100%}
 #bayEditor textarea{display:block;font:inherit;font-weight:400;width:100%;margin:4px 0 10px;border:1px solid var(--border);padding:9px;border-radius:12px;resize:vertical}
 #bayRead,.bayRun small{font-size:12px;color:var(--muted)}
+#bayVersions,.bayPair{border-top:1px solid var(--border);padding:10px 0}
+#bayVersions summary,.bayComparison summary{color:var(--link);cursor:pointer;font-weight:600}
+.bayComparison .bayPair{margin-top:10px;overflow-wrap:anywhere}
+.bayComparison .bayPair p{margin:6px 0;white-space:pre-wrap;font-weight:400}
+.bayComparison .bayPair p b{font-weight:500;color:var(--muted)}
+.bayRun .bayJump[data-bay$="Pay"]{min-height:40px;padding:6px 8px}
+@media(max-width:767px){.bayComparison .bayPair,#bayVersions{font-size:12px;line-height:1.65}}
 #panelChat .bayMessage{align-self:stretch;width:100%;max-width:none;min-width:0;background:white}
 #panelChat:has(.bayMessage) .chat-feed{max-height:61dvh;scrollbar-gutter:stable}
 .bayRun{font-size:15px;line-height:1.6;overflow-wrap:anywhere;white-space:normal}

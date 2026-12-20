@@ -140,6 +140,19 @@ function startMobile(){
  if('serviceWorker' in navigator&&window.isSecureContext){
   navigator.serviceWorker.register('/sw.js',{scope:'/',updateViaCache:'none'}).catch(()=>{});
  }
+ if(/^#bay-draft-[0-9a-f-]{36}$/.test(location.hash)&&window.BroadcastChannel){
+  const channel=new BroadcastChannel(location.hash.slice(1));
+  history.replaceState(null,'',location.pathname+location.search);
+  const timer=setTimeout(()=>channel.close(),20000);
+  channel.onmessage=e=>{
+   clearTimeout(timer);channel.close();
+   const text=e.data?.text,input=byId('chatInput');
+   if(typeof text!=='string'||text.length>1200||!text.trim()||input.value||activePractice()?.busy)return;
+   startChat();input.value=text;input.dispatchEvent(new Event('input',{bubbles:true}));
+   showToast(tr('已放入私密草稿，请核对工作地和内容后再发送。','已放入私人草稿，請核對工作地和內容再傳送。','Draft ready. Check your work region and text before sending.'));
+  };
+  channel.postMessage('ready');
+ }
  if(location.hash==='#contract')switchTab('paycheck');
  if(location.hash==='#verify'){switchTab('paycheck');openCross()}
  if(location.hash==='#paycheck')openPayRecords();

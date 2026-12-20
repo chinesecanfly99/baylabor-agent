@@ -33,6 +33,13 @@ python -m venv .venv
 - 「预览与编辑副本」可另存 Word 和 PDF。编辑内容不写回案卷。修改输入后重新执行可对比差额、待核项和检索结果变化。不会自动提交官方表格或发送邮件。
 - 「续办与加密存档」在浏览器内加密生成 .bay。换设备时在同工作地区的空白对话里用原口令打开。仅恢复手稿、月份、跟进备注、主题和目录，需重新核实。口令不上传，遗失无法恢复。打开的工作区和编辑副本只在本次页面保留，刷新前请下载。
 
+## 从对话到交付
+
+- 选深圳后试「10 月工资同口径应付 10000 元，已经给了 7000 元，帮我核差额并写催付函」。再补「2026年」。只对单月、币种与税费口径清楚的正差额提出带入建议，原文中的数字仍是用户陈述。确认带入后可编辑并执行计划。催付函是草稿，结果页可选日期导出日历，收到 HR 回信后可以对照。多月、币种冲突或口径不清需手动复核。取消本轮试算不会清除已经单独确认带入的工作区手稿。
+- 从「多份材料」把新版放到合同栏，展开「对比旧版合同」粘贴或上传旧版。内置 MCP 的 compare_employment_terms 比较脱敏文本，按段给出两边行号，截断时标明局限。旧版只供本次比较，不随签约状态保存。招聘页与 Offer 也可对照首条相关线索。脱敏文本不能用于确认公司工商登记。
+- 论坛发帖前，或从自己的帖子、草稿，可选择私下问小湾。预览并确认后只带入可编辑文字。浏览器需支持同源 BroadcastChannel 和新标签页，不发送附件、不自动发帖，也不自动咨询。
+- 进度和暂停操作只在当前页面有效。分步执行沿用对话规划和工作区的分工。明确的工资核算通过程序及本地工具处理，不消耗模型额度，也不会据此写入确认事实。复算失败可重试。关闭页面前请下载所需成果。
+
 ## 一分钟演示
 
 1. 连接模型后点「试试核对 14 薪」，检查输入后发送。也可以从「多份材料」提交同一工作的招聘页、Offer、HR 对话和合同。
@@ -79,6 +86,9 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pytest -q
 .\.venv\Scripts\python.exe -m pip install playwright
 .\.venv\Scripts\python.exe tests_v3\check_agent.py
+.\.venv\Scripts\python.exe tests_v3\check_desk.py
+.\.venv\Scripts\python.exe tests_v3\check_account_ui.py
+.\.venv\Scripts\python.exe tests_v3\check_work_orders.py
 .\.venv\Scripts\python.exe tests_v3\check_case_switching.py
 .\.venv\Scripts\python.exe tests_v3\check_voice_sessions.py
 .\.venv\Scripts\python.exe tests_v3\check_voice_pauses.py

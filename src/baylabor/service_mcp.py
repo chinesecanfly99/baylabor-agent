@@ -12,6 +12,7 @@ from mcp import Client
 from mcp.server.mcpserver import MCPServer
 
 from . import action_desk, desk_jobs, desk_research, public_search, worker_mcp
+from . import term_comparison
 from .service_reports import (
     Request,
     block,
@@ -26,6 +27,24 @@ from .service_reports import (
 
 server = MCPServer("BayLabor-Worker-Actions")
 _recent = {}
+
+
+@server.tool()
+def compare_employment_terms(task: term_comparison.Comparison) -> dict[str, Any]:
+    """Compare two supplied, redacted contract versions or a listing and an offer locally."""
+    return term_comparison.compare(task)
+
+
+async def compare_terms(task):
+    # Local bounded operation. A failed transport cannot be treated as "no changes".
+    try:
+        async with asyncio.timeout(3), Client(server) as client:
+            result = await client.call_tool("compare_employment_terms", {"task":task.model_dump()})
+            if result.is_error:
+                raise ValueError("comparison")
+            return term_comparison.verify(task,result.structured_content)
+    except (TimeoutError, OSError, ValueError, RuntimeError, TypeError, AttributeError, KeyError, ExceptionGroup):
+        return {"kind":task.kind, "failed":True, "changes":[]}
 
 
 async def new_companies():

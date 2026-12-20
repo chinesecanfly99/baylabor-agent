@@ -413,6 +413,20 @@ const studio=(()=>{
   sourceBrowser(tools,w,r,fields,names);
   wireResults(tools,w,r);
   correspondence(tools,w,review);
+  if(!review.correspondence&&r.reports.some(x=>x.title.includes('催付'))){
+   byId('pjPanelChecks').insertAdjacentHTML('beforeend',fold(t('收到回复后怎么跟进','Follow up with HR'),
+    '<small>'+t('自己选日期，下载后导入日历。提醒不含案情，不代表法定期限。','Choose a date and import the file. No case details or legal deadline.')+'</small>'+
+    '<label>'+t('提醒日期','Reminder date')+'<input type="date" id="pjFollowDate"></label><div class="deskRow">'+
+    button('pjFollowCalendar',t('下载日历','Save calendar'))+button('pjFollowReply',t('核对 HR 回信','Check HR reply'))+'</div>'));
+   byId('pjFollowCalendar').onclick=e=>{
+    const day=byId('pjFollowDate');
+    if(!day.value||!day.checkValidity()){day.focus();return tools.note(t('请先选日期。','Choose a date.'))}
+    connections.calendar(day.value,'hr',e.currentTarget);
+   };
+   byId('pjFollowReply').onclick=()=>{
+    byId('pjInputs').open=true;byId('pjIncoming').closest('details').open=true;byId('pjIncoming').focus();
+   };
+  }
   if(first){
    for(const opt of first.options){
     const b=document.createElement('button');b.dataset.answer=opt.key;
@@ -469,6 +483,11 @@ const studio=(()=>{
    w.dirty=true;
   }
   const changed=w.stamp!==revision(d);
+  // Keep a candidate separate from the worker's own entries until explicit acceptance.
+  const order=a?.wage_order,n=a?.state?.wage_note;
+  const candidate=order?.phase==='review'&&!order.closed&&!order.paused&&n?.same&&
+   n.dossier===d.dossier_id&&n.region===d.jurisdiction&&n.city===(d.city||'')&&
+   order.period===n.year+'-'+n.month?[order.period,n.due,n.paid].join(' '):'';
   const skill=a?.specialty;
   const selected=()=>w.topics.map(k=>fields[k]).join(' · ')||t('不检索','No source lookup');
   const intro=skill?(currentLang==='en'?skill.id:L(skill.title))+' · '+(({live:t('模型参与','AI assisted'),rules:t('基础模式','Rules'),mixed:t('混合模式','Mixed')})[a.mode]||t('备用模式','Fallback')):'';
@@ -477,6 +496,7 @@ const studio=(()=>{
    (w.restored?'<div class="pjRestore">'+box(t('已恢复本地草稿。请核实后再执行，未导入任何已确认事实。','Restored as an unverified draft. Review it before running.'))+'</div>':'')+
    (changed?box('<b>'+t('对话有新进展','New conversation details')+'</b><p>'+esc(recent.at(-1))+'</p><div class="deskRow">'+button('pjMerge',t('追加新消息','Append updates'))+button('pjKeep',t('保留手稿','Keep my notes'))+'</div>'):'')+
    '<div id="pjResults"></div><details id="pjInputs" open><summary>'+t('修改资料与计划','Edit inputs and plan')+'</summary><div id="pjPlan">'+
+   (candidate&&!changed&&w.decision!==revision(d)?box('<b>'+t('对话中的工资记录','Pay from this chat')+'</b><p>'+esc(candidate)+'</p><small>'+t('月份、同口径应付、已付。带入后仍可修改。','Month, due and paid on the same basis. Editable.')+'</small><div class="deskRow">'+button('pjAcceptPay',t('确认并带入','Use this row'))+button('pjSkipPay',t('手动填写','Enter manually'))+'</div>'):'')+
    textArea('pjGoal',t('这次想办成什么？','What do you need?'),w.goal,300,2)+
    fold(t('核对 HR 回信','Compare HR replies')+(w.incoming||w.prior?' · '+[w.incoming,w.prior].filter(Boolean).length:''),
     '<small>'+t('只贴正文并隐去个人信息。执行时交本站核对，不随加密存档保存。','Paste redacted body text only. Reviewed on this service when you run, excluded from backups.')+'</small>'+
@@ -559,6 +579,23 @@ const studio=(()=>{
    };
    byId('pjMerge').onclick=()=>confirmChanges(true);byId('pjKeep').onclick=()=>confirmChanges(false);
   }
+  if(byId('pjAcceptPay')){
+   const monthly=byId('pjMonths');
+   const choose=use=>{
+    if(use){
+     const lines=monthly.value.split('\n').filter(x=>x.trim());
+     if(lines.some(row=>row.trim().split(/[\s，,]+/)[0]===order.period)){
+      monthly.closest('details').open=true;monthly.focus();
+      return note(t('这个月已有记录。请核对原行，未覆盖。','This month already exists. Check the original row. Nothing overwritten.'));
+     }
+     monthly.value=[...lines,candidate].join('\n');
+     monthly.dispatchEvent(new Event('input',{bubbles:true}));
+    }
+    w.decision=revision(d);byId('pjAcceptPay').closest('.deskBox').remove();
+    monthly.closest('details').open=true;monthly.focus();
+   };
+   byId('pjAcceptPay').onclick=()=>choose(true);byId('pjSkipPay').onclick=()=>choose(false);
+  }
   byId('pjClearReply').onclick=()=>{
    w.incoming='';w.prior='';w.dirty=true;w.result=null;w.previous=null;w.edits={};select('project');
   };
@@ -572,6 +609,8 @@ const studio=(()=>{
    note('');invalid();outline();
   };
   run.onclick=async()=>{
+   if(byId('pjAcceptPay')){byId('pjAcceptPay').focus();return note(t('请先确认带入，或改为手动填写。','Review the suggested row or choose manual entry.'))}
+   if(candidate&&!w.months.trim()){byId('pjMonths').closest('details').open=true;byId('pjMonths').focus();return note(t('还没有工资记录，无法核算和生成催付函。','A pay row is required to calculate and prepare the letter.'))}
    if(!w.goal.trim()){byId('pjGoal').focus();return note(t('先写一个办事目标。','Enter your objective.'))}
    const payload={...region(d),lang:currentLang,goal:w.goal,facts:w.facts,topics:w.topics,online:checked('pjOnline')&&connections.mode()!=='off',wages:[],standard:!!w.standard};
    if(w.prior.trim()&&!w.incoming.trim()){byId('pjIncoming').closest('details').open=true;byId('pjIncoming').focus();return note(t('请填写本次回信，或清空前信。','Add a current reply or remove the previous one.'))}

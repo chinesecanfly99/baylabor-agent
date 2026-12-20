@@ -19,6 +19,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from . import agent_evidence as evidence
 from . import (
     action_desk,
+    wage_intake,
+    service_mcp,
+    term_comparison,
     specialties,
     desk_topics,
     professional,
@@ -471,6 +474,21 @@ class Mission:
         else:
             self.prepare_knowledge(previous)
         self.live_task=None
+        self.wage_plan = None
+        wage_prompt = self.local_response and self.local_response.get("status")=="need_more" and self.knowledge.get("topic")=="wages"
+        if not (self.hold or self.blocked or self.casual or (self.local_response and not wage_prompt)
+                or self.knowledge.get("reason") == "region" or req.resume_pending
+                or req.confirmed_overrides or req.withdraw_confirmations
+                or previous.get("pending_task") or previous.get("is_sample_demo")
+                or previous.get("region_review_hold") or previous.get("pending_wage")):
+            self.wage_plan = wage_intake.intake(req, self.msg, self.ctx)
+        self.ctx.wage_note = None
+        if self.wage_plan:
+            self.local_response = None
+            self.ctx.issue = self.ctx.issue_city = ""
+            self.kind = self.intent = "paycheck"
+            self.ctx.wage_note = self.wage_plan.get("note")
+            self.ctx.region = self.region
         self.can_lookup=not (self.blocked or self.hold or req.use_sample or previous.get("is_sample_demo") or req.business_date or self.casual or req.dossier_id.startswith("demo_"))
         if self.ctx.memory.turns:
             self.events.append({"tool": "recall", "status": "ok", "by": "guard"})
@@ -483,6 +501,12 @@ class Mission:
         ctx.common_pay = redact(ctx.common_pay, self.vault)
         ctx.pending_pay = redact(ctx.pending_pay, self.vault)
         ctx.docs = {k: redact(s, self.vault) for k, s in ctx.docs.items()}
+        self.prior_contract = redact(ctx.prior_contract, self.vault).strip()
+        ctx.prior_contract = ""
+        if self.file and not self.prior_contract and re.search(
+            r"新旧|新舊|两版|兩版|修订|修訂|改了|对比.*合同|比較.*合約|revis|versions?", self.msg, re.I
+        ):
+            self.prior_contract = ctx.docs.get("contract", "")
         if self.intent == "sign" or ctx.docs or (not self.issue_hint and evidence.LABEL.search(self.msg)):
             self.region = evidence.ingest(ctx, self.msg, self.file, self.req.file_name, self.vault)
             if self.req.jurisdiction != "UNSET":
@@ -496,7 +520,7 @@ class Mission:
             if any(len(s) > 12000 for s in ctx.docs.values()):
                 raise HTTPException(422, "source_too_long")
         if self.vault.injection_hits or any(
-            "[BLOCKED_INJECTION:" in x for x in [self.msg, self.file, *ctx.docs.values()]
+            "[BLOCKED_INJECTION:" in x for x in [self.msg, self.file, self.prior_contract, *ctx.docs.values()]
         ):
             self.events.append({"tool": "screen", "status": "blocked", "by": "guard"})
             self.online = False
@@ -713,6 +737,7 @@ class Mission:
             self.kind = "worker"
             self.record["missing"] = ["issue_detail"]
             self.ctx = self.req.agent.model_copy(deep=True)
+            self.ctx.wage_note = None
             self.ctx.issue = self.knowledge["topic"]
             self.ctx.issue_city = self.knowledge["city"]
             self.ctx.region = self.region
@@ -720,6 +745,7 @@ class Mission:
             self.result["tools_invoked"] = []
             return self.review()
         state = self.req.agent.model_dump()
+        state.pop("wage_note", None)
         if self.local_response.pop("followed_up", False):
             state.update(issue="", issue_city="")
         waiting = self.local_response["status"] == "need_region"
@@ -1405,6 +1431,20 @@ class Mission:
                 yield {"type": "step", "event": public_step(entry)}
 
         yield {"type": "start", "kind": self.kind}
+        if self.wage_plan:
+            yield {"type": "running", "event": {"tool":"paycheck","by":"rules"}}
+            order = await wage_intake.reconcile(self.wage_plan)
+            self.record["wage_order"] = order
+            self.record["missing"] = order["need"] or ["pay_" + order["phase"]]
+            status = {"retry":"failed","review":"ok"}.get(order["phase"],"need_more")
+            self.events.append({"tool":"paycheck","by":"rules","status":status})
+            self.events.append({"tool":"ask","by":"guard","status":"waiting"})
+            result = self.review()
+            await self.add_sources(result)
+            for frame in completed():
+                yield frame
+            yield {"type":"result","data":result}
+            return
         if self.local_response is not None:
             if self.intake_chat:
                 yield {"type":"planning","phase":"plan"}
@@ -1485,6 +1525,21 @@ class Mission:
             self.events.append({"tool": "planner", "status": "budget", "by": "guard"})
         for frame in completed():
             yield frame
+        if self.kind=="sign" and not (self.blocked or self.hold or self.region=="conflict"):
+            docs = self.ctx.docs
+            pair = None
+            if self.prior_contract and docs.get("contract","").strip():
+                pair = term_comparison.Comparison(kind="contract",before=self.prior_contract,after=docs["contract"])
+            elif docs.get("listing","").strip() and docs.get("offer","").strip():
+                pair = term_comparison.Comparison(kind="offer",before=docs["listing"],after=docs["offer"])
+            if pair:
+                yield {"type":"running","event":{"tool":"term_diff","by":"guard"}}
+                comparison = await service_mcp.compare_terms(pair)
+                self.record["term_diff"] = comparison
+                self.events.append({"tool":"term_diff","by":"guard",
+                    "status":"failed" if comparison.get("failed") else "partial" if comparison["partial"] else "ok"})
+            elif self.prior_contract or re.search(r"新旧合同|新舊合約|两版合同|兩版合約|contract versions", self.msg,re.I):
+                self.record["term_diff"] = {"kind":"contract","absent":True,"changes":[]}
         yield {"type": "running", "event": {"tool": "review", "by": "guard"}}
         result = self.review()
         await self.add_sources(result)
@@ -1506,9 +1561,11 @@ class Mission:
             prior_turns=self.req.agent.memory.turns,
             preference_records=len(self.req.agent.memory.skills),
             plans=self.accepted,
-            operations=sum(e["by"]!="guard" and e["tool"] not in ("ask","finish") for e in self.events),
+            operations=sum((e["by"]!="guard" or e["tool"]=="term_diff") and e["tool"] not in ("ask","finish") for e in self.events),
         )
         suggestion = None if self.outside else action_desk.recommend(self.msg, report, result, getattr(self,"proposed",None))
+        if report.get("wage_order"):
+            suggestion = {"key":"project","selected_by":"rules"}
         if suggestion:
             report["suggestion"] = suggestion
         if "regional_search" in result.get("tools_invoked",[]) and not self.req.business_date:
@@ -1525,7 +1582,17 @@ class Mission:
             if report["region"]==online["region"] and result.get("jurisdiction",report["region"])==report["region"] and (result.get("city") or self.req.city or "")==online["city"]:
                 report["online_sources"]=online
                 result.setdefault("tools_invoked",[]).append("live_public_sources")
-        lead=professional.opening(result,report,self.lang,self.msg)
+        lead=None if report.get("wage_order") else professional.opening(result,report,self.lang,self.msg)
+        joint = professional.joint_review(result,report,self.msg) if not (self.blocked or self.hold or self.req.business_date) else []
+        if joint:
+            report["joint_review"] = joint
+            report["research_topics"] = (["protected"] if "protected" in joint else []) + ["dismissal"]
+            report["research_topics"] = (report["research_topics"]+[k for k in joint if k!="protected"])[:3]
+            report["suggestion"] = {"key":"project","selected_by":"rules"}
+            lead = case_flow.wording(self.lang,
+                "先留好公司通知、送达时间和原话。下面几件事可以一起核对，不用等离职金额算完。公司给你的是协商方案，还是写明理由和日期的解除通知？",
+                "先保留公司通知、送達時間和原話。以下事項可同時核對。公司提供的是協商方案，還是列明理由和日期的解除通知？",
+                "Keep the notice and when you received it. Check the issues below together. Is this a proposal or a termination notice with reasons and dates?")
         if lead:
             report["opening"]={"language":self.lang,"text":lead}
         report["workflow"]["elapsed_ms"]=round(1000*(time.monotonic()-self.start))
@@ -1551,6 +1618,9 @@ class Mission:
         counts, _ = evidence.terms(self.ctx.docs)
         failed = any(x["status"] == "failed" for x in self.events)
         missing = list(self.questions())
+        diff = self.record.get("term_diff", {})
+        if diff.get("partial") or diff.get("absent"):
+            missing.append("compare_versions")
         self.record.pop("missing", None)
         if failed and "retry" not in missing:
             missing = [*missing, "retry"]

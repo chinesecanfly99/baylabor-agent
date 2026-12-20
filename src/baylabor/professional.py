@@ -211,6 +211,22 @@ def accepted(text, lang, vault):
     )
 
 
+def joint_review(result, report, message):
+    """Prioritise concurrent claims without turning a self-report into verified facts."""
+    if (report.get("region")!="PRC" or report.get("kind")!="departure" or report.get("simulation")
+            or result.get("is_sample_demo") or result.get("field_conflicts") or result.get("injection_blocked")
+            or result.get("status") not in {"ok","need_more"} or "blocked" in report["missing"]):
+        return []
+    topics=[]
+    if re.search(r"孕期|怀孕|懷孕|哺乳期|产假|產假|pregnan|breastfeed",message,re.I):
+        topics.append("protected")
+    if re.search(r"欠.{0,8}(?:薪|工[资資])|拖欠|欠薪|unpaid wages",message,re.I):
+        topics.append("wages")
+    if re.search(r"社保|社会保险|社會保險|social insurance",message,re.I):
+        topics.append("social")
+    return topics if len(topics)>1 or "protected" in topics else []
+
+
 def opening(result, report, lang, latest=""):
     """Concise conversation view. The full calculation remains available for audit."""
     if (

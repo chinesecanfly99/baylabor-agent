@@ -1,0 +1,198 @@
+"""Real browser/ASGI with synthetic worker input, local MCP and no outbound lookup."""
+
+import io
+import os
+import sys
+import tempfile
+from pathlib import Path
+from unittest.mock import patch
+from urllib.parse import urlsplit
+from zipfile import ZipFile
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+os.environ["PYTHON_DOTENV_DISABLED"] = "1"
+for key in list(os.environ):
+    if key.startswith("BAYLABOR_") or key.endswith("API_KEY"):
+        os.environ.pop(key)
+from docx import Document
+from fastapi.testclient import TestClient
+from playwright.sync_api import expect, sync_playwright
+
+from baylabor import live_lookup
+from baylabor.api import app
+
+
+def checks(api, browser, width):
+    errors = []
+    consultations = []
+    output = os.environ.get("ORDER_SHOTS")
+    p = browser.new_page(
+        viewport={"width": width, "height": 844 if width < 768 else 950},
+        has_touch=width < 768,
+        is_mobile=width < 768,
+        device_scale_factor=3 if width == 390 else 1,
+        locale="zh-CN",
+        service_workers="block",
+    )
+    p.on("pageerror", lambda ex: errors.append(str(ex)))
+    p.set_default_timeout(6500)
+
+    def route(handler):
+        req = handler.request
+        url = urlsplit(req.url)
+        if url.hostname != "test.invalid" or url.path == "/api/public/news":
+            return handler.abort()
+        if url.path.endswith("/consult"):
+            consultations.append(url.path)
+        headers = {
+            k: v for k, v in req.headers.items() if k in ("content-type", "accept")
+        }
+        res = api.request(
+            req.method,
+            url.path + ("?" + url.query if url.query else ""),
+            content=req.post_data_buffer,
+            headers=headers,
+        )
+        handler.fulfill(
+            status=res.status_code,
+            body=res.content,
+            content_type=res.headers.get("content-type", "application/json"),
+        )
+
+    p.context.route("**/*", route)
+
+    def shot(name):
+        p.wait_for_timeout(230)
+        assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+        if output:
+            p.screenshot(path=Path(output) / f"{width}-{name}.png")
+
+    def fresh():
+        p.goto("https://test.invalid/", wait_until="networkidle")
+        with p.expect_response("**/dossiers/region"):
+            if p.is_visible("#compactArea"):
+                p.select_option("#compactArea", "深圳")
+            else:
+                p.select_option("#regionSel", "PRC")
+        p.wait_for_timeout(250)
+
+    try:
+        fresh()
+        p.fill(
+            "#chatInput",
+            "我在深圳，10月工资同口径应付10000元，已经给了7000元，请算出差额，帮我写催付函并列出还缺的证据。",
+        )
+        p.click("#btnSend")
+        p.get_by_text("还需要你确认 年份").wait_for()
+        p.click("[data-bay=pausePay]")
+        p.click("[data-bay=resumePay]")
+        p.fill("#chatInput", "是2026年，口径一致。")
+        p.click("#btnSend")
+        p.get_by_text("已复算。确认月份", exact=False).wait_for()
+        shot("chat")
+        p.click("[data-suggest=project]")
+        p.wait_for_selector("#pjAcceptPay")
+        assert not p.input_value("#pjMonths")
+        shot("review")
+        p.click("#pjAcceptPay")
+        assert p.input_value("#pjMonths") == "2026-10 10000 7000"
+        p.click("#pjRun")
+        p.wait_for_selector("#pjZip")
+        shot("done")
+        with p.expect_download() as dl:
+            p.click("#pjZip")
+        with ZipFile(dl.value.path()) as z:
+            name = next(n for n in z.namelist() if "催付函" in n and n.endswith("docx"))
+            doc = Document(io.BytesIO(z.read(name)))
+            assert "3,000.00" in " ".join(x.text for x in doc.paragraphs)
+            assert z.testzip() is None
+        p.locator("details").filter(has=p.locator("#pjFollowDate")).locator(
+            "summary"
+        ).click()
+        p.fill("#pjFollowDate", "2027-01-08")
+        with p.expect_download() as cal:
+            p.click("#pjFollowCalendar")
+        raw = cal.value.path().read_text("utf8")
+        assert "20270108" in raw and "7000" not in raw and "十月" not in raw
+        p.click("#pjFollowReply")
+        p.wait_for_selector("#pjIncoming")
+        fresh()
+        p.click("#baySources")
+        p.fill("#bay-contract", "劳动合同\n工作地点深圳\n月薪12000元\n试用期一个月")
+        p.click("#bayVersions summary")
+        p.set_input_files(
+            "#bayPriorFile",
+            {
+                "name": "旧版.txt",
+                "mimeType": "text/plain",
+                "buffer": "劳动合同\n工作地点深圳\n月薪10000元\n试用期三个月".encode(),
+            },
+        )
+        expect(p.locator("#bay-prior")).to_have_value(
+            "劳动合同\n工作地点深圳\n月薪10000元\n试用期三个月"
+        )
+        p.click("#bayApply")
+        p.wait_for_selector(".bayComparison .bayPair")
+        assert "L3" in p.inner_text(".bayComparison")
+        p.locator(".bayComparison").scroll_into_view_if_needed()
+        shot("contracts")
+        with p.expect_download() as dl:
+            p.click("[data-bay=export]")
+        txt = dl.value.path().read_text("utf8")
+        assert all(x in txt for x in ("10000", "12000", "L3", "旧版", "新版"))
+        p.goto("https://test.invalid/community", wait_until="networkidle")
+        p.click("#ask")
+        p.fill("#subject", "测试工资")
+        p.fill("#situation", "虚构的工资问题")
+        p.click("#attach summary")
+        p.fill("#material", "绝不转移附件")
+        p.click("#attach summary")
+        p.click("#privateAsk")
+        preview = p.locator("label:has(+ #privateGo) textarea")
+        assert preview.input_value() == "测试工资\n虚构的工资问题"
+        preview.fill("本人确认带入的工资草稿")
+        p.locator("#privateGo").scroll_into_view_if_needed()
+        shot("forum")
+        count = len(consultations)
+        with p.context.expect_page(timeout=6000) as other:
+            p.click("#privateGo")
+        new = other.value
+        expect(new.locator("#chatInput")).to_have_value(
+            "本人确认带入的工资草稿", timeout=7000
+        )
+        assert "工资" not in new.url and "#bay-draft-" not in new.url
+        assert len(consultations) == count and new.locator(".msg-u").count() == 0
+        shot("forum-confirmed")
+        new.close()
+        assert not errors, errors
+        print(
+            "PASS",
+            width,
+            "forum consent, only editable draft, no attachment or automatic submission",
+        )
+        print(
+            "PASS",
+            width,
+            "wage follow-up, confirmation, ZIP letter, two contracts, TXT",
+        )
+    except Exception:
+        print("failure", width, errors, p.inner_text("body")[-475:])
+        if output:
+            p.screenshot(path=Path(output) / f"{width}-failed.png")
+        raise
+    finally:
+        p.close()
+
+
+if __name__ == "__main__":
+    with (
+        tempfile.TemporaryDirectory() as tmp,
+        patch.object(live_lookup, "select", return_value=None),
+        sync_playwright() as pw,
+    ):
+        os.environ["BAYLABOR_OPS_DB"] = tmp + "/test.sqlite3"
+        b = pw.chromium.launch(channel="msedge", headless=True)
+        for width in [390, 1440, 320]:
+            with TestClient(app) as api:
+                checks(api, b, width)
+        b.close()

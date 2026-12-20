@@ -236,7 +236,7 @@ from fastapi.exception_handlers import request_validation_exception_handler
 
 @app.exception_handler(RequestValidationError)
 async def private_validation_error(request: Request, exc: RequestValidationError):
-    if request.url.path.startswith(("/api/v3/worker/desk/", "/api/v2/mcp/")):
+    if request.url.path.startswith(("/api/v3/worker/desk/", "/api/v2/mcp/", "/api/v3/worker/consult")):
         return JSONResponse(status_code=422, content={"detail":"invalid_input"})
     return await request_validation_exception_handler(request, exc)
 
@@ -689,7 +689,7 @@ async def api_worker_evidence_upload(file: UploadFile = File(...)) -> dict[str, 
         pii_redacted_count=pii_cnt,
         status="EXTRACTED",
         latency_ms=ms,
-        masked_preview=f"upload={filename}, chars={len(extracted)}, pii_masked={pii_cnt}",
+        masked_preview=f"upload, chars={len(extracted)}, pii_masked={pii_cnt}",
         tenant_id="public_worker",
     )
     return {

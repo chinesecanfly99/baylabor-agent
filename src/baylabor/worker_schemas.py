@@ -63,10 +63,26 @@ class PaycheckEntryInput(AdviceOptions):
     use_sample: bool = False
 
 
+class WageNote(BaseModel):
+    """A worker's editable statement. Never an archived or confirmed amount."""
+    model_config = {"extra": "forbid"}
+    dossier: str = Field(min_length=1, max_length=80)
+    region: Literal["PRC", "HK"]
+    city: str = Field("", max_length=32)
+    year: str = Field("", pattern=r"^(?:20[0-9]{2})?$")
+    month: str = Field("", pattern=r"^(?:0[1-9]|1[0-2])?$")
+    due: str = Field("", pattern=r"^(?:[0-9]{1,7}(?:\.[0-9]{1,2})?)?$")
+    paid: str = Field("", pattern=r"^(?:[0-9]{1,7}(?:\.[0-9]{1,2})?)?$")
+    same: bool = Field(False, strict=True)
+
+
 class AgentContext(BaseModel):
     """Only the current conversation supplies resumable, untrusted evidence."""
     model_config = {"extra": "forbid"}
     kind: Kind = "auto"
+    wage_note: WageNote | None = None
+    # One-use comparison, excluded from the resumable state and all model payloads.
+    prior_contract: str = Field("", max_length=12000, exclude=True)
     objective: Objective = "review"
     issue: str = Field(default="", max_length=32, pattern=r"^[a-z_]*$")
     dialogue: list[Annotated[str,Field(max_length=520)]]=Field(default_factory=list,max_length=4)

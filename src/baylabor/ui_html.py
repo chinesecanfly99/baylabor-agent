@@ -1419,7 +1419,9 @@ async function sendWorkerConsult(opts){
       if(!d.draft.pendingFile&&fileAtSend)d.draft.pendingFile=fileAtSend;
     }
     if(o.agent&&o.agent!==d.mission){
-      d.mission=o.agent;
+      // A failed request must not persist the one-use previous contract.
+      const {prior_contract,...retriable}=o.agent;
+      d.mission=retriable;
       bayAgent.expireDrill(d);
       for(const m of d.messages)if(m.agent?.kind==="sign")m.stale=true;
     }

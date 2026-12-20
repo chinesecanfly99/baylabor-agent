@@ -40,7 +40,8 @@ const taskDesk=(()=>{
    reply:[t('对照 HR 最新回复，留好下一步记录。','Check the latest reply and record your next step.'),t('跟进回复','Check response')],
    mail:[t('已有沟通草稿，确认内容后再发。','Review the draft before sending.'),t('准备邮件','Prepare email')]
   };
-  const [title,label]=labels[key];
+  const [title,label]=a.wage_order?.phase==='review'
+    ?[t('核对工资并准备催付函','Review figures and prepare a letter'),t('查看计划','Review plan')]:labels[key];
   return '<div class="deskCard deskNext"><div><b>'+title+'</b>'+
     (key==='plan'&&todo.length?'<small>'+esc(todo[0].label+' · '+todo[0].proof)+'</small>':'')+
     '</div><button data-suggest="'+key+'" onclick="taskDesk.open(this.dataset.suggest)">'+'<span class="deskShort">'+label+'</span><span class="deskWide">'+t('打开右侧工作台','Open in workspace')+'</span> →</button></div>';
