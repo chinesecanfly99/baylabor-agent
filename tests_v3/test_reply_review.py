@@ -146,6 +146,54 @@ def test_claim_is_not_a_receipt(client):
     assert "3,000.00" in str(r["reports"])
 
 
+@pytest.mark.parametrize("has_case", [False, True])
+def test_region_switch_review_only_for_real_cases(client, has_case):
+    from uuid import uuid4
+
+    did = "reply_" + uuid4().hex
+    path = "/api/v3/worker/dossiers/region"
+    cn = {"dossier_id": did, "jurisdiction": "PRC", "city": "深圳"}
+    v = client.post(path, json=cn).json()["dossier"]["version"]
+    if has_case:
+        assert (
+            client.post(
+                "/api/v3/worker/consult",
+                json=cn
+                | {
+                    "message": "我在深圳工作三年，月薪一万，公司提出给三万让我离职，应该接受吗？"
+                },
+            ).status_code
+            == 200
+        )
+    for region in (
+        {"jurisdiction": "HK", "city": None},
+        cn,
+        {"jurisdiction": "HK", "city": None},
+    ):
+        case = client.post(path, json={"dossier_id": did} | region).json()["dossier"]
+        assert case["version"] > v
+        v = case["version"]
+        hk = region["jurisdiction"] == "HK"
+        req = {
+            "region": region["jurisdiction"],
+            "city": region["city"] or "",
+            "goal": "核对 HR 回信，准备下一步回复",
+            "replies": {
+                "latest": "請查看代通知金和遣散費明細。" if hk else "公司方案是2N。"
+            },
+            "dossier_id": did,
+            "version": v,
+        }
+        assert client.post(URL, json=req | {"version": v - 1}).status_code == 409
+        r = client.post(URL, json=req)
+        if has_case:
+            assert case["last_response_status"] == "invalidated_region_changed"
+            assert r.status_code == 409
+        else:
+            assert r.status_code == 200, r.text[:80]
+            assert ("hk_end" in str(r.json()["followup"])) == hk
+
+
 def test_region_guard(client):
     assert (
         client.post(

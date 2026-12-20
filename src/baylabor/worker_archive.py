@@ -322,6 +322,20 @@ def update_dossier_region(
             jurisdiction == "PRC" and old_c and norm_city and old_c != norm_city
         )
 
+        # A location-only change must bump the version, but there is no
+        # prior case to reverify. Check both stores before mutating either.
+        # Unknown fields or any non-idle state keep the normal review hold.
+        metadata = {
+            "jurisdiction", "city", "business_date", "policy_version",
+            "save_consent", "created_at_utc", "updated_at_utc", "version",
+        }
+        blank = _new_dossier(did)
+        empty_case = changed_region and all(
+            row.keys() == blank.keys()
+            and all(row[key] == blank[key] for key in blank.keys() - metadata)
+            for row in (sess, d)
+        )
+
         def _apply(target: dict[str, Any]) -> None:
             if business_date:
                 try:
@@ -339,6 +353,7 @@ def update_dossier_region(
 
             if changed_region:
                 target["version"] += 1
+            if changed_region and not empty_case:
                 target["invalidated_history"].append({
                     "at_utc": _now_iso(),
                     "reason": f"地区/城市由 {old_j}/{old_c or '-'} 变更为 {target['jurisdiction']}/{target['city'] or '-'}，旧测算、旧确认项已失效，原事实已移至待复核区，未经确认不得沿用至新地区金额。",
