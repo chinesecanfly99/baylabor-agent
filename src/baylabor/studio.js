@@ -120,7 +120,7 @@ const studio=(()=>{
  function checkpoint(tools,w,fields,recent){
   const {s,d,t,save,note,current,select}=tools;
   const password=byId('pjPass');
-  const snapshot=()=>({...region(d),goal:w.goal,facts:w.facts,months:w.months,topics:w.topics,rows:metadata(s.rows),notes:w.notes,reviewLog:readLog(w.reviewLog)});
+  const snapshot=()=>({...region(d),goal:w.goal,facts:w.facts,months:w.months,topics:w.topics,rows:metadata(s.rows),notes:w.notes,eventDate:w.eventDate||'',reviewLog:readLog(w.reviewLog)});
   byId('pjSave').onclick=async()=>{
    if(password.value.length<10)return note(t('请输入至少 10 位的独立口令。','Use a separate passphrase of at least 10 characters.'));
    const data=snapshot();
@@ -143,8 +143,10 @@ const studio=(()=>{
     const read=(v,max)=>{if(typeof v!=='string'||v.length>max)throw Error();return v};
     if(!Array.isArray(data.rows)||data.rows.length>50||!Array.isArray(data.topics)||data.topics.length>3||!data.topics.every(k=>typeof k==='string'&&Object.hasOwn(fields,k)))throw Error();
     const rows=data.rows.map(x=>({name:read(x.name,240),date:read(x.date,32),purpose:read(x.purpose,220),source:read(x.source,120),basis:t('仅目录','Index only'),excerpt:''}));
-    const state={goal:read(data.goal,300),facts:read(data.facts,2500),notes:read(data.notes,1500),months:read(data.months,2500),topics:data.topics,stamp:revision(d),reviewLog:readLog(data.reviewLog),restored:true};
-    if(w.reviewLog.length||recent.length||s.rows.length||s.form?.requests||s.inputs?.rows||w.goal||w.facts||w.months||w.notes||w.result||w.incoming||w.prior)return note(t('请新建空白对话再导入，避免覆盖或混合材料。','Use an empty new chat to avoid mixing files.'));
+    const eventDate=read(data.eventDate??'',10);
+    if(eventDate&&(!/^20\d\d-\d\d-\d\d$/.test(eventDate)||new Date(eventDate+'T00:00:00Z').toISOString().slice(0,10)!==eventDate))throw Error();
+    const state={eventDate,goal:read(data.goal,300),facts:read(data.facts,2500),notes:read(data.notes,1500),months:read(data.months,2500),topics:data.topics,stamp:revision(d),reviewLog:readLog(data.reviewLog),restored:true};
+    if(w.eventDate||w.reviewLog.length||recent.length||s.rows.length||s.form?.requests||s.inputs?.rows||w.goal||w.facts||w.months||w.notes||w.result||w.incoming||w.prior)return note(t('请新建空白对话再导入，避免覆盖或混合材料。','Use an empty new chat to avoid mixing files.'));
     s.rows=rows;s.work=state;select('project');
   }
   const topic=w.months?'pay':w.topics.includes('dismissal')||w.topics.includes('severance')?'exit':
@@ -444,13 +446,15 @@ const studio=(()=>{
   const docs='<div class="pjBar"><b>'+t('分别下载','Individual files')+'</b><small>'+r.files.length+t(' 个文件',' files')+'</small></div>'+
     '<div id="pjFiles" class="pjList"></div><div id="pjEdit"></div>'+
     fold(t('执行记录','Run history'),'<small>'+mode+' · '+r.elapsed_ms+' ms</small>'+trace.map(x=>'<p>'+esc(x.name)+' · '+esc(x.state)+' · '+x.ms+' ms</p>').join('')+button('pjTrace',t('导出匿名记录','Export timings')));
+  const policy=r.record?.policy;
+  const versionNote=policy?fold(esc(policy.label),policy.lines.map(x=>'<p>'+esc(x)+'</p>').join(''),['expired','unavailable'].includes(policy.state)):'';
   area.innerHTML=topResult(r,fields,months,t)+
     (r.missing?.length?'<p role="alert">'+t('以下格式未生成，已保留其他文件。','Missing exports. Other files are available.')+' '+esc(r.missing.join(' · '))+'</p>':'')+
     (review.ignored?'<p>'+t('有补充与当前资料不符，已撤下。','Unmatched answers removed.')+'</p>':'')+
     (proposal?'<div class="pjCompare"><small>'+t('自填方案试算 · CNY','Your scenarios · CNY')+'</small>'+proposal.sections.slice(0,3).map(x=>'<div><b>'+esc(x.heading)+'</b> '+esc(x.lines[0])+'</div>').join('')+'</div>':'')+
     sourceBanner(r,t,button)+
     bar+
-    panel(0,checks)+panel(1,sources||'<p class="pjEmpty">'+t('本次未选检索主题。展开下方的修改资料与计划即可选择。','No topics selected. Edit the plan below to choose sources.')+'</p>')+panel(2,docs);
+    panel(0,checks)+panel(1,versionNote+sources||'<p class="pjEmpty">'+t('本次未选检索主题。展开下方的修改资料与计划即可选择。','No topics selected. Edit the plan below to choose sources.')+'</p>')+panel(2,docs);
   sourceBrowser(tools,w,r,fields,names);
   wireResults(tools,w,r);
   correspondence(tools,w,review);
@@ -568,6 +572,7 @@ const studio=(()=>{
      '<small>'+t('只按填写的报价试算，不推算工龄或应得金额。三项都留空可跳过。','Optional pricing scenarios only. Leave all three inputs blank to skip.')+'</small><div class="pjTerms">'+
      [t('N 系数','N factor'),t('N 的月基数','Monthly base'),t('额外每月金额','Extra per month')].map((name,i)=>'<label>'+name+'<input id="pjTerm'+i+'" inputmode="decimal" autocomplete="off" maxlength="12" value="'+esc(w.terms[i])+'"></label>').join('')+'</div>',w.terms.some(Boolean)))+
    fold(t('调整核查主题','Choose research topics')+' · <span id="pjPicked">'+esc(selected())+'</span>',
+     '<label>'+t('事件日期 · 可选，用于核对版本','Event date · optional version check')+'<input type="date" min="2000-01-01" max="2099-12-31" id="pjEvent" value="'+esc(w.eventDate||'')+'"></label>'+
      '<small>'+t('最多三个，按工作地查询。','Up to three topics, scoped by workplace.')+'</small><div class="pjTopics">'+Object.entries(fields).map(([k,v])=>option('pj-'+k,v,w.topics.includes(k))).join('')+'</div>')+
    '<div id="pjAnswers"></div><div id="pjOutline"></div>'+
    (personalAI.connected()?option('pjAI',t('本次请已连接的模型安排核实顺序，只传地区、主题和问题类别','Let the connected model prioritize this run using only region, topics and issue types')):'')+
@@ -575,7 +580,7 @@ const studio=(()=>{
    '<small>'+t('执行时将所填内容交本站生成当前语言的草稿。不会发信、投递或提交申请。','Prepare drafts in the selected language on this service. Nothing is sent to employers or filed.')+'</small>'+
    '<div class="deskRow">'+button('pjRun',t('执行计划','Run plan'),true)+button('pjStop',t('停止','Stop'))+'</div></div></details>'+
    fold(t('续办与加密存档','Notes and encrypted backup'),textArea('pjNotes',t('下次跟进 · 仅本机','Next steps · device only'),w.notes,1500)+
-    '<small>'+t('保存目标、陈述、月份、主题、跟进笔记、证据目录及最近六次核对的日期和数量。原件、摘录、密钥、核算结论和申请表不随档保存。丢失口令无法找回。','Includes goal, account, monthly inputs, topics, notes, index and up to six check dates and counts. No attachments, excerpts, keys, results or forms. Passphrase cannot be recovered.')+'</small>'+
+    '<small>'+t('保存目标、陈述、月份、主题、事件日期、跟进笔记、证据目录及最近六次核对的日期和数量。原件、摘录、密钥、核算结论和申请表不随档保存。丢失口令无法找回。','Includes goal, account, monthly inputs, topics, event date, notes, index and up to six check dates and counts. No attachments, excerpts, keys, results or forms. Passphrase cannot be recovered.')+'</small>'+
     '<label>'+t('存档口令 · 至少 10 位','Passphrase · 10+ characters')+'<input type="password" id="pjPass" autocomplete="new-password" maxlength="160"></label><div class="deskRow">'+button('pjSave',t('加密下载','Encrypt and save'))+
     '<label class="deskPick">'+t('打开存档','Open backup')+'<input type="file" accept=".bay" id="pjLoad"></label></div><div id="vault" class="deskBox"></div>');
   if(!changed && w.result && !w.dirty && w.fingerprint===stamp(d,s)){
@@ -655,7 +660,7 @@ const studio=(()=>{
    const next=Object.keys(fields).filter(k=>checked('pj-'+k));
    if(next.length>3){e.target.checked=false;return note(t('一次最多核查三个主题。','Choose up to three topics.'))}
    if(!hk)w.terms=w.terms.map((_,i)=>byId('pjTerm'+i).value.trim());
-   Object.assign(w,{incoming:byId('pjIncoming').value,prior:byId('pjPrior').value,goal:byId('pjGoal').value,facts:byId('pjFacts').value,months:byId('pjMonths').value,standard:checked('pjStd'),topics:next});
+   Object.assign(w,{eventDate:byId('pjEvent').value,incoming:byId('pjIncoming').value,prior:byId('pjPrior').value,goal:byId('pjGoal').value,facts:byId('pjFacts').value,months:byId('pjMonths').value,standard:checked('pjStd'),topics:next});
    note('');invalid();outline();
   };
   run.onclick=async()=>{
@@ -663,6 +668,10 @@ const studio=(()=>{
    if(candidate&&!w.months.trim()){byId('pjMonths').closest('details').open=true;byId('pjMonths').focus();return note(t('还没有工资记录，无法核算和生成催付函。','A pay row is required to calculate and prepare the letter.'))}
    if(!w.goal.trim()){byId('pjGoal').focus();return note(t('先写一个办事目标。','Enter your objective.'))}
    const payload={...region(d),lang:currentLang,goal:w.goal,facts:w.facts,topics:w.topics,online:checked('pjOnline')&&connections.mode()!=='off',wages:[],standard:!!w.standard};
+   if(w.topics.length){
+    if(!byId('pjEvent').validity.valid){byId('pjEvent').closest('details').open=true;return byId('pjEvent').reportValidity()}
+    if(w.eventDate)payload.event_date=w.eventDate;
+   }
    if(w.prior.trim()&&!w.incoming.trim()){byId('pjIncoming').closest('details').open=true;byId('pjIncoming').focus();return note(t('请填写本次回信，或清空前信。','Add a current reply or remove the previous one.'))}
    if(w.incoming.trim())payload.replies={latest:w.incoming.trim(),previous:w.prior.trim()};
    payload.answers=w.answers.map(({id,choice})=>({id,choice}));

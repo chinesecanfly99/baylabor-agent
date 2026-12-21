@@ -3,6 +3,7 @@
 import asyncio
 import re
 import time
+from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal
 from urllib.parse import urlsplit
@@ -31,6 +32,7 @@ class Project(worker_mcp.Area):
     use_live_llm: bool = Field(default=False, strict=True)
     goal: str = Field(min_length=1, max_length=300)
     topics: list[str] = Field(default_factory=list, max_length=3)
+    event_date: str = Field(default="", pattern=r"^(?:20\d\d-\d\d-\d\d)?$")
     online: bool = False
     facts: str = Field(default="", max_length=2500)
     dossier_id: str = Field(default="", max_length=80)
@@ -54,6 +56,8 @@ class Project(worker_mcp.Area):
             or (self.region == "HK" and self.city)
         ):
             raise ValueError("scope")
+        if self.event_date:
+            date.fromisoformat(self.event_date)
         self.task()
         return self
 
@@ -66,6 +70,7 @@ class Project(worker_mcp.Area):
                     "goal",
                     "facts",
                     "online",
+                    "event_date",
                     "topics",
                     "replies",
                     "proposal",

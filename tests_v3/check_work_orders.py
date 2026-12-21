@@ -168,6 +168,9 @@ def checks(api, browser, width):
         p.click("#bayDesk")
         p.wait_for_selector("#pjPass", state="attached")
         p.fill("#pjGoal", "核对两个月的工资差额")
+        p.locator("#pjEvent").evaluate("e=>e.closest('details').open=true")
+        p.fill("#pjEvent", "2025-10-12")
+        p.check("#pj-wages")
         p.locator("#pjMonths").evaluate("e=>e.closest('details').open=true")
         p.fill("#pjMonths", "2026-10 18000.25 15000\n2026-11 20000 22500.05")
         p.click("#pjRun")
@@ -176,6 +179,13 @@ def checks(api, browser, width):
         expect(p.locator(".pjTrail")).to_contain_text("工资月 2")
         p.locator(".pjTrail").scroll_into_view_if_needed()
         shot("trail")
+        p.click("#pjTabRefs")
+        expect(p.locator("#pjPanelRefs")).to_contain_text("事件早于")
+        p.locator("#pjPanelRefs details summary").first.click()
+        expect(p.locator("#pjPanelRefs")).to_contain_text("2025-10-12")
+        p.locator("#pjPanelRefs details").first.scroll_into_view_if_needed()
+        shot("policy")
+        p.click("#pjTabChecks")
         p.locator("details").filter(has=p.locator("#pjPass")).locator(
             "summary"
         ).first.click()
@@ -206,6 +216,7 @@ def checks(api, browser, width):
             "summary"
         ).first.click()
         expect(p.locator(".pjRestore")).to_contain_text("工资月 2")
+        expect(p.locator("#pjEvent")).to_have_value("2025-10-12")
         p.locator("#pjMonths").evaluate("e=>e.closest('details').open=true")
         p.fill("#pjMonths", "2026-10 18000.25 15000")
         with p.expect_request("**/desk/project") as submitted:

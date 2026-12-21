@@ -7,6 +7,7 @@ The caller has finished all MCP calls and localisation before attaching this.
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 
+from . import policy_review
 from .pay_mentions import pay_mentions, pay_period
 
 LIMIT = 120
@@ -170,6 +171,14 @@ def attach(p, result):
         "flags": dict(counts),
     }
     doc = result["reports"][0]
+    if p.topics:
+        policy = policy_review.check(
+            p, result["branches"], datetime.fromisoformat(record["at"]).date()
+        )
+        record["policy"] = policy
+        doc["sections"].append({"heading": policy["label"], "lines": policy["lines"]})
+        if action == "sources":
+            record["next"] = policy["label"]
     lines = [
         record["next"],
         tr(
