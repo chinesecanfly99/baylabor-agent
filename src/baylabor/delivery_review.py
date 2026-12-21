@@ -1,5 +1,6 @@
 """End-of-run checks. Never use model text or other documents as pay inputs."""
 
+from datetime import date
 from decimal import Decimal
 
 from .tool_locale import text
@@ -47,6 +48,26 @@ def compare_months(doc, months, currency, table):
             ]
         if period != source.period or lines != expected:
             raise ValueError("document mismatch")
+
+
+def check_evidence(q, reports):
+    """Match every index entry once. Missing or reordered originals cannot be certified."""
+    if q.kind not in ("bundle", "timeline") or not q.evidence:
+        return
+    sheets = [r["sheets"]["证据时间线"] for r in reports if "证据时间线" in r["sheets"]]
+    if len(sheets) != 1 or len(sheets[0]) != len(q.evidence) + 1:
+        raise ValueError("timeline incomplete")
+    expected = []
+    for i, item in enumerate(q.evidence, 1):
+        try:
+            day = date.fromisoformat(item.date).isoformat()
+        except ValueError:
+            day = "待核"
+        expected.append([i, day, item.name, item.source, item.purpose, item.basis])
+    if sheets[0][1:] != sorted(
+        expected, key=lambda x: x[1] if x[1] != "待核" else "9999"
+    ):
+        raise ValueError("timeline mismatch")
 
 
 def expected_names(q, reports):

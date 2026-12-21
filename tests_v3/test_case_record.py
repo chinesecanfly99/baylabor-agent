@@ -52,6 +52,9 @@ def test_project_trail_is_private_and_localized(lang, heading):
         res = c.post("/api/v3/worker/desk/project", json=payload(lang))
         assert res.status_code == 200
         data = res.json()
+    assert data["metrics"]["planner"] == "rules"
+    assert data["metrics"]["fallbacks"] == 0
+    assert "private.txt" not in str(data["metrics"])
     record = data["record"]
     assert record["action"] == "clarify" and record["pending"] >= 1
     assert record["flags"] == {"same": 1, "different": 2}
@@ -116,3 +119,30 @@ def test_cap_and_count():
     obj["evidence"] = [evidence("实发 HKD 14000\n" * 30) for _ in range(5)]
     entries, counts = trace(Project(**obj))
     assert len(entries) == 120 and counts["unclear"] == 150
+
+
+@pytest.mark.parametrize("tamper", ["date", "missing", "swap", "duplicate"])
+def test_wrong_timeline_stops_delivery(tamper, monkeypatch):
+    from baylabor import service_mcp
+
+    original = service_mcp.run
+
+    async def broken(q, case):
+        docs, steps = await original(q, case)
+        sheet = next(
+            r["sheets"]["证据时间线"] for r in docs if "证据时间线" in r["sheets"]
+        )
+        if tamper == "missing":
+            sheet.pop()
+        elif tamper == "date":
+            sheet[1][1] = "2025-09-10"
+        elif tamper == "swap":
+            sheet[1], sheet[2] = sheet[2], sheet[1]
+        else:
+            sheet[2] = sheet[1]
+        return docs, steps
+
+    monkeypatch.setattr(service_mcp, "run", broken)
+    with TestClient(app) as c:
+        result = c.post("/api/v3/worker/desk/project", json=payload())
+        assert result.status_code == 503 and "zip" not in result.json()

@@ -55,6 +55,7 @@ const continuity=(()=>{
     const v=await api({op:'brief',area});
     body.replaceChildren(el('small',t('北京时间每天 09:00 查公开标题，仅作线索。最近成功读取','Daily 09:00 UTC+8. Headlines only. Last read')+' · '+(v.checked?new Date(v.checked).toLocaleString():'—')));
     if(v.state!=='fresh'||v.batch!==today())body.append(el('small',t('本次未取得新快照。以下可能为旧记录。','Latest snapshot unavailable. Entries may be old.')));
+    if(v.items?.[0]?.date)body.append(el('small',t('本批匹配标题中最近的发布日期','Most recent matched headline')+' · '+v.items[0].date));
     refs(body,area,v.items,v.changed);
    }catch{body.textContent=t('读取失败，可重新展开。','Reopen to retry.')}
   };

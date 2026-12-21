@@ -497,7 +497,7 @@ const studio=(()=>{
   }
   r.gaps.forEach((_,i)=>byId('pjCheck'+i).onchange=e=>{w.done=w.done.filter(j=>j!==i);if(e.target.checked)w.done.push(i);byId('pjTabChecks').querySelector('span').textContent=w.done.length+'/'+r.gaps.length});
   byId('pjZip').onclick=()=>save(new Blob([unpack(r.zip)],{type:'application/zip'}),'BayLabor-work.zip');
-  byId('pjTrace').onclick=()=>save(new Blob([JSON.stringify({schema:1,mode:r.mode,elapsed_ms:r.elapsed_ms,steps:trace})],{type:'application/json'}),'BayLabor-timings.json');
+  byId('pjTrace').onclick=()=>save(new Blob([JSON.stringify({schema:2,mode:r.mode,elapsed_ms:r.elapsed_ms,steps:trace,metrics:r.metrics})],{type:'application/json'}),'BayLabor-timings.json');
   byId('pjNext').onclick=()=>select((r.needs_evidence??r.gaps.some(x=>/目录|材料|原件|日期与|不同记录/.test(x)))?'files':r.branches.some(x=>x.failed||!['multi','match'].includes(x.state))?'research':r.reports.some(x=>x.payment_letter||x.title.includes('催付'))?'letter':'reply');
   if(!first&&r.branches.some(x=>x.failed||!['multi','match'].includes(x.state)||x.audit?.level==='example')){
    byId('pjNext').onclick=()=>{
@@ -514,6 +514,22 @@ const studio=(()=>{
    if(w.prior&&!confirm(t('把本次回信移到前信栏，替换更早一封？','Move the latest reply to the previous field, replacing the older one?')))return;
    w.prior=w.incoming;w.incoming='';w.dirty=true;select('project');byId('pjIncoming').focus();
   };
+  const action=r.record?.action;
+  function revisit(id){
+   byId('pjInputs').open=true;
+   const input=byId(id);input.closest('details').open=true;input.focus();
+  }
+  if(!first&&!review.correspondence){
+   if(action==='settlement')byId('pjNext').onclick=()=>revisit('pjMonths');
+   if(action==='evidence')byId('pjNext').onclick=()=>{
+    if(!r.record.entries.length)return select('files');
+    byId('pjTabChecks').click();
+    const trail=area.querySelector('.pjTrail details');
+    trail.open=true;trail.querySelector('summary').focus();
+   };
+   if(action==='sources'&&r.record.policy?.state==='missing')byId('pjNext').onclick=()=>revisit('pjEvent');
+  }
+  if(action==='retry')byId('pjNext').onclick=()=>revisit('pjRun');
   fileGroups(r,save,t);
   editor(tools,byId('pjEdit'),r.reports,w.edits);
  }

@@ -16,10 +16,10 @@ from . import (
     desk_research,
     public_search,
     service_files,
-    tool_locale,
     service_mcp,
     source_audit,
     studio,
+    tool_locale,
     worker_mcp,
 )
 from .service_reports import Request
@@ -118,6 +118,7 @@ async def run(q: Request):
         async with asyncio.timeout(17):
             reports, log = await service_mcp.run(q, case)
             delivery_review.check_pay(q, reports, studio.math_review)
+            delivery_review.check_evidence(q, reports)
             tool_locale.present(q, reports)
             files = await asyncio.to_thread(service_files.make_files, q, reports, case)
             delivery = delivery_review.inventory(q, reports, files)
@@ -126,7 +127,13 @@ async def run(q: Request):
         raise HTTPException(503, "retry") from None
     if case:
         snapshot(q)
-    return {"reports": reports, "steps": log, "files": files, "zip": bundle, "delivery": delivery}
+    return {
+        "reports": reports,
+        "steps": log,
+        "files": files,
+        "zip": bundle,
+        "delivery": delivery,
+    }
 
 
 @router.post("/project")
@@ -144,17 +151,33 @@ async def project(p: studio.Project):
     try:
         async with asyncio.timeout(19):
             result = await studio.execute(p, task, case)
+            delivery_review.check_evidence(task, result["reports"])
             tool_locale.present(task, result["reports"], result)
-            result['record'] = case_record.attach(p, result)
+            result["record"] = case_record.attach(p, result)
+            prepared = time.monotonic()
             missing = []
             files = await asyncio.to_thread(
                 service_files.make_files, task, result["reports"], case, missing=missing
             )
             result["missing"] = missing
             if missing:
-                case_record.mark_partial(p,result)
-            result["delivery"] = delivery_review.inventory(task, result["reports"], files, missing)
+                case_record.mark_partial(p, result)
+            result["delivery"] = delivery_review.inventory(
+                task, result["reports"], files, missing
+            )
             bundle = await asyncio.to_thread(service_files.archive, files)
+            result["metrics"] = {
+                "prepare_ms": round((prepared - started) * 1000),
+                "export_ms": studio.elapsed(prepared),
+                "planner": result["followup"]["planner"],
+                "fallbacks": sum(x["state"] == "fallback" for x in result["steps"]),
+                "open_questions": result["record"]["pending"],
+                "failed_steps": sum(x["state"] == "failed" for x in result["steps"]),
+                "incomplete_sources": sum(
+                    bool(x["failed"]) for x in result["branches"]
+                ),
+                "files": result["delivery"]["state"],
+            }
     except (
         TimeoutError,
         ValueError,

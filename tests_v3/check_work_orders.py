@@ -179,6 +179,8 @@ def checks(api, browser, width):
         expect(p.locator(".pjTrail")).to_contain_text("工资月 2")
         p.locator(".pjTrail").scroll_into_view_if_needed()
         shot("trail")
+        p.click("#pjNext")
+        expect(p.locator("#pjMonths")).to_be_focused()
         p.click("#pjTabRefs")
         expect(p.locator("#pjPanelRefs")).to_contain_text("事件早于")
         p.locator("#pjPanelRefs details summary").first.click()
