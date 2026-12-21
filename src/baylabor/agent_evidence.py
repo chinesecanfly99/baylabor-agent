@@ -292,7 +292,12 @@ def inspect(ctx, region, tool):
     if refs and (tool != "clauses" or len(docs) == 1):
         distinct = {v for values in counts.values() for v in values}
         qualifiers = pay_conditions(docs)
-        if qualifiers or len(distinct) > 1 or not any(r["topic"] == "bonus" for r in rows):
+        if (
+            qualifiers
+            or len(distinct) > 1
+            or not any(r["topic"] == "bonus" for r in rows)
+            or any(r["topic"] == "bonus" and r["state"] == "absent" for r in rows)
+        ):
             ambiguous = bool(qualifiers) or any(len(v) > 1 for v in counts.values())
             for q in qualifiers:
                 if not any(

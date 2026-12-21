@@ -466,7 +466,7 @@ const taskDesk=(()=>{
    finally{
     s.rows.sort((a,b)=>(a.date||'~').localeCompare(b.date||'~')||a.name.localeCompare(b.name));
     s.indexing=false;pick.value='';
-    s.notice=[t('已整理 '+s.rows.length+' 份',s.rows.length+' indexed'),dup&&t('重复 '+dup,dup+' duplicates'),skipped&&t('跳过 '+skipped,skipped+' skipped'),unread&&t('提取失败 '+unread,unread+' unreadable')].filter(Boolean).join(' · ');
+    s.notice=[t('已整理 '+s.rows.length+' 份',s.rows.length+' indexed'),dup&&t('重复 '+dup,dup+(dup===1?' duplicate':' duplicates')),skipped&&t('跳过 '+skipped,skipped+' skipped'),unread&&t('提取失败 '+unread,unread+' unreadable')].filter(Boolean).join(' · ');
     if(current())render();else if(ctx===s&&active==='files'&&modal.open)select('files');
    }
   };
@@ -477,7 +477,7 @@ const taskDesk=(()=>{
    const when=live.at?.slice(0,16).replace('T',' ')+' UTC+8';
    const headline=({matched:t('官方正文命中','Official text matched'),titles:t('仅找到标题线索','Headlines only'),empty:t('暂未找到匹配原文','No matching text'),busy:t('联网查询繁忙','Lookup busy')})[live.state]||t('联网未完成','Online check incomplete');
    const status=live.engine!=='off'?' · Exa '+(live.engine==='ok'?t('已查询','queried'):t('不可用','unavailable')):'';
-   return '<details class="deskSources"><summary>'+headline+' · '+esc(live.city||live.region)+' · '+esc(live.label)+'</summary>'+
+   return '<details class="deskSources"><summary>'+headline+' · '+esc(t(live.city||live.region,({深圳:'Shenzhen',广州:'Guangzhou',北京:'Beijing',上海:'Shanghai',杭州:'Hangzhou'})[live.city]||live.region))+' · '+esc(studio.items(live.region==='HK',t)[live.topic]||t(live.label,live.topic||'Sources'))+'</summary>'+
     '<small>'+esc(when)+(live.cached?t(' · 近期缓存',' · Cached'):'')+status+'</small>'+
     (live.failed?'<small>'+t('部分来源未能读取','Some sources could not be read')+' · '+live.failed+'</small>':'')+
     live.items.map(x=>'<p>'+link(x.url,x.title)+'<small>'+(x.state==='match'?t('原文核对','Text checked')+' '+esc(x.at?.replace('T',' ')||''):t('仅标题','Title only')+(x.kind==='exa'?' · Exa':'')+' '+esc(x.publication||''))+'</small>'+(x.excerpt?'<span>'+esc(x.excerpt)+'…</span>':'')+'</p>').join('')+

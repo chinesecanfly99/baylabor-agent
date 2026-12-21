@@ -290,6 +290,7 @@ def prepare_consultation(task: Request) -> dict[str, Any]:
 def payment_letter(task: Request) -> dict[str, Any]:
     """Draft a reconciliation request. Do not assert unverified liability or a deadline."""
     out = report("工资核对与催付函", "致 " + (task.employer or "【填写单位全称】"))
+    out["payment_letter"] = True
     block(
         out,
         "核对事项",

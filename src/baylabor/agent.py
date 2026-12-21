@@ -364,6 +364,21 @@ def draft_question(rows, topic, short):
         "麻煩寫入合約或附件，謝謝！",
         " Please include this in the contract or an annex. Thank you.",
     )
+    # A monthly breakdown does not resolve an annual pay promise.
+    if chosen["topic"] == "salary" and not short:
+        extra = {
+            ref["months"] for row in rows
+            if row["topic"] == "bonus" and row.get("state") == "absent"
+            for ref in row["refs"] if "months" in ref and ref["months"] > 12
+        }
+        if len(extra) == 1:
+            months = extra.pop()
+            annual = (
+                f"另请确认材料中提到的 {months} 薪是否固定，未满一年如何折算？",
+                f"另請確認資料提到的 {months} 薪是否固定，未滿一年如何按比例計算？",
+                f" Are the {months} months of pay guaranteed, and how is a partial year treated?",
+            )
+            asks = tuple(a + b for a, b in zip(asks, annual))
     return {
         lang: intro[i] + lead[i] + asks[i] + ("" if short else end[i])
         for i, lang in enumerate(("zh-CN", "zh-HK", "en"))

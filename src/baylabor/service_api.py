@@ -4,6 +4,7 @@ import asyncio
 import base64
 import os
 import time
+from typing import Literal
 
 import httpx
 from fastapi import APIRouter, HTTPException
@@ -13,6 +14,7 @@ from . import (
     desk_research,
     public_search,
     service_files,
+    tool_locale,
     service_mcp,
     source_audit,
     studio,
@@ -113,6 +115,7 @@ async def run(q: Request):
     try:
         async with asyncio.timeout(17):
             reports, log = await service_mcp.run(q, case)
+            tool_locale.present(q, reports)
             files = await asyncio.to_thread(service_files.make_files, q, reports, case)
             bundle = await asyncio.to_thread(service_files.archive, files)
     except (TimeoutError, ValueError, RuntimeError, KeyError, TypeError):
@@ -137,6 +140,7 @@ async def project(p: studio.Project):
     try:
         async with asyncio.timeout(19):
             result = await studio.execute(p, task, case)
+            tool_locale.present(task, result["reports"], result)
             missing = []
             files = await asyncio.to_thread(
                 service_files.make_files, task, result["reports"], case, missing=missing
@@ -174,7 +178,9 @@ async def edition(p: studio.Edition):
         lines = list(
             service_files.contents(
                 report,
-                "BayLabor   /   " + (p.city or p.region) + "   /   编辑副本 · 请复核",
+                "BayLabor   /   "
+                + tool_locale.text(p.lang, p.city or p.region)
+                + tool_locale.text(p.lang, "   /   编辑副本 · 请复核"),
             )
         )
         return {
@@ -224,6 +230,7 @@ async def docling(raw):
 
 
 class SourceRecheck(worker_mcp.Lookup):
+    lang: Literal["zh-CN", "zh-HK", "en"] = "zh-CN"
     ids: list[str] = Field(min_length=1, max_length=5)
 
 
@@ -283,19 +290,33 @@ async def recheck(scope: SourceRecheck):
         }
 
     rows = await asyncio.gather(*(read(code) for code in scope.ids))
+    for row in rows:
+        row["title"] = tool_locale.text(scope.lang, row["title"])
     lines = [
-        (0, "BayLabor   /   " + (scope.city or scope.region)),
-        (1, label + " · 法规与指引补查单"),
+        (
+            0,
+            "BayLabor   /   "
+            + tool_locale.text(scope.lang, scope.city or scope.region),
+        ),
+        (1, tool_locale.text(scope.lang, label + " · 法规与指引补查单")),
         (
             2,
-            "仅列本次重读结果。原始文件包保留首次核查记录。关键词命中仍须核对适用范围与生效日期。",
+            tool_locale.text(
+                scope.lang,
+                "仅列本次重读结果。原始文件包保留首次核查记录。关键词命中仍须核对适用范围与生效日期。",
+            ),
         ),
     ]
     for row in rows:
         lines.extend(
             [
                 (3, row["title"]),
-                (2, source_audit.STATES[row["state"]] + " · " + row["at"]),
+                (
+                    2,
+                    tool_locale.text(scope.lang, source_audit.STATES[row["state"]])
+                    + " · "
+                    + row["at"],
+                ),
                 (2, row["excerpt"]),
                 (2, row["url"]),
             ]

@@ -8,7 +8,7 @@ const studio=(()=>{
  const textArea=(id,label,value,max,rows=3)=>'<label>'+label+'<textarea id="'+id+'" maxlength="'+max+'" rows="'+rows+'" autocomplete="off">'+esc(value||'')+'</textarea></label>';
  const region=d=>({region:d.jurisdiction,city:d.city||''});
  const revision=d=>[d.jurisdiction,d.city,d.dossierVersion,d.messages.length].join(':');
- const stamp=(d,s)=>JSON.stringify([revision(d),s.rows.map(x=>[x.name,x.source,x.date,x.purpose,x.excerpt]),s.form?.requests,s.form?.narrative]);
+ const stamp=(d,s)=>JSON.stringify([currentLang,revision(d),s.rows.map(x=>[x.name,x.source,x.date,x.purpose,x.excerpt]),s.form?.requests,s.form?.narrative]);
  const post=async(path,payload,signal)=>{
   const res=await workerFetch(endpoint+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal});
   if(!res.ok)throw new Error(String(res.status));return res.json();
@@ -33,8 +33,8 @@ const studio=(()=>{
   const {d,s,t,note,current,button,save}=tools;
   const version=revision(d);
   const list=reports.map(r=>({title:r.title,body:paragraphs(r)}));
-  for(const r of reports.filter(r=>r.title.includes('简历'))){
-   r.sections.filter((_,i)=>i%2===0).forEach(x=>list.push({title:'简历 · '+x.heading,body:['【姓名】    【电话】    【邮箱】',x.heading,...x.lines].join('\n\n')}));
+  for(const r of reports.filter(r=>r.resume||r.title.includes('简历'))){
+   r.sections.filter((_,i)=>i%2===0).forEach(x=>list.push({title:t('简历','CV')+' · '+x.heading,body:[t('【姓名】    【电话】    【邮箱】','[Name]    [Phone]    [Email]'),x.heading,...x.lines].join('\n\n')}));
   }
   const section=document.createElement('div');area.append(section);
   section.innerHTML=fold(t('预览与编辑副本','Preview and edit a copy'),
@@ -65,7 +65,7 @@ const studio=(()=>{
     if(!title.trim()||!body.trim()||body.length>15000||title.length>100)return note(t('请核对标题与正文长度。','Check the title and text length.'));
     b.disabled=true;
     try{
-     const out=await post('edition',{...region(d),title,content:body},AbortSignal.timeout(15000));
+     const out=await post('edition',{...region(d),lang:currentLang,title,content:body},AbortSignal.timeout(15000));
      if(current()&&section.isConnected&&version===revision(d))save(new Blob([unpack(out[format])]),'BayLabor-edit.'+format);
     }catch{note(t('导出未完成，请检查文字后重试。','Check the document and retry.'))}
     finally{b.disabled=false}
@@ -242,7 +242,7 @@ const studio=(()=>{
      const modal=byId('taskDesk');modal.addEventListener('close',close,{once:true});
      let msg='';
      try{
-      const res=await post('recheck',{...region(d),topic:branch.topic,ids:retry.map(y=>y.id)},ctrl.signal);
+      const res=await post('recheck',{...region(d),lang:currentLang,topic:branch.topic,ids:retry.map(y=>y.id)},ctrl.signal);
       if(!valid()||ctrl.signal.aborted)return;
       const previous=(branch.reread?.rows||[]).filter(x=>!res.rows.some(y=>y.id===x.id));
       branch.reread={rows:[...previous,...res.rows],pdf:res.pdf};
@@ -267,7 +267,8 @@ const studio=(()=>{
   const hasReply=!!r.followup?.correspondence;
   const title=caption?caption:hasReply?t('HR 回信核对','HR reply review'):r.branches.map(x=>fields[x.topic]).join(' · ')||t('材料核对','Case review');
   // Present the exact two amounts independently verified by the server.
-  const sums=months?.match(/^同口径差额 (CNY|HKD) (-?[\d,]+\.\d{2}) · 加班参考 (-?[\d,]+\.\d{2})（/);
+  const amounts=r.reports?.find(x=>x.sheets?.['月度工资'])?.amounts;
+  const sums=amounts?['',...amounts]:months?.match(/^同口径差额 (CNY|HKD) (-?[\d,]+\.\d{2}) · 加班参考 (-?[\d,]+\.\d{2})（/);
   const noHours=sums&&r.reports.find(x=>x.sheets?.['月度工资'])?.sheets['月度工资'].slice(1).every(row=>row.slice(6,9).every(n=>n===0));
   const value=(name,amount,unit='')=>'<div><small>'+name+'</small><strong>'+(unit?'<span>'+unit+'</span>':'')+esc(amount)+'</strong></div>';
   return '<div class="pjSummary"><div class="pjBar"><span>'+(sums?t('测算结果 · ','Review · '):'')+esc(title)+'</span><span class="pjOk">'+glyph('check')+
@@ -420,7 +421,7 @@ const studio=(()=>{
   sourceBrowser(tools,w,r,fields,names);
   wireResults(tools,w,r);
   correspondence(tools,w,review);
-  if(!review.correspondence&&r.reports.some(x=>x.title.includes('催付'))){
+  if(!review.correspondence&&r.reports.some(x=>x.payment_letter||x.title.includes('催付'))){
    byId('pjPanelChecks').insertAdjacentHTML('beforeend',fold(t('收到回复后怎么跟进','Follow up with HR'),
     '<small>'+t('自己选日期，下载后导入日历。提醒不含案情，不代表法定期限。','Choose a date and import the file. No case details or legal deadline.')+'</small>'+
     '<label>'+t('提醒日期','Reminder date')+'<input type="date" id="pjFollowDate"></label><div class="deskRow">'+
@@ -460,7 +461,7 @@ const studio=(()=>{
   r.gaps.forEach((_,i)=>byId('pjCheck'+i).onchange=e=>{w.done=w.done.filter(j=>j!==i);if(e.target.checked)w.done.push(i);byId('pjTabChecks').querySelector('span').textContent=w.done.length+'/'+r.gaps.length});
   byId('pjZip').onclick=()=>save(new Blob([unpack(r.zip)],{type:'application/zip'}),'BayLabor-work.zip');
   byId('pjTrace').onclick=()=>save(new Blob([JSON.stringify({schema:1,mode:r.mode,elapsed_ms:r.elapsed_ms,steps:trace})],{type:'application/json'}),'BayLabor-timings.json');
-  byId('pjNext').onclick=()=>select(r.gaps.some(x=>/目录|材料|原件|日期与|不同记录/.test(x))?'files':r.branches.some(x=>x.failed||!['multi','match'].includes(x.state))?'research':r.reports.some(x=>x.title.includes('催付'))?'letter':'reply');
+  byId('pjNext').onclick=()=>select((r.needs_evidence??r.gaps.some(x=>/目录|材料|原件|日期与|不同记录/.test(x)))?'files':r.branches.some(x=>x.failed||!['multi','match'].includes(x.state))?'research':r.reports.some(x=>x.payment_letter||x.title.includes('催付'))?'letter':'reply');
   if(!first&&r.branches.some(x=>x.failed||!['multi','match'].includes(x.state)||x.audit?.level==='example')){
    byId('pjNext').onclick=()=>{
     if(!byId('pjPanelDocs').hidden){
@@ -677,5 +678,5 @@ const studio=(()=>{
   tools.refreshOutline=outline;
   decisions(tools,w);outline();show(tools,w,fields);checkpoint(tools,w,fields,recent);
  }
- return {draw,editor,fileGroups,segments,bindTabs,topResult,glyph};
+ return {draw,items,editor,fileGroups,segments,bindTabs,topResult,glyph};
 })();

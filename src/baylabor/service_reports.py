@@ -298,6 +298,7 @@ def payroll(q: Request):
         out["summary"] = "使用当前案卷已核对的项目。未单独提供月度工资差额或加班时数。"
         return out
     out["sheets"]["月度工资"] = rows
+    out["amounts"] = [cur, f"{total:,.2f}", f"{ot:,.2f}"]
     out["summary"] = (
         f"同口径差额 {cur} {total:,.2f} · 加班参考 {ot:,.2f}（独立列示，避免重复相加）"
     )
@@ -348,6 +349,7 @@ def targeted_cv(q: Request):
         "岗位定制简历",
         "每份草稿只引用本人提供的经历。请在本机补齐联系方式并删除无关内容。",
     )
+    out["resume"] = True
     lines = [s.strip()[:500] for s in q.cv.splitlines() if s.strip()][:100]
     for goal in [s.strip() for s in q.targets.splitlines() if s.strip()][:3]:
         tokens = terms(goal)

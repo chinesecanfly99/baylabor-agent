@@ -414,9 +414,9 @@ const bayAgent=(()=>{
   if(d.busy||dialog.open)return;
   const docs={...state.docs},fields={},names=crossNames();
   dialog.innerHTML='<h2>'+tr('同一份工作，多份材料','同一份工作，多份文件','One job, several sources')+'</h2><p>'+tr('粘贴或上传任意一份。请核对识别文字和来源，清空可移除。','貼上或上載任何一份。請核對文字及來源，清空可移除。','Paste or upload any source. Review labels and text. Empty a field to remove it.')+'</p>'+
-    '<input type="file" multiple id="bayFiles" accept=".txt,.pdf,.docx,.jpg,.png,.jpeg"><p id="bayRead" role="status"></p>'+
+    '<button type="button" id="bayChoose" class="soft">'+tr('上传材料','上載文件','Upload files')+'</button><input hidden type="file" multiple id="bayFiles" accept=".txt,.pdf,.docx,.jpg,.png,.jpeg"><p id="bayRead" role="status"></p>'+
     ['offer','chat','contract','listing'].map(k=>'<label>'+names[k]+'<textarea rows="2" maxlength="12000" id="bay-'+k+'"></textarea></label>').join('')+
-    '<details id="bayVersions"><summary>'+tr('对比旧版合同','比較舊版合約','Compare a previous contract')+'</summary><label>'+tr('旧版原文 · 新版放在上方合同栏','舊版原文 · 新版放在上方合約欄','Previous text · put the new version above')+'<textarea rows="3" maxlength="12000" id="bay-prior" autocomplete="off"></textarea></label><input type="file" id="bayPriorFile" accept=".txt,.pdf,.docx,.jpg,.png,.jpeg" aria-label="'+tr('上传旧版','上載舊版','Upload previous version')+'"></details>'+
+    '<details id="bayVersions"><summary>'+tr('对比旧版合同','比較舊版合約','Compare a previous contract')+'</summary><label>'+tr('旧版原文 · 新版放在上方合同栏','舊版原文 · 新版放在上方合約欄','Previous text · put the new version above')+'<textarea rows="3" maxlength="12000" id="bay-prior" autocomplete="off"></textarea></label><button type="button" id="bayPriorChoose" class="soft">'+tr('上传旧版','上載舊版','Upload previous version')+'</button><input hidden type="file" id="bayPriorFile" accept=".txt,.pdf,.docx,.jpg,.png,.jpeg" aria-label="'+tr('上传旧版','上載舊版','Upload previous version')+'"></details>'+
     '<div class="minorActions"><button id="bayCancel">'+tr('取消','取消','Cancel')+'</button><button id="bayApply" class="jade">'+tr('交给小湾核对','交給小灣核對','Run check')+'</button></div>';
   for(const k of crossKeys){fields[k]=byId('bay-'+k);fields[k].value=docs[k]||''}
   dialog.showModal();
@@ -439,6 +439,8 @@ const bayAgent=(()=>{
     note.textContent=partial?warn:tr('请核对金额、来源和识别结果后再提交。','請核對金額、來源及識別結果再提交。','Verify amounts, labels and extracted text before submitting.');
    }catch{note.textContent=warn}finally{picker.disabled=apply.disabled=false;picker.value=''}
   };
+  byId('bayChoose').onclick=()=>byId('bayFiles').click();
+  byId('bayPriorChoose').onclick=()=>byId('bayPriorFile').click();
   byId('bayFiles').onchange=e=>add([...e.target.files]);
   const prior=byId('bay-prior'),priorFile=byId('bayPriorFile');
   priorFile.onchange=async()=>{

@@ -71,9 +71,9 @@ const services=(()=>{
      });
     }
   });
-  if(k==='letter'||data.reports.some(x=>x.title==='工资核对与催付函')){
+  if(k==='letter'||data.reports.some(x=>x.payment_letter||x.title==='工资核对与催付函')){
     getButton(downloads,t('转为邮件草稿','Prepare email'),()=>{
-      const r=data.reports.find(x=>x.title==='工资核对与催付函');
+      const r=data.reports.find(x=>x.payment_letter||x.title==='工资核对与催付函');
       if(s.mail.body&&!confirm(t('替换当前邮件正文并移除附件？','Replace your draft and remove its attachment?')))return;
       Object.assign(s.mail,{subject:r.title,body:[r.summary,...r.sections.flatMap(x=>[x.heading,...x.lines])].join('\n'),file:null,forJob:false,job:false});select('mail');
     });

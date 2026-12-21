@@ -76,6 +76,7 @@ class Project(worker_mcp.Area):
 
 
 class Edition(worker_mcp.Area):
+    lang: Literal["zh-CN", "zh-HK", "en"] = "zh-CN"
     title: str = Field(min_length=1, max_length=100)
     content: str = Field(min_length=1, max_length=15000)
 
