@@ -359,6 +359,9 @@ def plan(q):
             names += ["pay", "letter"]
         if q.query:
             names.append("policy")
+    # Only an explicit single-letter request supplies free text for the recipient.
+    if q.kind == "bundle":
+        tools["letter"] = ("payment_letter", ["wages", "standard", "employer"])
     return [(tools[k][0], narrow(q, k, tools[k][1])) for k in names]
 
 

@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 from . import llm_router
 from .coach_dialogue import LANG, read_material
 from .privacy_vault import EphemeralPrivacyVault
-from .signing import HK, PRC, PATTERNS, FOREIGN_PAY
+from .signing import HK, PRC, PATTERNS, mismatched_currency
 from .worker_guidance import FORBIDDEN
 
 router = APIRouter(prefix="/api/v3/worker/signing")
@@ -103,9 +103,7 @@ def cash(docs, region):
     if RANGE.search(offer):
         if any(RANGE.search(s) and re.search(r"月薪|薪资|薪金|基本工|salary|monthly|\d[Kk万萬]",s,re.I) for _,s in lines(offer)):
             return None
-    if FOREIGN_PAY.search(both):
-        return None
-    if region=="HK" and re.search(r"[¥￥]",both):
+    if mismatched_currency(both, region):
         return None
     if re.search(r"年薪|税后|稅後|到手|税前.*税后|年包|年收入|annual salary|net salary",both,re.I):
         return None

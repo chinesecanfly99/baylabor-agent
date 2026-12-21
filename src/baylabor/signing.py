@@ -42,6 +42,17 @@ FOREIGN_PAY = re.compile(
     r"(?<![a-z])(?:USD|EUR|GBP|SGD|AUD|JPY)(?![a-z])|美[元金]|[欧歐]元|日元|加元|加幣|加币|[€£]|(?<!HK)\$"
     r"|(?<![a-z])CAD\s*(?:\d|\$)|(?:\d|币种|幣種|currency|salary|月薪)\s*[:：]?\s*CAD(?![a-z])",re.I)
 
+def mismatched_currency(text, region):
+    """Recheck explicit currency independently of upstream region detection."""
+    if region not in {"HK", "PRC"} or FOREIGN_PAY.search(text):
+        return True
+    incompatible = (
+        r"[¥￥]|人民[币幣]|(?<![A-Za-z])(?:RMB|CNY|CNH)(?![A-Za-z])"
+        if region == "HK"
+        else r"港[币幣元]|HK\$|(?<![A-Za-z])HKD(?![A-Za-z])"
+    )
+    return bool(re.search(incompatible, text, re.I))
+
 
 def scan(source: str, region: str):
     cn, hk = bool(PRC.search(source)), bool(HK.search(source))

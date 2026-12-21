@@ -351,13 +351,14 @@ def inputs(docs, region, common_pay=""):
     pair = (key, "contract")
     if uncertain_months(docs) or any(
         len(counts[k]) != 1
-        or signing.FOREIGN_PAY.search(docs[k])
-        or (region == "HK" and re.search("[￥¥]", docs[k]))
+        or signing.mismatched_currency(docs[k], region)
         for k in pair
     ):
         return None
     rates = [promises.money(docs[k], False) for k in pair]
     citations = [r for r in refs if r["source"] in pair]
+    if common_pay and signing.mismatched_currency(common_pay, region):
+        return None
     common = shared_rate(common_pay)
     if common and (
         any(r is not None and r != common for r in rates)
@@ -406,7 +407,10 @@ def calculate(basis, region):
 
 def review_math(result, docs, region, common_pay=""):
     # Re-read the documents and recompute independently of the tool result.
-    key, a, n, b, m, refs = inputs(docs, region, common_pay)
+    basis = inputs(docs, region, common_pay)
+    if not basis:
+        return False
+    key, a, n, b, m, refs = basis
     target, fixed = Decimal(result["target"]), Decimal(result["fixed"])
     return (
         result["refs"] == refs
