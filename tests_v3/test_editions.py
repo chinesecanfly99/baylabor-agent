@@ -30,8 +30,12 @@ def edition(region, city, topic, day, months=()):
 def test_local_dates(day, rate):
     data = edition("PRC", "深圳", "wages", day)
     assert data["comparisons"][1].endswith(rate)
+    assert data["links"][0]["url"].startswith("https://www.sz.gov.cn/")
     assert data["rule_topics"] == 0 and data["manual"]
-    assert all(x["url"].startswith("https://hrss.sz.gov.cn/") for x in data["links"])
+    assert all(
+        x["url"].startswith(("https://www.sz.gov.cn/", "https://hrss.sz.gov.cn/"))
+        for x in data["links"]
+    )
 
 
 def test_month_not_departure():

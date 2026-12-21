@@ -299,7 +299,7 @@ def checks(api, browser, width, *, portal=False):
         p.locator("#pjPanelRefs details summary").first.click()
         expect(p.locator("#pjPanelRefs")).to_contain_text("2025-10-12")
         expect(p.locator("#pjPanelRefs")).to_contain_text("CNY 2520 / 23.7 → CNY 2700 / 25.4")
-        expect(p.locator('#pjPanelRefs a[href*="12954870"]')).to_be_visible()
+        expect(p.locator('#pjPanelRefs a[href*="12936470"]')).to_be_visible()
         p.locator("#pjPanelRefs details").first.scroll_into_view_if_needed()
         shot("policy")
         p.click("#pjTabChecks")

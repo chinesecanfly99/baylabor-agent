@@ -56,7 +56,7 @@ $py = ".\.venv\Scripts\python.exe"
 
 ## 历史条款核对
 
-第三批首先覆盖两类常见问题，人工核对索引截至 2026-12-21。深圳最低工资在提供工资行时逐月匹配，避免把离职当日的标准套用到所有工资月。没有工资行时仅按事件日期展示参考版本。三期标准分别取自深圳市人力资源和社会保障局的 [2022 年通知](https://hrss.sz.gov.cn/gkmlpt/content/9/9399/post_9399577.html)、[2025 年通知](https://hrss.sz.gov.cn/tzgg/content/post_12014783.html) 和 [2026 年通知](https://hrss.sz.gov.cn/gkmlpt/content/12/12954/post_12954870.html)。两种就业形式的标准分开列示，不自动计入欠薪金额。
+第三批首先覆盖两类常见问题，人工核对索引截至 2026-12-21。深圳最低工资在提供工资行时逐月匹配，避免把离职当日的标准套用到所有工资月。没有工资行时仅按事件日期展示参考版本。三期标准分别取自深圳市人力资源和社会保障局的 [2022 年通知](https://www.sz.gov.cn/zfgb/2021/gb1221/content/post_9439379.html)、[2025 年通知](https://www.sz.gov.cn/cn/xxgk/zfxxgj/tzgg/content/post_12014798.html) 和 [2026 年通知](https://hrss.sz.gov.cn/gkmlpt/content/12/12954/post_12954870.html)。另附 [市政府网站转载的 2026 年调整消息](https://www.sz.gov.cn/cn/xxgk/zfxxgj/zwdt/content/post_12936470.html) 供查阅。两种就业形式的标准分开列示，不自动计入欠薪金额。
 
 香港连续性合约核对依据 [香港劳工处修订说明](https://www.labour.gov.hk/tc/news/EAO2025.htm)，按 2026 年 1 月 18 日前后分别列出工时条件。旧规则示例仅覆盖 2025 年 1 月 1 日起的日期。跨期、缺少周期或有例外的个案须逐段核实原文。其他地区或未收录主题沿用原有资料核查流程。此索引没有覆盖全量历史法规。
 

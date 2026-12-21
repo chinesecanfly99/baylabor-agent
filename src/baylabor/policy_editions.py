@@ -8,21 +8,21 @@ PAY = (
         "2025-02-28",
         2360,
         "22.2",
-        "https://hrss.sz.gov.cn/gkmlpt/content/9/9399/post_9399577.html",
+        "https://www.sz.gov.cn/zfgb/2021/gb1221/content/post_9439379.html",
     ),
     (
         "2025-03-01",
         "2026-08-31",
         2520,
         "23.7",
-        "https://hrss.sz.gov.cn/tzgg/content/post_12014783.html",
+        "https://www.sz.gov.cn/cn/xxgk/zfxxgj/tzgg/content/post_12014798.html",
     ),
     (
         "2026-09-01",
         CHECKED,
         2700,
         "25.4",
-        "https://hrss.sz.gov.cn/gkmlpt/content/12/12954/post_12954870.html",
+        "https://www.sz.gov.cn/cn/xxgk/zfxxgj/zwdt/content/post_12936470.html",
     ),
 )
 HK_SOURCE = "https://www.labour.gov.hk/tc/news/EAO2025.htm"
@@ -51,6 +51,22 @@ def compare(p, today, tr):
                 break
             applicable = [d for d in days if start <= d <= min(stop, end)]
             value = f"CNY {monthly} / {hourly}"
+            name = {
+                "2022-01-01": tr(
+                    "深圳市政府公报", "深圳市政府公報", "Shenzhen Government Gazette"
+                ),
+                "2025-03-01": tr(
+                    "深圳市政府网站 · 人社局通知",
+                    "深圳市政府網站 · 人社局通知",
+                    "City portal · HRSS notice",
+                ),
+                "2026-09-01": tr(
+                    "深圳市政府网站 · 转载报道",
+                    "深圳市政府網站 · 轉載報道",
+                    "City portal · Reprinted news",
+                ),
+            }[start]
+            ref = {"title": name + " · " + start, "url": url}
             if applicable:
                 dates = ", ".join(d[:7] if p.wages else d for d in applicable)
                 delta = (previous[0] + " → " if previous else "") + value
@@ -65,23 +81,19 @@ def compare(p, today, tr):
                 )
                 if previous and previous[1] not in refs:
                     refs.append(previous[1])
-                refs.append(
-                    {
-                        "title": tr("深圳人社局", "深圳人社局", "Shenzhen HRSS")
-                        + " · "
-                        + start,
-                        "url": url,
-                    }
-                )
-            previous = (
-                value,
-                {
-                    "title": tr("深圳人社局", "深圳人社局", "Shenzhen HRSS")
-                    + " · "
-                    + start,
-                    "url": url,
-                },
-            )
+                refs.append(ref)
+                if start == "2026-09-01":
+                    refs.append(
+                        {
+                            "title": tr(
+                                "深圳人社局原通知 · 访问可能不稳定",
+                                "深圳人社局原通知 · 連線可能不穩定",
+                                "Original HRSS notice · Access may vary",
+                            ),
+                            "url": "https://hrss.sz.gov.cn/gkmlpt/content/12/12954/post_12954870.html",
+                        }
+                    )
+            previous = (value, ref)
         if any(d < PAY[0][0] or d > end for d in days):
             lines.append(
                 tr(

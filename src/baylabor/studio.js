@@ -570,7 +570,7 @@ const studio=(()=>{
     fold(t('执行记录','Run history'),'<small>'+mode+' · '+r.elapsed_ms+' ms</small>'+trace.map(x=>'<p>'+esc(x.name)+' · '+esc(x.state)+' · '+x.ms+' ms</p>').join('')+button('pjTrace',t('导出匿名记录','Export timings')));
   const policy=r.record?.policy;
   const versionNote=policy?fold(esc(policy.label),policy.lines.map(x=>'<p>'+esc(x)+'</p>').join('')+
-   (policy.links||[]).filter(x=>/^https:\/\/(hrss\.sz\.gov\.cn|www\.labour\.gov\.hk)\//.test(x.url)).map(x=>'<p><a href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer">'+esc(x.title)+' ↗</a></p>').join(''),['expired','unavailable'].includes(policy.state)):'';
+   (policy.links||[]).filter(x=>/^https:\/\/(www\.sz\.gov\.cn|hrss\.sz\.gov\.cn|www\.labour\.gov\.hk)\//.test(x.url)).map(x=>'<p><a href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer">'+esc(x.title)+' ↗</a></p>').join(''),['expired','unavailable'].includes(policy.state)):'';
   area.innerHTML=topResult(r,fields,months,t)+
     (r.missing?.length?'<p role="alert">'+t('以下格式未生成，已保留其他文件。','Missing exports. Other files are available.')+' '+esc(r.missing.join(' · '))+'</p>':'')+
     (review.ignored?'<p>'+t('有补充与当前资料不符，已撤下。','Unmatched answers removed.')+'</p>':'')+
