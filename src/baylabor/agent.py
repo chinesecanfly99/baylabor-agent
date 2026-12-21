@@ -504,6 +504,9 @@ class Mission:
             self.ctx.issue = self.ctx.issue_city = ""
             self.kind = self.intent = "paycheck"
             self.ctx.wage_note = self.wage_plan.get("note")
+            if self.wage_plan["phase"] == "receipt" and not req.agent.docs:
+                # A short HR payment update was auto-tagged as a new contract source.
+                self.ctx.docs.clear()
             self.ctx.region = self.region
         self.can_lookup=not (self.blocked or self.hold or req.use_sample or previous.get("is_sample_demo") or req.business_date or self.casual or req.dossier_id.startswith("demo_"))
         if self.ctx.memory.turns:
@@ -1454,9 +1457,12 @@ class Mission:
             self.record["missing"] = order["need"] or ["pay_" + order["phase"]]
             status = {"retry":"failed","review":"ok"}.get(order["phase"],"need_more")
             self.events.append({"tool":"paycheck","by":"rules","status":status})
-            if self.online and (order["phase"] == "review" or len(order["need"]) > 1) and self.calls < MAX_CALLS:
-                yield {"type":"planning","phase":"plan"}
-                await wage_planner.advise(self, order, MODEL_SECONDS)
+            if order["phase"] == "review" or (order["phase"] == "collect" and len(order["need"]) > 1):
+                if self.online and self.calls < MAX_CALLS:
+                    yield {"type":"planning","phase":"plan"}
+                    await wage_planner.advise(self, order, MODEL_SECONDS, MAX_CALLS)
+                elif not self.online and order["phase"] == "review":
+                    await wage_planner.local_preview(self, order)
             actor = "model" if order.get("plan", {}).get("tool") == "ask" else "guard"
             self.events.append({"tool":"ask","by":actor,"status":"waiting"})
             result = self.review()

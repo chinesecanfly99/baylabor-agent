@@ -17,6 +17,12 @@ body:not(.blank-case) #bayExample{display:none}
 .bayComparison .bayPair{margin-top:10px;overflow-wrap:anywhere}
 .bayComparison .bayPair p{margin:6px 0;white-space:pre-wrap;font-weight:400}
 .bayComparison .bayPair p b{font-weight:500;color:var(--muted)}
+.bayPayChoices{display:grid;margin:10px 0;border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.bayPayChoices button{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;border:0;border-radius:0;min-height:44px;padding:8px 12px;font:inherit;text-align:left;color:var(--navy);background:white;cursor:pointer}
+.bayPayChoices button+button{border-top:1px solid var(--border)}
+.bayPayChoices button:is(:hover,:focus-visible){background:var(--tint);outline-offset:-3px}
+.bayPayChoices b{margin-left:auto;font-weight:550;font-variant-numeric:tabular-nums;color:var(--link)}
+.bayRun .bayJump[data-bay="payText"]{min-height:44px}
 .bayRun .bayJump[data-bay$="Pay"]{min-height:40px;padding:6px 8px}
 @media(max-width:767px){.bayComparison .bayPair,#bayVersions{font-size:12px;line-height:1.65}}
 #panelChat .bayMessage{align-self:stretch;width:100%;max-width:none;min-width:0;background:white}

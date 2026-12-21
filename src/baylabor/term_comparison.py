@@ -2,6 +2,7 @@
 
 import re
 from difflib import SequenceMatcher
+from itertools import zip_longest
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -17,11 +18,11 @@ class Comparison(BaseModel):
 FIELDS = {
     "party": r"\[CORP_\d+\]|有限公司|雇主|僱主|甲方|签约主体|employer|limited\b",
     "role": r"岗位|职位|職位|职务|经理|工程师|工程師|manager|engineer|job title|position|role\b",
-    "pay": r"工[资資]|月薪|年薪|薪酬|[0-9]+薪|薪金|salary|wages?",
+    "pay": r"工[资資]|月薪|年薪|薪酬|[0-9]+薪|薪金|底薪|基本薪|奖金|獎金|年[终終]|提成|佣金|绩效|績效|[折減减]薪|salary|wages?|base pay|bonus|commission|pay cut",
     "probation": r"试用|試用|probation",
     "hours": r"休息|双休|單休|单休|雙休|工时|工時|加班|小时|小時|overtime|working hours",
     "location": r"工作地|调岗|調職|远程|遠程|办公地|remote|work location",
-    "benefit": r"补助|補助|津贴|津貼|福利|补贴|補貼|年假|allowance|benefit|insurance",
+    "benefit": r"补助|補助|津贴|津貼|福利|补贴|補貼|年假|社保|公[积積]金|年休|年[度]?[有]?薪假|annual leave|paid leave|MPF|allowance|benefit|insurance",
     "limits": r"违约金|違約金|竞业|競業|竞争限制|non.?compete|liquidated damages",
 }
 
@@ -65,22 +66,30 @@ def compare(task: Comparison):
             if len(changes) > 40:
                 break
     else:
-        # Show the lines side by side. Do not infer a conflict from differing wording.
-        for k, pat in FIELDS.items():
-
-            def first(lines, pattern=pat):
-                return next(
-                    (
-                        _ref(lines, i, i + 1)
-                        for i, s in enumerate(lines)
-                        if re.search(pattern, s, re.IGNORECASE)
-                    ),
-                    None,
-                )
-
-            x, y = first(left), first(right)
-            if x or y:
-                changes.append({"op": "check", "fields": [k], "before": x, "after": y})
+        # Take one match per topic before taking the next. A long salary section
+        # must not crowd out the employer, restrictions or other conditions.
+        topics = {}
+        for key, pattern in FIELDS.items():
+            matcher = re.compile(pattern, re.IGNORECASE)
+            matches = [
+                [i for i, line in enumerate(lines) if matcher.search(line)][:41]
+                for lines in (left, right)
+            ]
+            topics[key] = list(zip_longest(*matches))
+        for index in range(max(map(len, topics.values()))):
+            for key, pairs in topics.items():
+                if index < len(pairs):
+                    x, y = pairs[index]
+                    changes.append(
+                        {
+                            "op": "check",
+                            "fields": [key],
+                            "before": _ref(left, x, x + 1) if x is not None else None,
+                            "after": _ref(right, y, y + 1) if y is not None else None,
+                        }
+                    )
+            if len(changes) > 40:
+                break
     return {
         "kind": task.kind,
         "partial": len(changes) > 40
@@ -124,6 +133,8 @@ def verify(task, result):
             ref = row[k]
             if ref is not None and not (
                 isinstance(ref, dict)
+                and set(ref) == {"start", "end", "text", "partial"}
+                and type(ref["partial"]) is bool
                 and type(ref["start"]) is int
                 and type(ref["end"]) is int
                 and 1 <= ref["start"] <= ref["end"] <= len(source)
@@ -131,4 +142,8 @@ def verify(task, result):
                 and ref == _ref(source, ref["start"] - 1, ref["end"])
             ):
                 raise ValueError("unverified excerpt")
+    # Valid excerpts alone do not prove coverage. Check operations, topics,
+    # omissions and truncation against the original bounded request as well.
+    if result != compare(task):
+        raise ValueError("comparison coverage")
     return result

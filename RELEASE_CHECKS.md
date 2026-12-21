@@ -30,12 +30,19 @@ try {
 ```powershell
 & $python tools/evaluate_cases.py --output "$out/gate.json"
 & $python tools/evaluate_cases.py --case offer-003
+& $python tools/evaluate_decisions.py --output "$out/decisions.json"
 & $python tools/measure_workspace.py --output "$out/performance.json" --example "$out/sample.zip"
 ```
 
 * pytest 已调用离线检查。五组各 240 个输入变体分别检查跨月与加班计算、原文定位、录用条件、离职数字的一致性、工具入参范围。任一失败应暂停发布，按失败编号重放并增加独立回归题。测试集不参与训练。各组耗时仅指组件调用。
 * 性能脚本用 6 个顺序请求、6 个三路并发请求和 2 个各含 50 份材料的请求，通过本机接口运行真实进程内 MCP 工具和文件导出。仅用合成文本摘录。报告给出每次耗时、各组中位数与最大值。生产网络、浏览器、OCR 和大模型不在计时范围。--baseline 仅适用于没有新字段的旧代码。
 * 对照同一台机器、相同输入和并发条件的历史基线。检查部分生成、工具降级、地区混用和性能变化。避免把本机中位数当成线上服务承诺。
+
+## 六轮续办和故障演练
+
+默认运行规则模式，输入均为虚构数据，不连接模型。用真实本机 MCP 生成催付函，第五轮人为停用催付函工具，核对原金额保留和第六轮手动重试。第一轮应付 10000、已付 7000，新增 1000.25 后必须先追问。“是”不应改变金额，明确新增后差额应为 1999.75。中间两轮不得请求模型。输出仅记录步骤、用量、耗时和判定，不保存对话、文书或密钥。
+
+需要模型实测时，在交互终端运行 .\.venv\Scripts\python.exe tools/evaluate_decisions.py --live --output decisions-live.json。仅使用经授权的临时 DeepSeek 密钥，在隐藏提示中输入。此模式会计费，预期 5 次调用。验证实际调用记录、模型决定、二次改道和恢复。故障为人工注入，即使模型真实也不能称为供应商真实故障。非交互输入、路由异常、调用次数或交付不符合预期均应调查，不得用规则结果替代此项。
 
 ## 解释结果
 

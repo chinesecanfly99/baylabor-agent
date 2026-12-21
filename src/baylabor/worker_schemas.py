@@ -76,6 +76,8 @@ class WageNote(BaseModel):
     same: bool = Field(False, strict=True)
     priority: Literal["bank", "hours", "deduction", "payroll"] | None = None
     requested: Literal["letter", "bundle", "review"] = "review"
+    pending: Literal["", "receipt", "promise", "other"] = ""
+    candidate: str = Field("", pattern=r"^(?:[0-9]{1,7}(?:\.[0-9]{1,2})?)?$")
 
 
 class AgentContext(BaseModel):

@@ -1,10 +1,11 @@
 """Draft one payroll row from explicit statements, never from implied dates or stored evidence."""
 
+import asyncio
 import re
 from decimal import Decimal
 
+from . import delivery_review, service_mcp
 from . import regional_knowledge as kb
-from . import service_mcp
 from .worker_schemas import WageNote
 
 _PAY = re.compile(
@@ -20,14 +21,14 @@ _EXIT = re.compile(
     re.IGNORECASE,
 )
 # Never trim the beginning of decimals, thousands, ranges, k/万 amounts or dates.
-_AMOUNT = r"\s*[:：]?\s*(?:人民币|港币|HKD|CNY|RMB|[¥￥])?\s*([0-9]{1,7}(?:\.[0-9]{1,2})?)(?![0-9.万萬千kK%至到\-~]|[,，][0-9])"
+_AMOUNT = r"\s*[:：]?\s*(?:人民[币幣]|港[币幣]|HKD|CNY|RMB|[¥￥])?\s*([0-9]{1,7}(?:\.[0-9]{1,2})?)(?!\.[0-9.]|[0-9万萬千kK%至到\-~]|[,，][0-9])"
 _DUE = re.compile(
     r"(?:应付|應付|应发|應發|应得|應得|owed|due)(?:工[资資]|薪金)?(?:是|为|為)?"
     + _AMOUNT,
     re.IGNORECASE,
 )
 _PAID = re.compile(
-    r"(?:已(?:经|經)?(?:支付|收到|付|发|發|给|給|到账)|实收|實收|实发|實發|到账|到帳|只(?:给|給|付|发|發)|received|paid)(?:了|工[资資]|是|为|為)?"
+    r"(?:已(?:经|經)?(?:支付|收到|付|发|發|给|給|到账)|实收|實收|实发|實發|到账|到帳|只(?:给|給|付|发|發)|实收总计|實收總計|[补補][发發款]|收到|入[账賬帳]|[多又][给給打]|[转轉]入|\breceived|\bpaid)(?:了|工[资資]|是|为|為)?"
     + _AMOUNT,
     re.IGNORECASE,
 )
@@ -42,11 +43,101 @@ _SAME = re.compile(
 )
 
 
+_PROMISE = re.compile(
+    r"承[诺諾]|[答同][应應意]|[将將]于?|明天|下周|下[週月]|预计|預計|到时|[会會]付|[会會]到|声称|聲稱|"
+    r"(?:公司|HR|[对對]方|老板|老闆|[雇僱]主).{0,4}(?:[说說]|表示|稱|称)|"
+    r"未[收到]|[没沒]有?(?:[收见見到]|入[賬账帳])|[还還]未|尚未|未入[账賬帳]|并未|"
+    r"\b(?:will|promised?|says?|claims?|tomorrow|not|never|hasn.t|haven.t|didn.t|due to be paid)\b",
+    re.IGNORECASE,
+)
+_OTHER = re.compile(
+    r"[报報][销銷]|借款|[垫墊]付|[还還]款|[退還]款|reimburs|refund|loan", re.IGNORECASE
+)
+_TOTAL = re.compile(
+    r"累[计計]|合[计計]|[总總]共|一共|更正|修正|[总總][额額]|[说說][错錯]|correct(?:ed|ion)|\btotal\b",
+    re.IGNORECASE,
+)
+_DELTA = re.compile(
+    r"新增|又|再[付发發]|[补補][发發付]|刚|剛|多付|另付|[另新]到|more|additional|extra|another",
+    re.IGNORECASE,
+)
+_FOLLOW = re.compile(
+    r"催[款薪付]|[证證][据據]清[单單]|[咨諮][询詢][准準][备備]|demand letter|evidence list|"
+    r"实收|實收|[补補][发發]|[转轉]入|入[账賬帳]|received|[没沒]收到|未收到|[还還][没沒]到|"
+    r"收到|[报報][销銷]|[多又][给給打]|[补補]款|[结結]清|付款承[诺諾]|not received|[还還]差多少|payment received|[还還]欠多少|[继繼][续續]追[薪糧]",
+    re.IGNORECASE,
+)
+
+
+_REPLY = re.compile(
+    r"(?:(?:这笔|這筆|是|这笔是|這筆是)?(?P<extra>新增(?:的|入[账帳])?|额外的|額外的|additional|extra)|"
+    r"(?:是)?(?P<total>累[计計](?:的|[实實]收)?|total)|"
+    r"(?P<keep>[实實]收不[变變]|原[来來]金[额額]不[变變]|keep previous total))[。.!！]?",
+    re.IGNORECASE,
+)
+
+
+def _sum(note):
+    if note.pending == "receipt" and note.candidate and note.paid:
+        total = Decimal(note.paid) + Decimal(note.candidate)
+        if Decimal(note.candidate) > 0 and total < 10_000_000:
+            return f"{total:.2f}"
+    return ""
+
+
+def _receipt(note, text, paid, previous):
+    if previous and note.pending and (answer := _REPLY.fullmatch(text.strip())):
+        confirmed = {
+            "extra": _sum(note),
+            "total": note.candidate if note.pending == "receipt" else "",
+            "keep": note.paid,
+        }[answer.lastgroup]
+        if confirmed:
+            note.paid, note.pending, note.candidate = confirmed, "", ""
+        return
+    # A promise, reimbursement or partial payment is never a confirmed total.
+    payment = re.compile(
+        r"已付|[会會再]付|支付|到[账帳]|收到|[转轉]|[发發]放|[补補][发發款]|[报報][销銷]|paid|pay(?:ment)?\b|receiv|deposit",
+        re.IGNORECASE,
+    )
+    claims = any(
+        _PROMISE.search(part) and (payment.search(part) or _PAID.search(part))
+        for part in re.split(r"[。！？!?\n；;]|\.(?=\s|$)", text)
+    )
+    if claims or (_OTHER.search(text) and (paid or payment.search(text))):
+        note.pending = "other" if _OTHER.search(text) else "promise"
+        note.candidate = ""
+    elif paid:
+        value = paid[0]
+        changed = previous and note.paid and Decimal(note.paid) != Decimal(value)
+        if not _TOTAL.search(text) and (changed or note.pending or _DELTA.search(text)):
+            note.pending, note.candidate = "receipt", value
+        else:
+            note.paid, note.pending, note.candidate = value, "", ""
+    elif previous and re.search(
+        r"入[账賬帳]|[转轉]入|到[帐账帳]|[补補][发發款]|收到|[结結]清|received|paid",
+        text,
+        re.IGNORECASE,
+    ):
+        note.pending, note.candidate = "receipt", ""
+
+
 def intake(req, text, ctx):
+    hr_update = (
+        ctx.wage_note
+        and not req.agent.docs
+        and ctx.docs == {"chat": text}
+        and len(text) <= 120
+        and _PROMISE.search(text)
+        and re.search(
+            r"到账|到帳|已付|入[账帳]|[补補]款|payment|paid", text, re.IGNORECASE
+        )
+        and not re.search(r"合同|合約|offer|contract", text, re.IGNORECASE)
+    )
     if (
         req.jurisdiction not in ("PRC", "HK")
         or req.file_text
-        or ctx.docs
+        or (ctx.docs and not hr_update)
         or req.use_sample
         or req.task_focus not in ("auto", "paycheck")
         or req.dossier_id.startswith("demo_")
@@ -70,14 +161,32 @@ def intake(req, text, ctx):
         and (old.dossier, old.region, old.city) == (req.dossier_id, region, city)
         and len(text) <= 320
         and not re.search(
-            "换个|另一|新案|重新开始|另一个|另一份|另[一个]月|不是这", text
-        )
-        and re.search(
-            r"补充|補充|更正|[应應实實][发發]|应付|應付|已付|到账|到帳|20\d\d年|20\d\d-|同一?口[径徑]|口[径徑]一致|继续追薪|繼續追薪|工资条|流水|接下来|已收到|paid|same basis|retry pay check|^20\d\d$|^\d{1,2}月$",
+            r"换个|另一|新案|重新开始|另一个|另一份|另[一个]月|不是这|另[家間间]|上个公司|前公司|新公司|不同公司|其他公司|another (?:case|employer|company)|different (?:company|employer)|new company",
             text,
             re.IGNORECASE,
         )
+        and (
+            (
+                old.pending
+                and (
+                    _REPLY.fullmatch(text.strip())
+                    or re.fullmatch(
+                        r"(是|是的|好[的吧]?|嗯+|对|對|确认|確認|不[是对對]|不清楚|不[确確]定|[继繼][续續]|多少|yes|no|ok|continue|not sure)[。!！?？.]?",
+                        text.strip(),
+                        re.IGNORECASE,
+                    )
+                )
+            )
+            or _FOLLOW.search(text)
+            or re.search(
+                r"补充|補充|更正|[应應实實][发發]|应付|應付|已付|到账|到帳|20\d\d年|20\d\d-|同一?口[径徑]|口[径徑]一致|继续追薪|繼續追薪|工资条|流水|接下来|已收到|paid|same basis|retry pay check|^20\d\d$|^\d{1,2}月$",
+                text,
+                re.IGNORECASE,
+            )
+        )
     )
+    if hr_update and not resume:
+        return
     if not resume and not (_PAY.search(text) and _ACTION.search(text)):
         return
     note = (
@@ -95,6 +204,21 @@ def intake(req, text, ctx):
         or len(years) > 1
         or len(due) > 1
         or len(paid) > 1
+        or re.search(
+            r"上个?月|下个?月|本月|今月|[去今明]年|(?:last|next|this) (?:month|year)|[两兩多几幾]笔|\d\s*(?:多|余|餘|左右|万|萬|[→+])|大[约約]|约\s*\d|約\s*\d|approximately|around\s*\d",
+            text,
+            re.IGNORECASE,
+        )
+        or (
+            resume
+            and not (due or paid or dates or years)
+            and re.search(r"\d", text)
+            and not (
+                _PROMISE.search(text)
+                or _OTHER.search(text)
+                or re.fullmatch(r"20\d\d", text)
+            )
+        )
         or re.search(
             r"USD|美元|美金|欧元|日元|英镑|多月|[数两多几]个月|(?:\d|[一二三四五六七八九十])(?:至|到|、|和|-)\d+月|约\d|大约|[万萬千]\s*元|折算|[分拆]两次|[0-9][,，]\d{3}|(?:不[是对]|未|[没沒]有|并非).{0,3}(?:[已应應实實][收发發付]|到账)",
             text,
@@ -118,10 +242,13 @@ def intake(req, text, ctx):
             (note.month and note.month != m) or (y and note.year and note.year != y)
         ):
             note = WageNote(dossier=req.dossier_id, region=region, city=city)
+            resume = False
         note.month = m
         if y:
             note.year = y
     if years:
+        if resume and note.year and note.year not in years:
+            return {"phase": "manual"}
         note.year = next(iter(years))
     if (
         resume
@@ -135,22 +262,27 @@ def intake(req, text, ctx):
         return {"phase": "manual"}
     if due:
         note.due = due[0]
-    if paid:
-        note.paid = paid[0]
+    _receipt(note, text, paid, bool(resume))
     if re.search("催付|催薪|催款|demand letter", text, re.IGNORECASE):
         note.requested = "letter"
-    elif re.search("证据|證據|材料|evidence", text, re.IGNORECASE):
+    elif re.search("证据|證據|材料|evidence|咨询准备|諮詢準備", text, re.IGNORECASE):
         note.requested = "bundle"
     if re.search("加班|打卡|工时|工時|overtime", text, re.IGNORECASE):
         note.priority = "hours"
     elif re.search("扣款|扣除|克扣|deduct", text, re.IGNORECASE):
         note.priority = "deduction"
-    elif re.search("到账|到帳|银行|銀行|流水|转账|轉賬|deposit|bank", text, re.IGNORECASE):
+    elif re.search(
+        "到账|到帳|银行|銀行|流水|转账|轉賬|deposit|bank", text, re.IGNORECASE
+    ):
         note.priority = "bank"
     if _MIXED.search(text):
         note.same = False
     elif _SAME.search(text):
         note.same = True
+    if hr_update and not note.pending:
+        return
+    if note.pending:
+        return {"phase": "receipt", "note": note, "need": ["receipt"]}
     missing = [
         k for k in ("year", "month", "due", "paid", "same") if not getattr(note, k)
     ]
@@ -167,6 +299,11 @@ async def reconcile(plan):
         "need": plan["need"],
         "currency": "HKD" if note.region == "HK" else "CNY",
     }
+    if note.pending:
+        data["reason"] = note.pending
+        if proposed := _sum(note):
+            data["proposed_total"] = proposed
+        return data
     if not note.due or not note.paid or not note.same:
         return data
     gap = Decimal(note.due) - Decimal(note.paid)
@@ -182,14 +319,14 @@ async def reconcile(plan):
         wages=[{"period": period, "due": note.due, "paid": note.paid}],
     )
     try:
-        reports, steps = await service_mcp.run(req, None)
-        line = reports[0]["sheets"]["月度工资"][1]
-        if line[:2] != [period, data["currency"]] or [
-            Decimal(str(x)) for x in line[2:5]
-        ] != [Decimal(note.due), Decimal(note.paid), gap]:
-            raise ValueError("recheck")
+        from .studio import math_review
+
+        reports, steps = await asyncio.wait_for(service_mcp.run(req, None), 2)
+        delivery_review.check_pay(req, reports, math_review)
+        steps = checked_steps(steps, ["reconcile_pay"])
     except (
         ArithmeticError,
+        AttributeError,
         KeyError,
         IndexError,
         TypeError,
@@ -201,3 +338,22 @@ async def reconcile(plan):
     ):
         return dict(data, phase="retry")
     return dict(data, estimate=f"{gap:,.2f}", period=period, steps=steps)
+
+
+def checked_steps(steps, expected):
+    """Only return tool names, states and bounded timing after a local run."""
+    if not isinstance(steps, list) or len(steps) != len(expected):
+        raise ValueError("unexpected steps")
+    out = []
+    for row, name in zip(steps, expected, strict=True):
+        if (
+            not isinstance(row, dict)
+            or row.get("name") != name
+            or row.get("state") not in ("ok", "fallback")
+        ):
+            raise ValueError("tool incomplete")
+        step = {"name": name, "state": row["state"]}
+        if type(row.get("ms")) is int and 0 <= row["ms"] <= 60_000:
+            step["ms"] = row["ms"]
+        out.append(step)
+    return out

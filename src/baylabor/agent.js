@@ -179,9 +179,12 @@ const bayAgent=(()=>{
   for(const x of section.querySelectorAll('.bayComparison summary,.bayComparison p,.bayComparison small'))content.push('',x.textContent);
   if(a.reference)content.push('',a.reference.url);
   for(const x of section.querySelectorAll('.bayGap,.bayDraft b,.bayDraft blockquote,.bayBrief h3,.bayBrief p,.bayBrief small,.bayBrief strong'))content.push('',x.textContent);
+  savePrivateText(content,a.brief?'BayLabor-HR.txt':'BayLabor-signing.txt');
+ }
+ function savePrivateText(content,filename){
   const link=document.createElement('a');
   link.href=URL.createObjectURL(new Blob(['\ufeff'+content.join('\r\n')],{type:'text/plain;charset=utf-8'}));
-  link.download=a.brief?'BayLabor-HR.txt':'BayLabor-signing.txt';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+  link.download=filename;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
  }
  function comparison(diff){
   const t=(cn,en)=>currentLang==='en'?en:L(cn);
@@ -190,15 +193,27 @@ const bayAgent=(()=>{
   const fields={party:t('签约主体','Employer'),role:t('岗位','Role'),pay:t('工资','Pay'),hours:t('工时','Hours'),location:t('地点','Location'),benefit:t('福利','Benefits'),limits:t('违约与竞业','Restrictions'),probation:t('试用期','Probation')};
   const line=(side,label)=>'<p><b>'+label+(side?' · L'+side.start+(side.end!==side.start?'–'+side.end:''):'')+'</b><br>'+
     (side?esc(side.text)+(side.partial?'…':''):t('未定位到对应原文','No corresponding text located'))+'</p>';
-  const changes=diff.changes.map(r=>'<div class="bayPair"><strong>'+esc(r.fields.map(k=>fields[k]).join(' · ')||t('其他文字','Other wording'))+'</strong>'+
+  const topics=new Map();
+  if(isOffer)for(const row of diff.changes){
+   const key=row.fields[0];
+   if(!topics.has(key))topics.set(key,{before:[],after:[]});
+   for(const side of ['before','after'])if(row[side])topics.get(key)[side].push(row[side]);
+  }
+  const byTopic=Array.from(topics,([key,refs],i)=>{
+   const side=(k,label)=>refs[k].length?refs[k].map(ref=>line(ref,label)).join(''):line(null,label);
+   return '<details class="bayPair"'+(i===0?' open':'')+'><summary>'+esc(fields[key])+' · '+
+    esc(labels[0])+' '+refs.before.length+' / Offer '+refs.after.length+'</summary>'+
+    side('before',labels[0])+side('after',labels[1])+'</details>';
+  }).join('');
+  const changes=isOffer?byTopic:diff.changes.map(r=>'<div class="bayPair"><strong>'+esc(r.fields.map(k=>fields[k]).join(' · ')||t('其他文字','Other wording'))+'</strong>'+
     line(r.before,labels[0])+line(r.after,labels[1])+'</div>').join('');
   const note=diff.failed?t('本次对照未完成，请重新选择两份原文。','Comparison failed. Select both texts again.'):
     diff.absent?t('请在多份材料里分别放入旧版和新版合同。','Provide both versions in the document editor.'):
     diff.partial?t('仅展示部分差异，长段落或超过 40 处的变化请核对原件。','Partial view. Check long passages and any changes beyond 40 against the originals.'):
-    isOffer?t('每项取首条线索。请核对单位全称，让 HR 书面确认不一致之处。','First matching line per topic. Verify names and ask HR to clarify differences in writing.'):
+    isOffer?t('按主题查看两份材料中的相关原文。请让 HR 书面确认差异，未定位到的内容仍需查原件。','Review matching lines by topic. Check omissions against the originals and ask HR to confirm differences in writing.'):
     changes?t('按脱敏文本行号对照，请确认变更和生效日。','Compare the redacted lines. Confirm changes and effective dates.'):
     t('脱敏后的文本行一致，仍需核对公司原名、签章和附件。','Redacted lines match. Check original names, signatures and attachments.');
-  return '<details class="bayComparison" open><summary>'+head+' · '+diff.changes.length+(diff.partial?'+':'')+'</summary><small>'+note+'</small>'+changes+'</details>';
+  return '<details class="bayComparison" open><summary>'+head+' · '+(isOffer?topics.size:diff.changes.length)+(diff.partial?'+':'')+'</summary><small>'+note+'</small>'+changes+'</details>';
  }
  function concurrentReview(keys){
   const t=(cn,en)=>currentLang==='en'?en:L(cn);
@@ -210,6 +225,13 @@ const bayAgent=(()=>{
   const law=keys.includes('protected')?'<a href="https://www.samr.gov.cn/zw/zfxxgk/fdzdgknr/bgt/art/2023/art_0abfdd261c03417b949df19d869add8d.html" target="_blank" rel="noopener noreferrer">'+t('内地 · 劳动合同法第 42 条 · 2012 修订版自 2013-07-01 施行','Mainland · Labor Contract Law art. 42 · amended version effective 2013-07-01')+' ↗</a>':'';
   return '<div class="bayPair">'+keys.map(k=>'<p>'+esc(lines[k])+'</p>').join('')+law+'</div>';
  }
+ function phaseRetry(order,goal){
+  if(order.phase==='review'){
+   if(goal==='letter')return tr('请重新起草催付函','請重新起草催付函','Draft the demand letter again');
+   if(goal==='bundle')return tr('请重新准备证据清单','請重新準備證據清單','Prepare the evidence list again');
+  }
+  return tr('继续追薪','繼續追薪','Retry pay check');
+ }
  function wageCard(a,latest){
   const t=(cn,en)=>currentLang==='en'?en:L(cn);
   const order=a.wage_order,n=a.state.wage_note,phase=order.phase;
@@ -218,27 +240,51 @@ const bayAgent=(()=>{
   const prompt={
    manual:t('有多笔、币种或金额需要核实。请按月份分行填写，暂不合计。','Check months, currencies and amounts separately. No total yet.'),
    collect:t('还需要你确认','Please confirm')+' '+(order.plan?.gap?[order.plan.gap]:order.need).map(k=>missing[k]).join(' · '),
+   receipt:order.reason==='promise'?tr('先按实际到账核对。对方说会付或已付，不能当作你已收到。','先按實際到賬核對。對方說會付或已付，不能當作你已收到。','A promised or reported transfer is not a confirmed deposit.'):
+    order.reason==='other'?tr('这笔款可能不是工资，暂不计入。','這筆款可能不是工資，暫不計入。','This may be a non-wage payment. It has been left out.'):
+    tr('这笔是新到账，还是这个月的累计实收？','這筆是新到賬，還是這個月的累計實收？','Is this an additional deposit or the total received for the month?'),
    retry:t('复算没通过，已暂停生成。可以重试或手动核对。','Cross-check unavailable. Retry or check manually.'),
    check:t('按这两笔金额没有正差额，先核对月份、补发和扣款。','No positive balance. Check month, back pay and deductions.'),
-   review:t('已复算。确认月份和税费口径后，可生成差额表和催付函草稿。','Cross-checked. Review the month and tax basis before preparing a table and letter.')
+   review:order.preview?tr('已复算。确认月份和税费口径后，可下载下方草稿。','已覆算。確認月份和稅費口徑後，可下載下方草稿。','Cross-checked. Review the month and tax basis before downloading the draft.'):
+    t('已复算。确认月份和税费口径后，可在工作区生成差额表。','Cross-checked. Review the month and tax basis before preparing a table.')
   };
   const known=n?[n.year,n.month&&t(n.month+' 月','month '+n.month),n.due&&t('应付 ','Due ')+n.due,n.paid&&t('已付 ','Paid ')+n.paid].filter(Boolean).join(' · '):'';
   const heading=order.estimate?t('试算差额 ','Provisional gap ')+order.currency+' '+order.estimate:t('核对工资差额','Reconcile pay');
   let html='<section class="bayRun"><header><b>'+esc(heading)+'</b><span>'+modes()[a.mode]+'</span></header>'+
     (known?'<small>'+esc(known)+'</small>':'')+'<p>'+esc(prompt[phase])+'</p>'+
-    '<small>'+t('可用工资条核对应付、流水核对到账。争议涉及工时再补考勤和审批。金额以你提供的情况为准。','Check payslips against deposits. Add attendance and approvals for disputed hours. Based on your account.')+'</small>';
+    (phase==='receipt'?'':'<small>'+t('可用工资条核对应付、流水核对到账。争议涉及工时再补考勤和审批。金额以你提供的情况为准。','Check payslips against deposits. Add attendance and approvals for disputed hours. Based on your account.')+'</small>');
+  if(phase==='receipt'){
+   html+='<p>'+tr('请核对该月工资，回复“累计已付”加金额。确认前暂停出函。','請核對該月工資，回覆「累計已付」加金額。確認前暫停出函。','Check that month’s pay. Reply with “Total paid” and the amount. Drafting is paused.')+'</p>';
+   if(latest&&!order.paused){
+    html+='<div class="bayPayChoices">';
+    const choice=(key,label,amount)=>'<button type="button" data-bay="'+key+'"><span>'+esc(label)+'</span><b>'+esc(order.currency+' '+amount)+'</b></button>';
+    if(order.proposed_total)html+=choice('payExtra',tr('新增后累计','新增後累計','Total with deposit'),order.proposed_total);
+    if(order.reason==='receipt'&&n?.candidate)html+=choice('payTotal',tr('更正累计实收','更正累計實收','Correct total to'),n.candidate);
+    if(n?.paid)html+=choice('payKeep',tr('实收不变','實收不變','Keep previous total'),n.paid);
+    html+='</div>';
+   }
+  }
+  if(order.planning_failed)html+='<small>'+t('暂时无法规划后续步骤，可在工作区手动继续。','Planning unavailable. Continue in the workspace.')+'</small>';
   if(order.plan){
    const first={bank:t('先对照银行入账与付款凭证。','Compare bank credits and transfer receipts first.'),hours:t('先留好排班、打卡和加班审批记录。','Keep rosters, clock records and overtime approvals first.'),deduction:t('先索取扣款明细和依据。','Request an itemised deduction statement first.'),payroll:t('先核对工资条和约定的工资构成。','Compare payslips with agreed pay first.')};
    html+='<p>'+esc(first[order.plan.evidence]||'')+'</p>';
-   if(order.preview)html+='<details><summary>'+t(order.plan.tool==='letter'?'查看催付函草稿 · 未发送':'查看咨询准备单','Preview in Chinese · not sent')+'</summary><p style="white-space:pre-line">'+esc(order.preview)+'</p></details>';
+   if(order.preview){
+    const isLetter=(order.delivered||order.plan.tool)==='letter',preview=order.previews?.[currentLang]||order.preview;
+    const label=isLetter?tr('催付函草稿 · 未发送','催付函草稿 · 未發送','Payment request · unsent draft'):tr('咨询准备单','諮詢準備單','Consultation checklist');
+    if(order.recovery)html+='<p>'+t(isLetter?'准备单未通过检查，已改为生成催付函草稿。':'催付函未通过检查，已改为生成咨询准备单。',isLetter?'Checklist unavailable. Prepared a payment draft instead.':'Draft unavailable. Prepared a checklist instead.')+'</p>';
+    html+='<details class="bayPayPreview"><summary>'+esc(label)+'</summary><p style="white-space:pre-line">'+esc(preview)+'</p>'+
+      (latest&&!order.paused?'<button type="button" class="bayJump" data-bay="payText">'+tr('下载文本','下載文字','Save text')+' · TXT</button>':'')+'</details>';
+   }
    if(order.preview_failed)html+='<small>'+t('附加草稿未生成，可在工作区重试。','Preview unavailable. Retry in workspace.')+'</small>';
   }
   if(a.online_sources||a.legal_sources?.length)html+=taskDesk.sources(a);
   html+=trace(a);
   if(latest){
+   if(!order.paused&&phase==='review'&&(order.preview_failed||order.recovery||order.planning_failed))
+    html+='<button type="button" class="bayJump" data-bay="retryPay">'+tr('按原要求重试','按原要求重試','Retry original request')+'</button>';
    if(phase==='retry')html+='<button class="bayJump" data-bay="retryPay">'+t('重新复算','Retry')+'</button>';
    if(order.paused)html+='<button class="bayJump" data-bay="resumePay">'+t('继续核对','Resume')+'</button>';
-   else html+=taskDesk.card(a)+'<button class="bayJump" data-bay="pausePay">'+t('稍后继续','Pause')+'</button>';
+   else html+=(phase==='receipt'?'':taskDesk.card(a))+'<button class="bayJump" data-bay="pausePay">'+t('稍后继续','Pause')+'</button>';
    html+='<button class="bayJump" data-bay="cancelPay">'+t('取消试算','Cancel check')+'</button>';
   }
   return html+'</section>';
@@ -287,11 +333,26 @@ const bayAgent=(()=>{
  }
  byId('chatFeed').addEventListener('click',e=>{
   const b=e.target.closest('[data-bay]');if(!b)return;
-  if(['cancelPay','pausePay','resumePay','retryPay'].includes(b.dataset.bay)){
+  if(['cancelPay','pausePay','resumePay','retryPay','payText','payTotal','payExtra','payKeep'].includes(b.dataset.bay)){
    const d=activePractice(),last=d.messages.at(-1),order=last?.agent?.wage_order;
    if(!order||last.stale||d.busy||order.closed)return;
+   if(b.dataset.bay==='payText'){
+    if(!order.preview||order.paused||order.phase!=='review')return;
+    const content=order.previews?.[currentLang]||order.preview;
+    savePrivateText(content.split('\n'),'BayLabor-'+(order.delivered==='letter'?'draft':'checklist')+'-'+order.period+'.txt');return;
+   }
+   if(['payTotal','payExtra','payKeep'].includes(b.dataset.bay)){
+    if(order.phase!=='receipt'||order.paused)return;
+    const n=last.agent.state.wage_note;
+    const amount={payExtra:order.proposed_total,payTotal:n?.candidate,payKeep:n?.paid}[b.dataset.bay];
+    if(!amount||!/^\d{1,7}(?:\.\d{1,2})?$/.test(amount))return;
+    sendWorkerConsult({message:tr('累计已付','累計已付','Total paid ')+amount,agent:d.mission});return;
+   }
    if(b.dataset.bay==='retryPay'){
-    sendWorkerConsult({message:tr('继续追薪','繼續追薪','Retry pay check'),agent:d.mission});return;
+    if(order.paused)return;
+    const goal=last.agent.state.wage_note?.requested;
+    const message=phaseRetry(order,goal);
+    sendWorkerConsult({message,agent:d.mission});return;
    }
    if(b.dataset.bay==='cancelPay'){
     order.closed=true;delete last.agent.state.wage_note;

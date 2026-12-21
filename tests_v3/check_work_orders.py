@@ -18,7 +18,7 @@ from docx import Document
 from fastapi.testclient import TestClient
 from playwright.sync_api import expect, sync_playwright
 
-from baylabor import live_lookup
+from baylabor import live_lookup, service_mcp
 from baylabor.api import app
 
 
@@ -117,6 +117,51 @@ def checks(api, browser, width):
         p.click("#pjFollowReply")
         p.wait_for_selector("#pjIncoming")
         fresh()
+        p.fill(
+            "#chatInput", "2026年10月工资同口径应付10000元，已付7000元，请写催付函。"
+        )
+        p.click("#btnSend")
+        p.locator(".bayPayPreview summary").last.wait_for()
+        p.fill("#chatInput", "HR说周五会到账3000元")
+        p.click("#btnSend")
+        p.wait_for_selector("[data-bay=payKeep]")
+        assert not p.locator("[data-bay=payExtra]").count()
+        assert not p.locator("[data-bay=payText]").count()
+        p.click("[data-bay=payKeep]")
+        p.locator("[data-bay=payText]").wait_for(state="attached")
+        p.fill("#chatInput", "今天又到账1000.25元")
+        p.click("#btnSend")
+        p.wait_for_selector("[data-bay=payExtra]")
+        expect(p.locator("[data-bay=payExtra]")).to_contain_text("8000.25")
+        shot("receipt")
+        p.click("[data-bay=payExtra]")
+        p.locator("[data-bay=payText]").wait_for(state="attached")
+        p.locator(".bayPayPreview summary").last.click()
+        p.locator("[data-bay=payText]").scroll_into_view_if_needed()
+        shot("draft")
+        with p.expect_download() as letter:
+            p.click("[data-bay=payText]")
+        raw = letter.value.path().read_text("utf-8-sig")
+        assert all(x in raw for x in ("1,999.75", "8,000.25", "2026-10", "CNY"))
+        assert "3,000.00" not in raw
+        if width == 390:
+            original = service_mcp.run
+
+            async def unavailable(q, case):
+                if q.kind == "letter":
+                    raise TimeoutError()
+                return await original(q, case)
+
+            with patch.object(service_mcp, "run", unavailable):
+                p.fill("#chatInput", "请再帮我写催付函")
+                p.click("#btnSend")
+                p.wait_for_selector("[data-bay=retryPay]")
+                assert not p.locator("[data-bay=payText]").count()
+                shot("outage")
+            p.click("[data-bay=retryPay]")
+            p.locator("[data-bay=payText]").wait_for(state="attached")
+            expect(p.locator(".bayPayPreview").last).to_contain_text("1,999.75")
+        fresh()
         p.click("#baySources")
         p.fill("#bay-contract", "劳动合同\n工作地点深圳\n月薪12000元\n试用期一个月")
         p.click("#bayVersions summary")
@@ -140,6 +185,25 @@ def checks(api, browser, width):
             p.click("[data-bay=export]")
         txt = dl.value.path().read_text("utf8")
         assert all(x in txt for x in ("10000", "12000", "L3", "旧版", "新版"))
+        fresh()
+        p.click("#baySources")
+        p.fill("#bay-listing", "岗位工程师\n工资10000元\n年终奖金两个月\n工作地点深圳")
+        p.fill(
+            "#bay-offer",
+            "岗位工程师\n月薪10000元\n试用期底薪8000元\n年终奖只看绩效\n工作地点深圳",
+        )
+        p.click("#bayApply")
+        pay = p.locator(".bayComparison details").filter(has_text="工资 · 招聘")
+        pay.locator("summary").click()
+        expect(pay).to_contain_text("试用期底薪8000元")
+        expect(pay).to_contain_text("年终奖只看绩效")
+        assert "L4" in pay.inner_text()
+        pay.scroll_into_view_if_needed()
+        shot("offer")
+        with p.expect_download() as dl:
+            p.click("[data-bay=export]")
+        txt = dl.value.path().read_text("utf-8-sig")
+        assert all(x in txt for x in ("8000", "绩效", "L4", "年终奖金两个月"))
         p.goto("https://test.invalid/community", wait_until="networkidle")
         p.click("#ask")
         p.fill("#subject", "测试工资")
