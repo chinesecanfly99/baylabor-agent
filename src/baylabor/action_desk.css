@@ -381,3 +381,9 @@
 #panelChat .deskSources p,#panelChat .bayRun>.bayTrace li{margin:0;padding:11px 0;border-bottom:1px solid #edf0f4;line-height:1.65}
 #panelChat .deskSources p:last-of-type,#panelChat .bayRun>.bayTrace li:last-child{border:0}
 #panelChat .deskSources a{color:#225f9d;text-underline-offset:3px}
+
+#taskDesk .pjTrail{margin-block:0 12px;overflow-wrap:anywhere}
+#taskDesk .pjTrail small{display:block;line-height:1.6}
+#taskDesk .pjTrail .pjEntry{display:grid;gap:3px;border-top:1px solid var(--line);padding-block:10px;font-variant-numeric:tabular-nums}
+#taskDesk .pjTrail .pjEntry b{font-weight:550}
+#taskDesk .pjTrail .pjScopeWarning{padding:10px 12px;border-radius:12px;color:#81500c;background:#fff8e7}

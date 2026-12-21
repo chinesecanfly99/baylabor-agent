@@ -11,6 +11,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import Field
 
 from . import (
+    case_record,
     delivery_review,
     desk_research,
     public_search,
@@ -144,11 +145,14 @@ async def project(p: studio.Project):
         async with asyncio.timeout(19):
             result = await studio.execute(p, task, case)
             tool_locale.present(task, result["reports"], result)
+            result['record'] = case_record.attach(p, result)
             missing = []
             files = await asyncio.to_thread(
                 service_files.make_files, task, result["reports"], case, missing=missing
             )
             result["missing"] = missing
+            if missing:
+                case_record.mark_partial(p,result)
             result["delivery"] = delivery_review.inventory(task, result["reports"], files, missing)
             bundle = await asyncio.to_thread(service_files.archive, files)
     except (

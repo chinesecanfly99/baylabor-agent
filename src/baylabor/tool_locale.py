@@ -2,6 +2,7 @@
 
 import re
 
+from .case_record import FIELDS
 from .tool_messages import MESSAGES
 
 _TEMPLATES = [(key.split("{}"), pair) for key, pair in MESSAGES.items() if "{}" in key]
@@ -16,6 +17,17 @@ def text(lang, value):
     idx = 1 if lang == "en" else 0
     if value in MESSAGES:
         return MESSAGES[value][idx]
+    mismatch = "出现不同记录，请核对原件、版本与适用期间。"
+    if mismatch in value and " · " not in value:
+        field, _, quotes = value.partition(mismatch)
+        match = re.fullmatch(r"(\S+?)(?:（参考月 (\d{4}-\d\d)）)? (HKD|CNY|USD)", field)
+        if match and match[1] in FIELDS:
+            field = " ".join(
+                filter(None, (FIELDS[match[1]][idx + 1], match[2], match[3]))
+            )
+        else:
+            field = MESSAGES.get(field, (field, field))[idx]
+        return MESSAGES["{}" + mismatch][idx].format(field) + " " + quotes
     # Never translate an excerpt, even if it happens to be a product label.
     for prefix in ("前信 · ", "本次 · "):
         if value.startswith(prefix + "第 "):

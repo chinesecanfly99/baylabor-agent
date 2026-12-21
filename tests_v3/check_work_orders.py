@@ -167,6 +167,15 @@ def checks(api, browser, width):
         fresh()
         p.click("#bayDesk")
         p.wait_for_selector("#pjPass", state="attached")
+        p.fill("#pjGoal", "核对两个月的工资差额")
+        p.locator("#pjMonths").evaluate("e=>e.closest('details').open=true")
+        p.fill("#pjMonths", "2026-10 18000.25 15000\n2026-11 20000 22500.05")
+        p.click("#pjRun")
+        p.wait_for_selector("#pjZip")
+        p.click(".pjTrail summary")
+        expect(p.locator(".pjTrail")).to_contain_text("工资月 2")
+        p.locator(".pjTrail").scroll_into_view_if_needed()
+        shot("trail")
         p.locator("details").filter(has=p.locator("#pjPass")).locator(
             "summary"
         ).first.click()
@@ -196,6 +205,18 @@ def checks(api, browser, width):
         p.locator("details").filter(has=p.locator("#pjPass")).locator(
             "summary"
         ).first.click()
+        expect(p.locator(".pjRestore")).to_contain_text("工资月 2")
+        p.locator("#pjMonths").evaluate("e=>e.closest('details').open=true")
+        p.fill("#pjMonths", "2026-10 18000.25 15000")
+        with p.expect_request("**/desk/project") as submitted:
+            p.click("#pjRun")
+        assert "reviewLog" not in submitted.value.post_data_json
+        p.wait_for_selector("#pjZip")
+        expect(p.locator(".pjScopeWarning")).to_be_visible()
+        p.click(".pjTrail summary")
+        expect(p.locator(".pjTrail")).to_contain_text("工资月 1")
+        p.locator(".pjTrail").scroll_into_view_if_needed()
+        shot("restored")
         p.click("#vaultList summary")
         p.once("dialog", lambda d: d.accept())
         p.click(".vaultDelete")

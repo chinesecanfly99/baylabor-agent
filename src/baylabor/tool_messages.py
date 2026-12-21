@@ -4,6 +4,9 @@ Placeholders preserve amounts and quoted evidence. No remote translation.
 """
 
 MESSAGES = {
+    "原文工资月": ("原文工資月份","pay month in the extract"),
+    "工资月不明": ("工資月份不明","pay month unclear"),
+    "暂按材料日期，工资月待确认": ("暫按文件日期，工資月份待確認","tentative document date, pay month unconfirmed"),
     "跨月款项待查": ("跨月款項待查", "Payments above the monthly figure"),
     "高于应付的部分 {} {}，单独列示，未冲抵其他月份。请核实补发期间。": ("高於應付的部分 {} {}，單獨列示，未抵銷其他月份。請核實補發期間。", "Payments above the expected amount total {} {}. They do not offset other months. Check which period they cover."),
     "   /   编辑副本 · 请复核": ("   /   編輯副本 · 請覆核", "   /   Edited copy for review"),
