@@ -89,7 +89,7 @@ const studio=(()=>{
  const markKeys=['facts','wages','evidence','reply','topics','request','sources'];
  async function reviewMarks(input,record){
   const content=[[input.goal,input.facts],[input.wages,input.standard,input.proposal],input.evidence||[],input.replies||null,
-    [input.event_date,[...input.topics].sort()],[input.requests,input.narrative],record.policy?.version||''];
+    [input.event_date,[...input.topics].sort()],[input.requests,input.narrative],[record.policy?.version||'',record.policy?.links||[]]];
   if(!globalThis.crypto?.subtle)return {};
   const pairs=await Promise.all(content.map(async(v,i)=>{
    const bytes=new TextEncoder().encode(JSON.stringify(v));
@@ -569,7 +569,8 @@ const studio=(()=>{
     fold(t('专业复核交接单','Review request'),'<div id="pjReferral"></div>')+
     fold(t('执行记录','Run history'),'<small>'+mode+' · '+r.elapsed_ms+' ms</small>'+trace.map(x=>'<p>'+esc(x.name)+' · '+esc(x.state)+' · '+x.ms+' ms</p>').join('')+button('pjTrace',t('导出匿名记录','Export timings')));
   const policy=r.record?.policy;
-  const versionNote=policy?fold(esc(policy.label),policy.lines.map(x=>'<p>'+esc(x)+'</p>').join(''),['expired','unavailable'].includes(policy.state)):'';
+  const versionNote=policy?fold(esc(policy.label),policy.lines.map(x=>'<p>'+esc(x)+'</p>').join('')+
+   (policy.links||[]).filter(x=>/^https:\/\/(hrss\.sz\.gov\.cn|www\.labour\.gov\.hk)\//.test(x.url)).map(x=>'<p><a href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer">'+esc(x.title)+' ↗</a></p>').join(''),['expired','unavailable'].includes(policy.state)):'';
   area.innerHTML=topResult(r,fields,months,t)+
     (r.missing?.length?'<p role="alert">'+t('以下格式未生成，已保留其他文件。','Missing exports. Other files are available.')+' '+esc(r.missing.join(' · '))+'</p>':'')+
     (review.ignored?'<p>'+t('有补充与当前资料不符，已撤下。','Unmatched answers removed.')+'</p>':'')+

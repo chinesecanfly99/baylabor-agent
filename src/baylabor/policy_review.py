@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from . import policy_registry
+from . import policy_editions, policy_registry
 
 CITIES = {
     "深圳": "shenzhen",
@@ -112,7 +112,15 @@ def check(p, branches, today):
             "Registry dates track maintenance only. Verify effective dates and applicability in the original text.",
         )
     )
+    comparisons, links = (
+        policy_editions.compare(p, today, tr)
+        if state not in ("expired", "unavailable")
+        else ([], [])
+    )
+    lines.extend(comparisons)
     return {
+        "links": links,
+        "comparisons": comparisons,
         "state": state,
         "version": version,
         "manual": True,

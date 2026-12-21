@@ -176,6 +176,7 @@ def attach(p, result):
             p, result["branches"], datetime.fromisoformat(record["at"]).date()
         )
         record["policy"] = policy
+        doc["links"].extend(policy["links"])
         doc["sections"].append({"heading": policy["label"], "lines": policy["lines"]})
         if action == "sources":
             record["next"] = policy["label"]
