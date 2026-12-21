@@ -89,13 +89,21 @@ def expected_names(q, reports):
         )
 
 
-def inventory(q, reports, files, missing=()):
+def inventory(q, reports, files, missing=(), *, case=None):
     """A partial export may be downloaded, but must never look complete."""
     generated = {f["name"] for f in files}
     absent = set(missing)
     if len(generated) != len(files) or generated.intersection(absent):
         raise ValueError("ambiguous inventory")
-    if set(expected_names(q, reports)).difference(generated, absent):
+    allowed = set(expected_names(q, reports))
+    if q.kind == "bundle" and case:
+        from .action_desk import eligible
+
+        if eligible(case.get("last_departure_check")):
+            allowed.add(text(q.lang, "离职核对单.docx"))
+    if len(absent) != len(missing) or (generated | absent) - allowed:
+        raise ValueError("unexpected export")
+    if allowed.difference(generated, absent):
         raise ValueError("silent export omission")
     return {
         "state": "partial" if absent else "ready",

@@ -30,9 +30,11 @@ LANG = Literal["zh-CN", "zh-HK", "en"]
 
 @router.get("/config")
 def config():
+    from . import institution
     from .public_search import providers, anonymous_exa
     return {
         "search_providers": providers(),
+        "pilot": institution.enabled(),
         "anonymous_exa": anonymous_exa(),
         "directories": directories(),
         "providers": available(),

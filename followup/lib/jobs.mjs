@@ -29,6 +29,9 @@ function settle(job,digest,now,source){
     if(!fresh&&(source!=='scheduled'||day(job.ran)===day(now)))return false;
   }
   const ids=(feed?.items||[]).filter(x=>x.topics.includes(job.theme)&&x.date>=job.created).slice(0,3);
+  job.attempts=[...(job.attempts||[]),{at:now,by:source,fresh:!!fresh}].slice(-5);
+  // Only a bounded snapshot of public headlines, never visitor-provided text.
+  job.original=ids.map(({title,date,url})=>({title,date,url}));
   job.ran=now;
   job.runBy=source;
   job.state=fresh?'checked':'partial';
@@ -44,7 +47,7 @@ function present(job,digest,now){
   const feed=digest?.feeds[area];
   const news=feed?.items.filter(x=>x.topics.includes(theme)&&x.date>=job.created).slice(0,3)||[];
   return {area,due,theme,state,ran,runBy,checked,actions:job.actions||[],
-    news,feed:feed?.state==='fresh'&&digest.date!==day(now)?'cached':feed?.state||'unavailable',lastCheck:feed?.checked||null};
+    original:job.original,attempts:job.attempts||[],news,feed:feed?.state==='fresh'&&digest.date!==day(now)?'cached':feed?.state||'unavailable',lastCheck:feed?.checked||null};
 }
 export async function daily(store,now=Date.now(),fetcher=fetch){
   let digest;

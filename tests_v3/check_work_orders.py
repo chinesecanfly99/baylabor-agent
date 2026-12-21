@@ -22,7 +22,7 @@ from baylabor import live_lookup, service_mcp
 from baylabor.api import app
 
 
-def checks(api, browser, width):
+def checks(api, browser, width, *, portal=False):
     errors = []
     consultations = []
     output = os.environ.get("ORDER_SHOTS")
@@ -34,6 +34,10 @@ def checks(api, browser, width):
         locale="zh-CN",
         service_workers="block",
     )
+    if portal:
+        p.context.add_cookies(
+            [{"name": "bl_signed", "value": "1", "url": "https://test.invalid/"}]
+        )
     p.on("pageerror", lambda ex: errors.append(str(ex)))
     p.set_default_timeout(6500)
 
@@ -45,7 +49,16 @@ def checks(api, browser, width):
         if url.path.endswith("/consult"):
             consultations.append(url.path)
         headers = {
-            k: v for k, v in req.headers.items() if k in ("content-type", "accept")
+            k: v
+            for k, v in req.headers.items()
+            if k
+            in (
+                "content-type",
+                "accept",
+                "origin",
+                "x-baylabor-pilot",
+                "x-baylabor-space",
+            )
         }
         res = api.request(
             req.method,
@@ -99,6 +112,42 @@ def checks(api, browser, width):
         p.click("#pjRun")
         p.wait_for_selector("#pjZip")
         shot("done")
+        p.click("#pjTabDocs")
+        p.locator("details").filter(has=p.locator("#pjLocal")).locator(
+            "summary"
+        ).click()
+        if portal:
+            p.click("#pjPortal")
+            p.select_option("#pjQueue select", "demo")
+            with p.expect_request("**/desk/pilot") as request:
+                p.get_by_role("button", name="同意向所选机构分享以上分类").click()
+            command = request.value.post_data_json
+            assert (
+                command["flags"] == []
+                and command["org"] == "demo"
+                and command["consent"]
+            )
+            expect(p.locator("#pjQueue")).to_contain_text("已提交分流")
+            p.locator("#pjQueue").scroll_into_view_if_needed()
+            shot("pilot")
+            p.locator("#pjQueue").get_by_role("button", name="撤回").click()
+            expect(p.locator("#pjQueue select")).to_be_visible()
+            expect(p.locator("#pjQueue")).not_to_contain_text("已提交分流")
+            assert not errors
+            print("PASS", width, "synthetic login, referral and withdrawal")
+            return
+        expect(p.locator("#pjPortal")).to_have_count(0)
+        p.check("#pjRisks")
+        p.locator("#pjLocal").scroll_into_view_if_needed()
+        shot("handoff")
+        with p.expect_download() as handoff:
+            p.click("#pjLocal")
+        content = handoff.value.path().read_text("utf-8-sig")
+        assert "交接单" in content and "内地" in content
+        assert all(
+            x not in content for x in ("10000", "7000", "2026", "催付函", "深圳")
+        )
+        p.click("#pjTabChecks")
         with p.expect_download() as dl:
             p.click("#pjZip")
         with ZipFile(dl.value.path()) as z:
@@ -282,8 +331,21 @@ def checks(api, browser, width):
             "summary"
         ).first.click()
         expect(p.locator(".pjRestore")).to_contain_text("工资月 2")
+        expect(p.locator(".pjRestore")).to_contain_text("待查原文")
         expect(p.locator("#pjEvent")).to_have_value("2025-10-12")
         p.locator("#pjMonths").evaluate("e=>e.closest('details').open=true")
+        if width == 390:
+            p.fill("#pjMonths", "2026-10 18000.25 14999\n2026-11 20000 22500.05")
+            with p.expect_request("**/desk/project") as req:
+                p.click("#pjRun")
+            assert "marks" not in req.value.post_data_json
+            p.wait_for_selector("#pjChanges")
+            expect(p.locator("#pjChanges")).to_contain_text("工资或报价")
+            p.get_by_text("分项进度",exact=False).last.click()
+            expect(p.locator("#pjPanelChecks")).to_contain_text("待查原文")
+            shot("changes")
+            p.click("#pjInputs > summary")
+            p.locator("#pjMonths").evaluate("e=>e.closest('details').open=true")
         p.fill("#pjMonths", "2026-10 18000.25 15000")
         with p.expect_request("**/desk/project") as submitted:
             p.click("#pjRun")

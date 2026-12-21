@@ -85,14 +85,128 @@ const studio=(()=>{
   return {salt:pack(salt),iv:pack(iv),data:pack(new Uint8Array(await subtle.encrypt(params,key,enc.encode(JSON.stringify(input)))))};
  }
  const metadata=rows=>rows.map(({name,date,source,purpose})=>({name,date,source,purpose}));
- // Only small counters travel in a user-encrypted backup. They never authorize a step.
+ // Kept only with the password-protected snapshot. Never transmit these identifiers.
+ const markKeys=['facts','wages','evidence','reply','topics','request','sources'];
+ async function reviewMarks(input,record){
+  const content=[[input.goal,input.facts],[input.wages,input.standard,input.proposal],input.evidence||[],input.replies||null,
+    [input.event_date,[...input.topics].sort()],[input.requests,input.narrative],record.policy?.version||''];
+  if(!globalThis.crypto?.subtle)return {};
+  const pairs=await Promise.all(content.map(async(v,i)=>{
+   const bytes=new TextEncoder().encode(JSON.stringify(v));
+   return [markKeys[i],pack(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)))];
+  }));
+  return Object.fromEntries(pairs);
+ }
+ function compareRun(now,previous,t){
+  if(!previous)return '';
+  const labels=[t('目标或事实','Goal or facts'),t('工资或报价','Pay or proposal'),t('证据目录或摘录','Evidence or extracts'),
+    t('回信','Reply'),t('争议主题或日期','Topics or event date'),t('申请材料','Application'),t('依据版本','Source version')];
+  const changed=markKeys.flatMap((k,i)=>previous.marks[k]&&now.marks[k]&&previous.marks[k]!==now.marks[k]?[labels[i]]:[]);
+  if(!changed.length)return '';
+  return '<p id="pjChanges" role="status">'+t('与上次相比有变化','Changed since last check')+' · '+esc(changed.join(' / '))+
+    '</p><small>'+t('请按本次材料重新核实，原有结论不自动沿用。','Recheck the current evidence. Earlier conclusions do not carry over.')+'</small>';
+ }
+ function handoff(tools,w,r){
+  const {t,d,save,button}=tools,host=byId('pjReferral'),region=d.jurisdiction;
+  const names=items(region==='HK',t);
+  const topics=r.branches.map(x=>x.topic).filter(x=>Object.hasOwn(names,x));
+  const limits={signature:t('签署前核查','Before signing'),partial:t('步骤未完成','Incomplete step'),excess:t('多付与少付','Shortfalls and overpayments'),
+   currency:t('不同币种','Different currencies'),conflict:t('事实冲突','Conflicting records'),source:t('来源待核','Sources'),version:t('适用日期','Applicable date'),
+   evidence:t('材料缺口','Evidence gaps'),clarify:t('待澄清','Clarifications'),manual:t('原件核对','Originals')};
+  const risks=(r.assurance?.flags||[]).filter(x=>Object.hasOwn(limits,x));
+  const label=(v,bank)=>v.map(k=>bank[k]).join(' · ');
+  const location=code=>code==='HK'?t('香港','Hong Kong'):t('内地','Mainland China');
+  const lines=()=>[t('专业复核交接单','Review request'),location(region),label(topics,names),label(flags(),limits),
+   t('请协助确认材料缺口和下一步。仅作初步分流。','Please check evidence gaps and next steps. Initial triage only.')].filter(Boolean);
+  const valid=()=>host.isConnected&&tools.current()&&w.result===r&&!w.dirty&&w.fingerprint===stamp(d,tools.s);
+  const flags=()=>byId('pjRisks').checked?risks:[];
+  host.innerHTML=option('pjRisks',t('同时列出待核类别','Include review categories'))+
+   '<div class="deskBox" id="pjPreview" aria-live="polite"></div><small>'+t('仅含地区与所选类别，不含个人原文、金额或附件。下载不会发送。','Region and selected categories only. No personal text, amounts or attachments. Downloading sends nothing.')+'</small>'+
+   '<div class="deskRow">'+button('pjLocal',t('下载交接单','Download request'))+
+   (tools.pilot()?button('pjPortal',t('查看机构与进度','Partners and progress')):'')+'</div><div id="pjQueue"></div><small role="status" id="pjOutcome"></small>';
+  const queue=byId('pjQueue'),out=byId('pjOutcome');
+  function preview(){
+   byId('pjPreview').replaceChildren(...lines().map(s=>{const p=document.createElement('p');p.textContent=s;return p}));
+   queue.replaceChildren();out.textContent='';
+  }
+  byId('pjRisks').onchange=preview;preview();
+  byId('pjLocal').onclick=()=>{if(valid())save(new Blob(['\uFEFF',lines().join('\n')],{type:'text/plain;charset=utf-8'}),'BayLabor-review.txt')};
+  if(!byId('pjPortal'))return;
+  const actions={withdraw:t('撤回','Withdraw'),accept:t('受理','Accept'),originals:t('退回补原件','Request originals'),dates:t('退回核对日期','Clarify dates'),
+   assistance:t('建议专业咨询','Seek professional advice'),talk:t('建议书面沟通','Ask in writing'),sent:t('已提交分流','Shared for triage'),
+   accepted:t('待独立复核','Awaiting independent review'),reviewed:t('已复核分流','Triage reviewed'),returned:t('待补资料','Clarification requested')};
+  const make=(tag,value,parent=queue)=>{const el=document.createElement(tag);el.textContent=value;parent.append(el);return el};
+  let busy=false;
+  async function update(command){
+   if(!valid()||busy)return;
+   busy=true;out.textContent=t('处理中…','Working…');queue.replaceChildren();
+   byId('pjRisks').disabled=true;
+   async function api(body){
+    const res=await workerFetch(endpoint+'pilot',{method:'POST',headers:{'Content-Type':'application/json','X-BayLabor-Pilot':'1'},body:JSON.stringify(body),signal:AbortSignal.timeout(8000)});
+    if(!res.ok)throw Error(String(res.status));
+    return res.json();
+   }
+   try{
+    if(command){
+     const result=await api(command);
+     if(!valid())return;
+     if(command.op==='stats'){out.textContent=command.org+' · '+t('近30天各操作次数','Events over 30 days')+' · '+Object.entries(result.events).map(([k,n])=>({send:actions.sent,accept:actions.accept,return:actions.returned,approve:actions.reviewed,withdraw:actions.withdraw}[k]+' '+n)).join(' / ')}
+    }
+    const v=await api({op:'overview',region});
+    if(!valid())return;
+    if(command?.op!=='stats')out.textContent=command?t('进度已更新','Progress updated'):'';
+    if(v.recipients.length&&(topics.length||flags().length)){
+     const chooser=make('select','');chooser.setAttribute('aria-label',t('接收机构','Recipient'));
+     make('option',t('选择接收机构','Choose recipient'),chooser).value='';
+     v.recipients.forEach(org=>make('option',org,chooser));
+     make('small',t('本站按账号代号保存，机构仅看到分类与单号。交接记录保留30天，可撤回，审计保留90天。不会自动提交申请。','The site links an account code. The recipient sees only categories and ticket details. Withdraw within 30 days. Audit lasts 90 days. No application is filed.'));
+     const confirm=make('button',t('同意向所选机构分享以上分类','Share these categories with the selected recipient'));
+     confirm.disabled=true;
+     chooser.onchange=()=>{confirm.disabled=!chooser.value};
+     confirm.onclick=()=>{if(chooser.value)update({op:'send',org:chooser.value,id:crypto.randomUUID().replaceAll('-',''),consent:true,region,topics,flags:flags()})};
+    }
+    make('small',t('仅显示当前地区的交接进度','Only this region is shown'));
+    for(const x of v.queue.filter(x=>x.region===region)){
+     const row=make('div','');row.className='deskBox';
+     make('b',x.org+' · '+actions[x.state]+' · '+x.id.slice(0,8),row);
+     make('p',[label(x.topics,names),label(x.flags,limits),actions[x.decision]].filter(Boolean).join(' / '),row);
+     const run=(op,decision='')=>{make('button',actions[decision||op],row).onclick=()=>update({op,org:x.org,id:x.id,revision:x.revision,decision})};
+     if(x.access==='owner')run('withdraw');
+     if(x.access==='intake')run('accept');
+     if(x.access==='review'){run('return','dates');run('return','originals');run('approve','assistance');run('approve','talk')}
+    }
+    for(const org of v.audits)make('button',org+' · '+t('试点统计','Pilot counts')).onclick=()=>update({op:'stats',org});
+    const info=make('details','');make('summary',t('机构人员登记代号','Staff enrolment code'),info);
+    make('p',v.member,info).style.overflowWrap='anywhere';
+   }catch(err){
+    if(valid())out.textContent=err.message==='401'?t('请先登录','Sign in first'):t('未确认结果，请先刷新进度，勿重复提交。','Unconfirmed. Refresh progress before resubmitting.');
+   }finally{busy=false;if(valid())byId('pjRisks').disabled=false}
+  }
+  byId('pjPortal').onclick=()=>update();
+ }
+ function progress(b){return b.failed?'retry':!b.audit.rules?'text':'scope'}
+ function progressName(key,t){
+  return {retry:t('需重查来源','Retry sources'),text:t('待查原文','Check original text'),scope:t('待确认适用条件','Confirm applicability')}[key]||'';
+ }
+ function workstreams(r,t,fields,w){
+  const prior=w.reviewLog.at(-2);
+  const lines=r.branches.map(b=>{
+   const was=prior?.states?.[prior.topics.indexOf(b.topic)];
+   const state=(was&&was!==progress(b)?progressName(was,t)+' → ':'')+progressName(progress(b),t);
+   return '<div class="pjEntry"><b>'+esc(fields[b.topic]||b.topic)+'</b><span>'+state+'</span></div>';
+  });
+  return lines.length?fold(t('分项进度','Review by topic')+' · '+lines.length,lines.join('')):'';
+ }
  function readLog(rows=[]){
   if(!Array.isArray(rows)||rows.length>6)throw Error();
-  return rows.map(({date,open,indexed,excerpts,months,reply})=>{
+  return rows.map(({date,open,indexed,excerpts,months,reply,marks={},topics=[],states=[]})=>{
    if(typeof date!=='string'||!/^20\d\d-\d\d-\d\d$/.test(date)||new Date(date+'T00:00:00Z').toISOString().slice(0,10)!==date||
       ![open,indexed,excerpts,months].every(x=>Number.isInteger(x)&&x>=0)||
       open>10000||indexed>50||excerpts>indexed||months>36||typeof reply!=='boolean')throw Error();
-   return {date,open,indexed,excerpts,months,reply};
+   if(!marks||Array.isArray(marks)||typeof marks!=='object'||Object.entries(marks).some(([k,x])=>!markKeys.includes(k)||typeof x!=='string'||!/^[a-zA-Z0-9+/]{43}=$/.test(x)))throw Error();
+   if(!Array.isArray(topics)||topics.length>3||topics.some(x=>typeof x!=='string'||!/^[a-z_]{1,30}$/.test(x)))throw Error();
+   if(!Array.isArray(states)||states.length&&states.length!==topics.length||states.some(x=>!['retry','text','scope'].includes(x)))throw Error();
+   return {date,open,indexed,excerpts,months,reply,marks,topics,states};
   });
  }
  function lastScope(item,t){
@@ -101,7 +215,9 @@ const studio=(()=>{
  function restoreNote(w,t){
   const last=w.reviewLog.at(-1);
   if(!last)return '';
-  return '<p>'+t('上次核对','Last check')+' · '+lastScope(last,t)+'</p><small>'+t('原文和回信不随档保存。请按需重新提供，旧问题不会自动视为已解决。','Reattach relevant files and replies. Earlier questions remain unverified.')+'</small>';
+  const names=items(true,t),other=items(false,t);
+  const topics=last.topics.map((k,i)=>[Object.hasOwn(names,k)?names[k]:Object.hasOwn(other,k)?other[k]:'',progressName(last.states[i],t)].filter(Boolean).join(' · ')).filter(Boolean);
+  return (topics.length?'<p>'+t('上次主题','Prior topics')+' · '+esc(topics.join(' / '))+'</p>':'')+'<p>'+t('上次核对','Last check')+' · '+lastScope(last,t)+'</p><small>'+t('原文和回信不随档保存。请按需重新提供，旧问题不会自动视为已解决。','Reattach relevant files and replies. Earlier questions remain unverified.')+'</small>';
  }
  function caseSummary(r,w,t){
   const rec=r.record;
@@ -115,7 +231,7 @@ const studio=(()=>{
     rec.excerpts?'<p>'+t('未定位可比对的工资金额，请查原件。','No pay figures identified. Check originals.')+'</p>':'')+
    (rec.omitted?'<p>'+t('另有 ','Omitted ')+rec.omitted+t(' 条，请分批核对。',' entries. Review in smaller batches.')+'</p>':'')+
    (prior.length?'<p>'+t('此前核对 · 只记录范围，不代表已办结','Earlier scope · completion not inferred')+'</p>'+prior.slice().reverse().map(x=>'<small>'+lastScope(x,t)+'</small>').join(''):'');
-  return '<section class="pjTrail">'+alert+fold(esc(rec.next)+' · '+t('核对记录','Review trail'),details)+'</section>';
+  return '<section class="pjTrail">'+alert+compareRun(now,prior.at(-1),t)+fold(esc(rec.next)+' · '+t('核对记录','Review trail'),details)+'</section>';
  }
  function checkpoint(tools,w,fields,recent){
   const {s,d,t,save,note,current,select}=tools;
@@ -432,7 +548,12 @@ const studio=(()=>{
    ['Docs',t('文件包','Files'),r.files.length]
   ];
   const {bar,panel}=segments('pj',tabs,t);
-  const checks=caseSummary(r,w,t)+(first?'<div class="pjQuestion"><b>'+esc(first.question)+'</b><p>'+esc(first.detail)+'</p><div class="deskRow" id="pjChoices"></div></div>':'')+
+  const audit=r.assurance,verdict=audit?fold(t('使用前复核','Before you use these drafts')+' · '+audit.notes.length,
+    '<small>'+t('文件已生成不代表事实或法律依据已确认。','Generated files still require factual and legal review.')+'</small>'+
+    audit.notes.map(x=>'<p>'+esc(x)+'</p>').join('')+
+    (audit.critic==='live'?t('模型复核了处理顺序','Model reviewed the priority'):audit.critic==='unavailable'?t('模型不可用，沿用程序检查','Model unavailable. Rule checks retained.'):''),
+    false):'';
+  const checks=caseSummary(r,w,t)+verdict+workstreams(r,t,fields,w)+(first?'<div class="pjQuestion"><b>'+esc(first.question)+'</b><p>'+esc(first.detail)+'</p><div class="deskRow" id="pjChoices"></div></div>':'')+
     (review.correspondence?'<div id="pjCorrespondence"></div>':'')+
     (r.gaps.length?'<div class="pjBar"><b>'+t('待核清单','Checklist')+'</b><small>'+t('勾选仅标为已读','Mark as read only')+'</small></div><div class="pjList">'+
       r.gaps.map((x,i)=>{
@@ -445,6 +566,7 @@ const studio=(()=>{
     (resolved.length&&!review.correspondence?fold(t('可以这样问 HR','Draft for HR'),[...new Set(resolved.map(x=>x.request))].map(x=>'<p>'+esc(x)+'</p>').join('')):'')+diff;
   const docs='<div class="pjBar"><b>'+t('分别下载','Individual files')+'</b><small>'+r.files.length+t(' 个文件',' files')+'</small></div>'+
     '<div id="pjFiles" class="pjList"></div><div id="pjEdit"></div>'+
+    fold(t('专业复核交接单','Review request'),'<div id="pjReferral"></div>')+
     fold(t('执行记录','Run history'),'<small>'+mode+' · '+r.elapsed_ms+' ms</small>'+trace.map(x=>'<p>'+esc(x.name)+' · '+esc(x.state)+' · '+x.ms+' ms</p>').join('')+button('pjTrace',t('导出匿名记录','Export timings')));
   const policy=r.record?.policy;
   const versionNote=policy?fold(esc(policy.label),policy.lines.map(x=>'<p>'+esc(x)+'</p>').join(''),['expired','unavailable'].includes(policy.state)):'';
@@ -497,6 +619,7 @@ const studio=(()=>{
   }
   r.gaps.forEach((_,i)=>byId('pjCheck'+i).onchange=e=>{w.done=w.done.filter(j=>j!==i);if(e.target.checked)w.done.push(i);byId('pjTabChecks').querySelector('span').textContent=w.done.length+'/'+r.gaps.length});
   byId('pjZip').onclick=()=>save(new Blob([unpack(r.zip)],{type:'application/zip'}),'BayLabor-work.zip');
+  handoff(tools,w,r);
   byId('pjTrace').onclick=()=>save(new Blob([JSON.stringify({schema:2,mode:r.mode,elapsed_ms:r.elapsed_ms,steps:trace,metrics:r.metrics})],{type:'application/json'}),'BayLabor-timings.json');
   byId('pjNext').onclick=()=>select((r.needs_evidence??r.gaps.some(x=>/目录|材料|原件|日期与|不同记录/.test(x)))?'files':r.branches.some(x=>x.failed||!['multi','match'].includes(x.state))?'research':r.reports.some(x=>x.payment_letter||x.title.includes('催付'))?'letter':'reply');
   if(!first&&r.branches.some(x=>x.failed||!['multi','match'].includes(x.state)||x.audit?.level==='example')){
@@ -591,7 +714,7 @@ const studio=(()=>{
      '<label>'+t('事件日期 · 可选，用于核对版本','Event date · optional version check')+'<input type="date" min="2000-01-01" max="2099-12-31" id="pjEvent" value="'+esc(w.eventDate||'')+'"></label>'+
      '<small>'+t('最多三个，按工作地查询。','Up to three topics, scoped by workplace.')+'</small><div class="pjTopics">'+Object.entries(fields).map(([k,v])=>option('pj-'+k,v,w.topics.includes(k))).join('')+'</div>')+
    '<div id="pjAnswers"></div><div id="pjOutline"></div>'+
-   (personalAI.connected()?option('pjAI',t('本次请已连接的模型安排核实顺序，只传地区、主题和问题类别','Let the connected model prioritize this run using only region, topics and issue types')):'')+
+   (personalAI.connected()?option('pjAI',t('本次请已连接的模型安排核实顺序，只传地区、主题和问题类别','Let the connected model prioritize this run using only region, topics and issue types'))+option('pjCritic',t('另请模型独立复核优先级，只传法域和风险类别','Independent model review using region and risk categories only')):'')+
    (connections.mode()==='off'?'<small>'+t('联网已关，仅查本地索引。','Offline. Local index only.')+'</small>':option('pjOnline',t('本次并行查官网，只查工作地与所选主题','Check official sites for this area and topics only')))+
    '<small>'+t('执行时将所填内容交本站生成当前语言的草稿。不会发信、投递或提交申请。','Prepare drafts in the selected language on this service. Nothing is sent to employers or filed.')+'</small>'+
    '<div class="deskRow">'+button('pjRun',t('执行计划','Run plan'),true)+button('pjStop',t('停止','Stop'))+'</div></div></details>'+
@@ -691,7 +814,7 @@ const studio=(()=>{
    if(w.prior.trim()&&!w.incoming.trim()){byId('pjIncoming').closest('details').open=true;byId('pjIncoming').focus();return note(t('请填写本次回信，或清空前信。','Add a current reply or remove the previous one.'))}
    if(w.incoming.trim())payload.replies={latest:w.incoming.trim(),previous:w.prior.trim()};
    payload.answers=w.answers.map(({id,choice})=>({id,choice}));
-   payload.use_live_llm=checked('pjAI');
+   payload.use_live_llm=checked('pjAI');payload.critic=checked('pjCritic');
    if(!hk&&w.terms.some(Boolean)){
     if(!w.terms.every((x,i)=>/^\d+(?:\.\d{1,2})?$/.test(x)&&+x>0&&+x<=(i?10000000:100)))return note(t('请填齐三项正数，系数不超过 100，金额不超过一千万，最多两位小数。','Enter three positive values, N up to 100 and amounts up to 10 million, max two decimals.'));
     const [n,base,extra]=w.terms;payload.proposal={n,base,extra};
@@ -706,7 +829,7 @@ const studio=(()=>{
     payload.wages.push({period,due,paid,hourly,weekday,rest,holiday});
    }
    if(!w.dirty&&w.result)invalid();
-   for(const id of ['pjAI','pjOnline','pjExcerpt','pjApplication'])if(byId(id))byId(id).checked=false;
+   for(const id of ['pjAI','pjCritic','pjOnline','pjExcerpt','pjApplication'])if(byId(id))byId(id).checked=false;
    const start=stamp(d,s),ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),23000);
    const buttons=[run,backup,...plan.querySelectorAll('button,input,textarea')].filter(b=>b!==stop);
    buttons.forEach(b=>b.disabled=true);stop.hidden=false;stop.onclick=()=>ctrl.abort();
@@ -715,6 +838,7 @@ const studio=(()=>{
    note(payload.online?t('正在并行核对材料与官网…','Checking files and official sources…'):t('正在整理材料、复核并打包…','Checking and preparing files…'));
    try{
     const data=await post('project',payload,ctrl.signal);
+    const marks=data.record?await reviewMarks(payload,data.record).catch(()=>({})):{};
     if(!current()||ctrl.signal.aborted)return;
     if(start!==stamp(d,s))return note(t('资料已变化，请重新执行。','Details changed. Please retry.'));
     node.querySelector('.pjRestore')?.remove();
@@ -722,7 +846,7 @@ const studio=(()=>{
     w.lastRun=Object.fromEntries(['pjIndex'].map(id=>[id,checked(id)]));
     if(data.record){
      const {at,pending,indexed,excerpts,months}=data.record;
-     w.reviewLog=readLog([...w.reviewLog,{date:at.slice(0,10),open:pending,indexed,excerpts,months,reply:!!payload.replies}].slice(-6));
+     w.reviewLog=readLog([...w.reviewLog,{date:at.slice(0,10),open:pending,indexed,excerpts,months,reply:!!payload.replies,marks,topics:data.branches.map(b=>b.topic),states:data.branches.map(progress)}].slice(-6));
     }
     Object.assign(w,{result:data,dirty:false,edits:{},done:[],restored:false,fingerprint:start});
     w.needsText=payload.evidence?.some(x=>x.excerpt);

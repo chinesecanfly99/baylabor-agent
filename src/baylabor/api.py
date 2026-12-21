@@ -87,7 +87,7 @@ from . import admin, accounts, personal_ai
 from .agent import run_agent
 from .action_desk import router as desk_router
 from .desk_jobs import router as jobs_router
-from . import deliverable_mcp, service_api
+from . import deliverable_mcp, referral, service_api
 from .desk_research import router as research_router
 from .desk_mail import router as mail_router
 from .case_kit import build_kit
@@ -153,6 +153,7 @@ app.include_router(community_router)
 app.include_router(career_router)
 app.include_router(desk_router)
 app.include_router(service_api.router)
+app.include_router(referral.router)
 app.include_router(jobs_router)
 
 

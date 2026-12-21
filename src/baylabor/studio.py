@@ -30,6 +30,7 @@ class Project(worker_mcp.Area):
     replies: reply_review.Replies | None = None
     proposal: case_followup.Proposal | None = None
     use_live_llm: bool = Field(default=False, strict=True)
+    critic: bool = Field(default=False, strict=True)
     goal: str = Field(min_length=1, max_length=300)
     topics: list[str] = Field(default_factory=list, max_length=3)
     event_date: str = Field(default="", pattern=r"^(?:20\d\d-\d\d-\d\d)?$")
@@ -76,6 +77,7 @@ class Project(worker_mcp.Area):
                     "proposal",
                     "answers",
                     "use_live_llm",
+                    "critic",
                 }
             ),
         )

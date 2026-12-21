@@ -116,3 +116,36 @@ test('unpublished deploys and alternate hosts cannot access the site store',asyn
  }
  assert.equal((await follow(request(create,'https://preview.example'),{deploy:{published:true}})).status,403);
 });
+
+test('per-region revision trail survives errors and keeps only seven change sets',async()=>{
+ const s=new Memory();await refresh(s,start,'scheduled',feed);
+ const change=(title,url=cn)=>u=>u.includes('gov.hk')?feed(u):
+    Response.json([{TITLE:title,URL:url,DOCRELPUBTIME:'2026-05-02'}]);
+ const v=await refresh(s,start+DAY,'scheduled',change('劳动合同政策说明'));
+ assert.equal(v.feeds.PRC.history[0].delta[0].oldTitle,'工资支付情况通报');
+ assert.deepEqual(v.feeds.HK.history,[]);
+ const next=await refresh(s,start+2*DAY,'scheduled',change('工资支付细则',cn.replace('job','new')));
+ assert.deepEqual(next.feeds.PRC.history[0].delta.map(d=>d.change),['added','absent']);
+ const failed=await refresh(s,start+3*DAY,'scheduled',async()=>{throw Error()});
+ assert.deepEqual(failed.feeds.PRC.history,next.feeds.PRC.history);
+ for(let i=4;i<15;i++)await refresh(s,start+i*DAY,'scheduled',change('劳动合同政策说明'+i));
+ assert.equal((await call(s,{op:'brief',area:'PRC'})).history.length,7);
+});
+
+test('a later bulletin never replaces a recovered result and retries stay bounded',async()=>{
+ const s=new Memory();await call(s,create);
+ for(let i=1;i<=6;i++)await daily(s,start+i*DAY,async()=>{throw Error()});
+ const incomplete=await call(s,{op:'check',token},start+6*DAY);
+ assert.equal(incomplete.state,'partial');assert.equal(incomplete.attempts.length,5);
+ await daily(s,start+7*DAY,feed);
+ const next=await daily(s,start+8*DAY,u=>u.includes('gov.hk')?feed(u):
+   Response.json([{TITLE:'工资支付修订公示',URL:cn,DOCRELPUBTIME:'2026-05-09'}]));
+ assert.equal(next.done,0);
+ const result=await call(s,{op:'check',token},start+8*DAY);
+ assert.equal(result.attempts.length,5);assert.equal(result.attempts.at(-1).fresh,true);
+ assert.equal(result.original[0].title,'工资支付情况通报');
+ assert.equal(result.news[0].title,'工资支付修订公示');
+ assert.equal(result.ran,start+7*DAY);
+ await call(s,{op:'stop',token},start+8*DAY);
+ assert.deepEqual(await s.get('jobs/v1'),{});
+});

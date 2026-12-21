@@ -2,7 +2,9 @@
 
 import asyncio
 import base64
+import logging
 import os
+import sqlite3
 import time
 from typing import Literal
 
@@ -11,9 +13,12 @@ from fastapi import APIRouter, HTTPException
 from pydantic import Field
 
 from . import (
+    assurance,
     case_record,
     delivery_review,
     desk_research,
+    export_check,
+    institution,
     public_search,
     service_files,
     service_mcp,
@@ -121,8 +126,8 @@ async def run(q: Request):
             delivery_review.check_evidence(q, reports)
             tool_locale.present(q, reports)
             files = await asyncio.to_thread(service_files.make_files, q, reports, case)
-            delivery = delivery_review.inventory(q, reports, files)
-            bundle = await asyncio.to_thread(service_files.archive, files)
+            delivery = delivery_review.inventory(q, reports, files, case=case)
+            bundle = await asyncio.to_thread(export_check.checked_zip, q, reports, files)
     except (TimeoutError, ValueError, RuntimeError, KeyError, TypeError):
         raise HTTPException(503, "retry") from None
     if case:
@@ -138,6 +143,27 @@ async def run(q: Request):
 
 @router.post("/project")
 async def project(p: studio.Project):
+    if not institution.enabled():
+        return await _project(p)
+    start = time.monotonic()
+    status = "failed"
+    try:
+        result = await _project(p)
+        status = result["delivery"]["state"]
+        if status == "ready" and any(
+            result["metrics"][k]
+            for k in ("failed_steps", "fallbacks", "incomplete_sources")
+        ):
+            status = "degraded"
+        return result
+    finally:
+        try:
+            await asyncio.to_thread(institution.capture, status, studio.elapsed(start))
+        except (sqlite3.Error, OSError, ValueError):
+            logging.getLogger(__name__).warning("pilot metrics unavailable")
+
+
+async def _project(p: studio.Project):
     started = time.monotonic()
     task = p.task()
     if p.replies and any(
@@ -154,6 +180,7 @@ async def project(p: studio.Project):
             delivery_review.check_evidence(task, result["reports"])
             tool_locale.present(task, result["reports"], result)
             result["record"] = case_record.attach(p, result)
+            result["assurance"] = await assurance.inspect(p, result)
             prepared = time.monotonic()
             missing = []
             files = await asyncio.to_thread(
@@ -163,9 +190,12 @@ async def project(p: studio.Project):
             if missing:
                 case_record.mark_partial(p, result)
             result["delivery"] = delivery_review.inventory(
-                task, result["reports"], files, missing
+                task, result["reports"], files, missing, case=case
             )
-            bundle = await asyncio.to_thread(service_files.archive, files)
+            bundle = await asyncio.to_thread(
+                export_check.checked_zip, task, result["reports"], files
+            )
+            assurance.finish(p, result)
             result["metrics"] = {
                 "prepare_ms": round((prepared - started) * 1000),
                 "export_ms": studio.elapsed(prepared),

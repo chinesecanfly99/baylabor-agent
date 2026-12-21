@@ -58,11 +58,25 @@ export async function refresh(store, now, reason, fetcher=fetch){
     const prior=old?.feeds[area];
     try{
       const items=await read(area,now,fetcher);
-      const previous=new Set((prior?.items||[]).map(x=>x.url+'|'+x.title));
-      const changed=previous.size?items.filter(i=>!previous.has(i.url+'|'+i.title)).map(i=>i.url):[];
-      feeds[area]={state:'fresh',checked:now,items,changed};
+      const before=new Map((prior?.items||[]).map(x=>[x.url,x]));
+      const delta=[];
+      if(before.size){
+        for(const item of items){
+          const last=before.get(item.url);
+          if(!last)delta.push({change:'added',item});
+          else if(item.title!==last.title||item.date!==last.date)
+            delta.push({change:'revised',item,oldTitle:last.title,oldDate:last.date});
+          before.delete(item.url);
+        }
+        // A rolling feed is not a legal register. Absence only describes this list.
+        for(const item of before.values())delta.push({change:'absent',item});
+      }
+      const history=prior?.history||[];
+      if(delta.length)history.unshift({date:when,delta});
+      const changed=delta.filter(x=>x.change!=='absent').map(x=>x.item.url);
+      feeds[area]={state:'fresh',checked:now,items,changed,history:history.slice(0,7)};
     }catch{
-      feeds[area]={state:prior?.checked?'cached':'unavailable',checked:prior?.checked||null,items:prior?.items||[],changed:[]};
+      feeds[area]={state:prior?.checked?'cached':'unavailable',checked:prior?.checked||null,items:prior?.items||[],changed:[],history:prior?.history||[]};
     }
   }));
   const digest={date:when,at:now,reason,feeds};

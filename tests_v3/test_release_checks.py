@@ -8,8 +8,8 @@ import pytest
 from docx import Document
 from fastapi.testclient import TestClient
 
+from baylabor import service_files, service_mcp
 from baylabor.api import app
-from baylabor import service_mcp, service_files
 
 ROOT = "/api/v3/worker/desk/"
 PAY = [
@@ -79,5 +79,37 @@ def test_no_download_if_inconsistent(monkeypatch, target):
     with TestClient(app) as client:
         response = client.post(
             ROOT + "run", json={"kind": "bundle", "region": "HK", "wages": PAY}
+        )
+        assert response.status_code == 503 and "zip" not in response.json()
+
+
+@pytest.mark.parametrize(
+    "target", ["swapped_docx", "changed_xlsx", "unknown_file", "truncated_zip"]
+)
+def test_verify_output_content(monkeypatch, target):
+    from base64 import b64encode
+
+    make = service_files.make_files
+
+    def changed(*args, **kwargs):
+        exports = make(*args, **kwargs)
+        if target == "swapped_docx":
+            a, b, *_ = [x for x in exports if x["name"].endswith(".docx")]
+            a["base64"] = b["base64"]
+        if target == "changed_xlsx":
+            sheet = next(x for x in exports if x["name"].endswith(".xlsx"))
+            sheet["base64"] = b64encode(
+                service_files.excel({"Other": [["test"], [10]]})
+            ).decode()
+        if target == "unknown_file":
+            exports.append(dict(exports[0], name="other.docx"))
+        return exports
+
+    monkeypatch.setattr(service_files, "make_files", changed)
+    if target == "truncated_zip":
+        monkeypatch.setattr(service_files, "archive", lambda files: "YWJj")
+    with TestClient(app) as client:
+        response = client.post(
+            ROOT + "project", json={"goal": "Check pay", "region": "HK", "wages": PAY}
         )
         assert response.status_code == 503 and "zip" not in response.json()

@@ -171,7 +171,7 @@ const taskDesk=(()=>{
    foot.lastElementChild.append(...controls);
    modal.append(foot);
   };
-  const tools={s,d,node,t,box,button,save,note,current,select,draft,view,dock,providers:config?.providers||[],engines:config?.search_providers||[]};
+  const tools={s,d,node,t,box,button,save,note,current,select,draft,view,dock,pilot:()=>config?.pilot===true,providers:config?.providers||[],engines:config?.search_providers||[]};
   if(k==='project')studio.draw(tools);
   else if(Object.hasOwn(services.names(),k))services.draw(k,tools);
   else if(k==='mail'||k==='reply')deskMail.draw(k,tools);

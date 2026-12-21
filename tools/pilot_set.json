@@ -1,0 +1,536 @@
+[
+  {
+    "region": "PRC",
+    "label": "math",
+    "turns": [
+      {
+        "text": "2026年8月工资同口径应付12000元，已付8100元，帮我写催付函。",
+        "expect": {
+          "estimate": "3,900.00",
+          "currency": "CNY",
+          "period": "2026-08",
+          "delivered": "letter",
+          "tools": [
+            "reconcile_pay",
+            "payment_letter"
+          ]
+        }
+      },
+      {
+        "text": "又补发了1000.15元",
+        "expect": {
+          "phase": "receipt",
+          "paid": "8100",
+          "tools": []
+        }
+      },
+      {
+        "text": "是",
+        "expect": {
+          "pending": "receipt"
+        }
+      },
+      {
+        "text": "是新增的",
+        "expect": {
+          "estimate": "2,899.85",
+          "paid": "9100.15"
+        }
+      }
+    ]
+  },
+  {
+    "region": "PRC",
+    "label": "repeat",
+    "turns": [
+      {
+        "text": "2026年8月工资同口径应付12000元，已付8100元，帮我写催付函。",
+        "expect": {
+          "estimate": "3,900.00",
+          "currency": "CNY",
+          "period": "2026-08",
+          "delivered": "letter",
+          "tools": [
+            "reconcile_pay",
+            "payment_letter"
+          ]
+        }
+      },
+      {
+        "text": "HR说周五会到账3900元",
+        "expect": {
+          "pending": "promise",
+          "paid": "8100"
+        }
+      },
+      {
+        "text": "实收不变",
+        "expect": {
+          "estimate": "3,900.00",
+          "missing": [
+            "pay_review"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "region": "PRC",
+    "label": "intent",
+    "turns": [
+      {
+        "text": "2026年8月工资同口径应付12000元，已付8100元，帮我写催付函。",
+        "expect": {
+          "estimate": "3,900.00",
+          "currency": "CNY",
+          "period": "2026-08",
+          "delivered": "letter",
+          "tools": [
+            "reconcile_pay",
+            "payment_letter"
+          ]
+        }
+      },
+      {
+        "text": "补充，到账1000元是报销",
+        "expect": {
+          "pending": "other",
+          "estimate": null
+        }
+      },
+      {
+        "text": "累计已付8100",
+        "expect": {
+          "delivered": "letter"
+        }
+      }
+    ]
+  },
+  {
+    "region": "PRC",
+    "label": "region",
+    "turns": [
+      {
+        "text": "2026年8月工资同口径应付12000元，已付8100元，帮我写催付函。",
+        "expect": {
+          "estimate": "3,900.00",
+          "currency": "CNY",
+          "period": "2026-08",
+          "delivered": "letter",
+          "tools": [
+            "reconcile_pay",
+            "payment_letter"
+          ]
+        }
+      },
+      {
+        "text": "累计已付HKD 8100",
+        "expect": {
+          "phase": "manual",
+          "estimate": null,
+          "tools": []
+        }
+      }
+    ]
+  },
+  {
+    "region": "PRC",
+    "label": "intent",
+    "turns": [
+      {
+        "text": "招聘信息和Offer有何差异？",
+        "docs": {
+          "listing": "工资11000元\n年终奖金两个月",
+          "offer": "工资11000元\n试用期底薪8800元\n年终奖只看绩效"
+        },
+        "expect": {
+          "kind": "sign",
+          "pay_lines": [
+            1,
+            2,
+            3
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "region": "PRC",
+    "label": "math",
+    "turns": [
+      {
+        "text": "Unpaid wages for 2026-03, same basis, due CNY 9555.88, paid CNY 8666.67. Draft a demand letter.",
+        "lang": "en",
+        "expect": {
+          "estimate": "889.21",
+          "currency": "CNY",
+          "delivered": "letter"
+        }
+      }
+    ]
+  },
+  {
+    "region": "PRC",
+    "label": "intent",
+    "turns": [
+      {
+        "text": "2026年10月工資同口徑應付12300元，已付8000元，幫我寫催付函。",
+        "lang": "zh-HK",
+        "expect": {
+          "estimate": "4,300.00",
+          "currency": "CNY"
+        }
+      }
+    ]
+  },
+  {
+    "region": "PRC",
+    "label": "source",
+    "turns": [
+      {
+        "project": {
+          "goal": "核对差额",
+          "topics": [
+            "wages"
+          ],
+          "event_date": "2026-01-01",
+          "wages": [
+            {
+              "period": "2026-08",
+              "due": "12000",
+              "paid": "8100"
+            }
+          ],
+          "evidence": [
+            {
+              "name": "S.txt",
+              "date": "2026-08-01",
+              "source": "sample",
+              "purpose": "pay",
+              "excerpt": "Pay period: 2026-08\nNet pay CNY 6200"
+            }
+          ]
+        },
+        "expect": {
+          "flags": [
+            "conflict",
+            "version",
+            "source"
+          ],
+          "files": "ready",
+          "tools": [
+            "payment_letter",
+            "reconcile_pay"
+          ],
+          "amounts": [
+            "CNY",
+            "3,900.00",
+            "0.00"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "region": "PRC",
+    "label": "math",
+    "turns": [
+      {
+        "project": {
+          "goal": "Check pay",
+          "lang": "en",
+          "wages": [
+            {
+              "period": "2026-08",
+              "due": "9000",
+              "paid": "10800"
+            },
+            {
+              "period": "2026-09",
+              "due": "11000",
+              "paid": "10000"
+            }
+          ]
+        },
+        "expect": {
+          "flags": [
+            "excess"
+          ],
+          "files": "ready",
+          "amounts": [
+            "CNY",
+            "1,000.00",
+            "0.00"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "region": "HK",
+    "label": "math",
+    "turns": [
+      {
+        "text": "2026年8月工资同口径应付12000元，已付8100元，帮我写催付函。",
+        "expect": {
+          "estimate": "3,900.00",
+          "currency": "HKD",
+          "period": "2026-08",
+          "delivered": "letter",
+          "tools": [
+            "reconcile_pay",
+            "payment_letter"
+          ]
+        }
+      },
+      {
+        "text": "又补发了1000.15元",
+        "expect": {
+          "phase": "receipt",
+          "paid": "8100",
+          "tools": []
+        }
+      },
+      {
+        "text": "是",
+        "expect": {
+          "pending": "receipt"
+        }
+      },
+      {
+        "text": "是新增的",
+        "expect": {
+          "estimate": "2,899.85",
+          "paid": "9100.15"
+        }
+      }
+    ]
+  },
+  {
+    "region": "HK",
+    "label": "repeat",
+    "turns": [
+      {
+        "text": "2026年8月工资同口径应付12000元，已付8100元，帮我写催付函。",
+        "expect": {
+          "estimate": "3,900.00",
+          "currency": "HKD",
+          "period": "2026-08",
+          "delivered": "letter",
+          "tools": [
+            "reconcile_pay",
+            "payment_letter"
+          ]
+        }
+      },
+      {
+        "text": "HR说周五会到账3900元",
+        "expect": {
+          "pending": "promise",
+          "paid": "8100"
+        }
+      },
+      {
+        "text": "实收不变",
+        "expect": {
+          "estimate": "3,900.00",
+          "missing": [
+            "pay_review"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "region": "HK",
+    "label": "intent",
+    "turns": [
+      {
+        "text": "2026年8月工资同口径应付12000元，已付8100元，帮我写催付函。",
+        "expect": {
+          "estimate": "3,900.00",
+          "currency": "HKD",
+          "period": "2026-08",
+          "delivered": "letter",
+          "tools": [
+            "reconcile_pay",
+            "payment_letter"
+          ]
+        }
+      },
+      {
+        "text": "补充，到账1000元是报销",
+        "expect": {
+          "pending": "other",
+          "estimate": null
+        }
+      },
+      {
+        "text": "累计已付8100",
+        "expect": {
+          "delivered": "letter"
+        }
+      }
+    ]
+  },
+  {
+    "region": "HK",
+    "label": "region",
+    "turns": [
+      {
+        "text": "2026年8月工资同口径应付12000元，已付8100元，帮我写催付函。",
+        "expect": {
+          "estimate": "3,900.00",
+          "currency": "HKD",
+          "period": "2026-08",
+          "delivered": "letter",
+          "tools": [
+            "reconcile_pay",
+            "payment_letter"
+          ]
+        }
+      },
+      {
+        "text": "累计已付CNY 8100",
+        "expect": {
+          "phase": "manual",
+          "estimate": null,
+          "tools": []
+        }
+      }
+    ]
+  },
+  {
+    "region": "HK",
+    "label": "intent",
+    "turns": [
+      {
+        "text": "招聘信息和Offer有何差异？",
+        "docs": {
+          "listing": "工资11000元\n年终奖金两个月",
+          "offer": "工资11000元\n试用期底薪8800元\n年终奖只看绩效"
+        },
+        "expect": {
+          "kind": "sign",
+          "pay_lines": [
+            1,
+            2,
+            3
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "region": "HK",
+    "label": "math",
+    "turns": [
+      {
+        "text": "Unpaid wages for 2026-03, same basis, due HKD 9555.88, paid HKD 8666.67. Draft a demand letter.",
+        "lang": "en",
+        "expect": {
+          "estimate": "889.21",
+          "currency": "HKD",
+          "delivered": "letter"
+        }
+      }
+    ]
+  },
+  {
+    "region": "HK",
+    "label": "intent",
+    "turns": [
+      {
+        "text": "2026年10月工資同口徑應付12300元，已付8000元，幫我寫催付函。",
+        "lang": "zh-HK",
+        "expect": {
+          "estimate": "4,300.00",
+          "currency": "HKD"
+        }
+      }
+    ]
+  },
+  {
+    "region": "HK",
+    "label": "source",
+    "turns": [
+      {
+        "project": {
+          "goal": "核对差额",
+          "topics": [
+            "wages"
+          ],
+          "event_date": "2026-01-01",
+          "wages": [
+            {
+              "period": "2026-08",
+              "due": "12000",
+              "paid": "8100"
+            }
+          ],
+          "evidence": [
+            {
+              "name": "S.txt",
+              "date": "2026-08-01",
+              "source": "sample",
+              "purpose": "pay",
+              "excerpt": "Pay period: 2026-08\nNet pay HKD 6200"
+            }
+          ]
+        },
+        "expect": {
+          "flags": [
+            "conflict",
+            "version",
+            "source"
+          ],
+          "files": "ready",
+          "tools": [
+            "payment_letter",
+            "reconcile_pay"
+          ],
+          "amounts": [
+            "HKD",
+            "3,900.00",
+            "0.00"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "region": "HK",
+    "label": "math",
+    "turns": [
+      {
+        "project": {
+          "goal": "Check pay",
+          "lang": "en",
+          "wages": [
+            {
+              "period": "2026-08",
+              "due": "9000",
+              "paid": "10800"
+            },
+            {
+              "period": "2026-09",
+              "due": "11000",
+              "paid": "10000"
+            }
+          ]
+        },
+        "expect": {
+          "flags": [
+            "excess"
+          ],
+          "files": "ready",
+          "amounts": [
+            "HKD",
+            "1,000.00",
+            "0.00"
+          ]
+        }
+      }
+    ]
+  }
+]

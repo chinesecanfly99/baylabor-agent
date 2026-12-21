@@ -40,7 +40,7 @@ const continuity=(()=>{
   for(const i of items.slice(0,6)){
    const origin=area==='HK'?'https://www.news.gov.hk/':'https://www.gov.cn/';
    if(typeof i.url!=='string'||!i.url.startsWith(origin))continue;
-   const a=el('a',(changes.includes(i.url)?t('新 · ','New · '):'')+i.date+' · '+i.title+' ↗');
+   const a=el('a',(changes.includes(i.url)?t('更新 · ','Updated · '):'')+i.date+' · '+i.title+' ↗');
    a.href=i.url;a.target='_blank';a.rel='noopener noreferrer';host.append(a);
   }
  }
@@ -57,6 +57,19 @@ const continuity=(()=>{
     if(v.state!=='fresh'||v.batch!==today())body.append(el('small',t('本次未取得新快照。以下可能为旧记录。','Latest snapshot unavailable. Entries may be old.')));
     if(v.items?.[0]?.date)body.append(el('small',t('本批匹配标题中最近的发布日期','Most recent matched headline')+' · '+v.items[0].date));
     refs(body,area,v.items,v.changed);
+    if(v.history?.length){
+     body.append(el('small',t('标题和日期变化仅为线索，移出列表不表示法规废止。','Headline changes only. Leaving this list does not mean repeal.')));
+     const names={added:t('新增','Added'),revised:t('有修订','Revised'),absent:t('本期未列','No longer listed')};
+     for(const batch of v.history.slice(0,7)){
+      const row=el('details','');
+      row.append(el('summary',batch.date+' · '+t('变动','Changes')+' '+batch.delta.length));
+      for(const entry of batch.delta){
+       row.append(el('small',names[entry.change]+(entry.oldTitle?' · '+entry.oldDate+' '+entry.oldTitle+' →':'')));
+       refs(row,area,[entry.item]);
+      }
+      body.append(row);
+     }
+    }
    }catch{body.textContent=t('读取失败，可重新展开。','Reopen to retry.')}
   };
  }
@@ -139,8 +152,22 @@ const continuity=(()=>{
       for(const k of state.actions)if(Object.hasOwn(words(),k))body.append(el('p',words()[k]));
       if(state.lastCheck)body.append(el('small',t('官方来源最近读取','Official feed last read')+' · '+new Date(state.lastCheck).toLocaleString()));
       if(state.feed!=='fresh'||state.state==='partial')body.append(el('small',t('来源未完整更新，请手动核实。','Incomplete source check. Verify manually.')));
-      if(state.news?.length)refs(body,r.area,state.news);
-      else body.append(el('small',t('暂无相关新标题，不代表政策没有变化。','No matching new headlines. Changes are still possible.')));
+      if(state.attempts?.length>1){
+       const trail=el('details','');
+       trail.append(el('summary',t('最近核查记录','Recent checks')+' · '+state.attempts.length));
+       for(const x of state.attempts)trail.append(el('small',new Date(x.at).toLocaleString()+' · '+
+         (x.fresh?t('已读取','Read'):t('未取到新快照','No fresh snapshot'))));
+       body.append(trail);
+      }
+      if(state.original?.length){
+       body.append(el('small',t('任务执行时的标题','Headlines at execution')));
+       refs(body,r.area,state.original);
+      }
+      const latest=state.news?.filter(x=>!state.original?.some(y=>x.url===y.url&&x.title===y.title&&x.date===y.date));
+      if(latest?.length){
+       body.append(el('small',t('当前列表的其他线索','Other current leads')));
+       refs(body,r.area,latest);
+      }else if(!state.original?.length)body.append(el('small',t('暂无相关新标题，不代表政策没有变化。','No matching new headlines. Changes are still possible.')));
       if(state.state==='partial')body.append(el('small',t('提醒保留，下次后台更新后再核对。','Reminder retained. Check again after the next background run.')));
       if(state.state==='checked'&&change(r,{read:true}))refreshAlerts();
      }catch{body.textContent=t('任务状态未确认。请稍后重开或重新保存。','Task unconfirmed. Retry or save again.')}
