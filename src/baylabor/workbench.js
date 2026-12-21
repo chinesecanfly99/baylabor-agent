@@ -136,7 +136,7 @@ function monthlyPay(raw,hk,t){
   return '';
  }
  function feedback(){
-  let gap=0,ot=0;const seen=new Set(),lines=parse();
+  let gap=0,ot=0,excess=0;const seen=new Set(),lines=parse();
   if(!lines.length){preview.textContent=t('填入应付和已付后显示试算。','Enter expected and paid amounts to preview.');return}
   if(lines.length>36){preview.textContent=t('每次最多 36 个月','Limit 36 months');return}
   for(const [i,row] of lines.entries()){
@@ -145,12 +145,14 @@ function monthlyPay(raw,hk,t){
    if(err){preview.textContent=(i+1)+' · '+err;return}
    seen.add(row[0]);
    const [,due,paid,h=0,a=0,b=0,c=0]=row;
-   gap+=Math.round(due*100)-Math.round(paid*100);
+   const difference=Math.round(due*100)-Math.round(paid*100);
+   gap+=Math.max(0,difference);
+   excess+=Math.max(0,-difference);
    // Integer arithmetic, half up per month (hourly to four decimals, time to two).
    const factors= Math.round(a*100)*(hk?2:3)+Math.round(b*100)*4+Math.round(c*100)*6;
    ot+=Math.floor((Math.round(h*10000)*factors+10000)/20000);
   }
-  preview.textContent=t('差额试算 ','Gap ')+money(gap)+'　·　'+(ot&&standard&&!standard.checked?t('勾选标准工时后试算加班','Confirm standard hours'):t('加班另列 ','Overtime ')+money(ot));
+  preview.textContent=t('差额试算 ','Gap ')+money(gap)+(excess?t(' · 超出应付另列 ',' · Above expected, separate ')+money(excess):'')+'　·　'+(ot&&standard&&!standard.checked?t('勾选标准工时后试算加班','Confirm standard hours'):t('加班另列 ','Overtime ')+money(ot));
  }
  function sync(){
   raw.value=rows().map(parts=>{

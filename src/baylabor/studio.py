@@ -11,6 +11,7 @@ from pydantic import Field, model_validator
 
 from . import (
     case_followup,
+    delivery_review,
     desk_research,
     live_lookup,
     reply_review,
@@ -256,7 +257,7 @@ def math_review(wages, reports, region):
     currency = "HKD" if region == "HK" else "CNY"
     if len(rows) != len(wages):
         return False
-    total = ot = 0
+    total = ot = excess = 0
     for row, x in zip(rows, sorted(wages, key=lambda r: r.period)):
         delta = int(x.due * 100) - int(x.paid * 100)
         units = (
@@ -284,11 +285,15 @@ def math_review(wages, reports, region):
             or [Decimal(str(v)) for v in row[2:]] != expected
         ):
             return False
-        total += delta
+        total += max(0, delta)
+        excess += max(0, -delta)
         ot += cents
+    gap = f"{Decimal(total) / 100:,.2f}"
+    overtime = f"{Decimal(ot) / 100:,.2f}"
     return (
-        f"{currency} {Decimal(total) / 100:,.2f} · 加班参考 {Decimal(ot) / 100:,.2f}"
-        in sheet["summary"]
+        sheet.get("amounts") == [currency, gap, overtime]
+        and sheet.get("excess") == f"{Decimal(excess) / 100:,.2f}"
+        and sheet["summary"] == f"同口径差额 {currency} {gap} · 加班参考 {overtime}（独立列示，避免重复相加）"
     )
 
 
@@ -320,8 +325,7 @@ FOLLOWUP = {
 
 async def review(p, task, reports, log, branches):
     start = time.monotonic()
-    if task.wages and not math_review(task.wages, reports, task.region):
-        raise ValueError("calculation mismatch")
+    delivery_review.check_pay(task, reports, math_review)
     followup, gaps = case_followup.examine(p, task, reports)
     quote = None
     if p.proposal:

@@ -267,14 +267,15 @@ const studio=(()=>{
   const hasReply=!!r.followup?.correspondence;
   const title=caption?caption:hasReply?t('HR 回信核对','HR reply review'):r.branches.map(x=>fields[x.topic]).join(' · ')||t('材料核对','Case review');
   // Present the exact two amounts independently verified by the server.
-  const amounts=r.reports?.find(x=>x.sheets?.['月度工资'])?.amounts;
+  const pay=r.reports?.find(x=>x.sheets?.['月度工资']);
+  const amounts=pay?.amounts;
   const sums=amounts?['',...amounts]:months?.match(/^同口径差额 (CNY|HKD) (-?[\d,]+\.\d{2}) · 加班参考 (-?[\d,]+\.\d{2})（/);
   const noHours=sums&&r.reports.find(x=>x.sheets?.['月度工资'])?.sheets['月度工资'].slice(1).every(row=>row.slice(6,9).every(n=>n===0));
   const value=(name,amount,unit='')=>'<div><small>'+name+'</small><strong>'+(unit?'<span>'+unit+'</span>':'')+esc(amount)+'</strong></div>';
-  return '<div class="pjSummary"><div class="pjBar"><span>'+(sums?t('测算结果 · ','Review · '):'')+esc(title)+'</span><span class="pjOk">'+glyph('check')+
+  return '<div class="pjSummary"><div class="pjBar"><span>'+((sums&&!caption)?t('测算结果 · ','Review · '):'')+esc(title)+'</span><span class="pjOk">'+glyph('check')+
    (caption?t('已生成','Prepared'):sums?t('金额已复算','Math checked'):t('材料已整理','Files prepared'))+'</span></div>'+
    (sums?'<div class="pjNumbers">'+value(t('同口径差额','Pay gap'),sums[2],sums[1])+value(t('加班参考','Overtime'),sums[3])+'</div>'+
-    '<div class="pjHint">'+glyph('info')+(noHours?t('未填加班时数。两项独立列示。','Hours not entered. Amounts shown separately.'):t('两项独立列示，避免重复相加','Amounts shown separately to avoid double counting.'))+'</div>':
+    '<div class="pjHint">'+glyph('info')+(pay?.excess&&pay.excess!=='0.00'?t('另有高于应付的款项 ','Above expected ')+esc(sums[1]+' '+pay.excess)+t('，未冲抵其他月份。',' kept separate. '):'')+(noHours?t('未填加班时数。两项独立列示。','Hours not entered. Amounts shown separately.'):t('两项独立列示，避免重复相加','Amounts shown separately to avoid double counting.'))+'</div>':
     '<h3>'+esc(months|| (hasReply?r.followup.correspondence[0].title:t('办事材料已备好','Your files are ready')))+'</h3>')+'</div>';
  }
  function sourceBanner(r,t,button){
@@ -538,7 +539,7 @@ const studio=(()=>{
    '<div id="pjAnswers"></div><div id="pjOutline"></div>'+
    (personalAI.connected()?option('pjAI',t('本次请已连接的模型安排核实顺序，只传地区、主题和问题类别','Let the connected model prioritize this run using only region, topics and issue types')):'')+
    (connections.mode()==='off'?'<small>'+t('联网已关，仅查本地索引。','Offline. Local index only.')+'</small>':option('pjOnline',t('本次并行查官网，只查工作地与所选主题','Check official sites for this area and topics only')))+
-   '<small>'+t('执行时将所填内容交本站生成中文草稿。不会发信、投递或提交申请。','Prepare Chinese drafts on this service. Nothing is sent to employers or filed.')+'</small>'+
+   '<small>'+t('执行时将所填内容交本站生成当前语言的草稿。不会发信、投递或提交申请。','Prepare drafts in the selected language on this service. Nothing is sent to employers or filed.')+'</small>'+
    '<div class="deskRow">'+button('pjRun',t('执行计划','Run plan'),true)+button('pjStop',t('停止','Stop'))+'</div></div></details>'+
    fold(t('续办与加密存档','Notes and encrypted backup'),textArea('pjNotes',t('下次跟进 · 仅本机','Next steps · device only'),w.notes,1500)+
     '<small>'+t('保存目标、陈述、月份、主题、跟进笔记及证据目录。原件、摘录、密钥、核算结论和申请表不随档保存。丢失口令无法找回。','Includes goal, account, monthly inputs, topics, notes and index only. No attachments, excerpts, keys, results or forms. Passphrase cannot be recovered.')+'</small>'+

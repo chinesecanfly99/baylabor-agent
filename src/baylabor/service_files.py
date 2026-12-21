@@ -309,5 +309,18 @@ def archive(files):
         for f in files:
             if re.search(r"[/\\]|^\.", f["name"]):
                 raise ValueError("name")
-            z.writestr(f["name"], base64.b64decode(f["base64"], validate=True))
+            content = base64.b64decode(f["base64"], validate=True)
+            ext = Path(f["name"]).suffix
+            if ext == ".pdf":
+                if not content.startswith(b"%PDF-") or not content.rstrip().endswith(b"%%EOF"):
+                    raise ValueError("incomplete PDF")
+            elif ext in (".docx", ".xlsx"):
+                main = "word/document.xml" if ext == ".docx" else "xl/workbook.xml"
+                try:
+                    with zipfile.ZipFile(io.BytesIO(content)) as package:
+                        if main not in package.namelist() or package.testzip() is not None:
+                            raise ValueError("incomplete Office file")
+                except zipfile.BadZipFile as exc:
+                    raise ValueError("truncated export") from exc
+            z.writestr(f["name"], content)
     return base64.b64encode(data.getvalue()).decode("ascii")

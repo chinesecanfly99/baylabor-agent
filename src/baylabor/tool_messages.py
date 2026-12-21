@@ -4,6 +4,8 @@ Placeholders preserve amounts and quoted evidence. No remote translation.
 """
 
 MESSAGES = {
+    "跨月款项待查": ("跨月款項待查", "Payments above the monthly figure"),
+    "高于应付的部分 {} {}，单独列示，未冲抵其他月份。请核实补发期间。": ("高於應付的部分 {} {}，單獨列示，未抵銷其他月份。請核實補發期間。", "Payments above the expected amount total {} {}. They do not offset other months. Check which period they cover."),
     "   /   编辑副本 · 请复核": ("   /   編輯副本 · 請覆核", "   /   Edited copy for review"),
     "#{} {} 请补齐日期与待证明事项。": ("#{} {} 請補齊日期與待證明事項。", "#{} {} Add the date and what this document proves."),
     "#{} 币种为 {}，未与 {} 表跨币种比较。": ("#{} 幣種為 {}，未與 {} 表跨幣種比較。", "#{} uses {}. No cross-currency comparison was made with {}."),

@@ -261,14 +261,15 @@ def payroll(q: Request):
             "加班参考额",
         ]
     ]
-    total = ot = Decimal(0)
+    total = ot = excess = Decimal(0)
 
     def money(n):
         return n.quantize(Decimal(".01"), rounding=ROUND_HALF_UP)
 
     for r in sorted(q.wages, key=lambda x: x.period):
         gap = r.due - r.paid
-        total += gap
+        total += max(gap, Decimal(0))
+        excess += max(-gap, Decimal(0))
         hours = (
             r.weekday if hk else r.weekday * Decimal("1.5") + r.rest * 2 + r.holiday * 3
         )
@@ -302,6 +303,10 @@ def payroll(q: Request):
     out["summary"] = (
         f"同口径差额 {cur} {total:,.2f} · 加班参考 {ot:,.2f}（独立列示，避免重复相加）"
     )
+    out["excess"] = f"{excess:,.2f}"
+    if excess:
+        block(out, "跨月款项待查",
+              f"高于应付的部分 {cur} {excess:,.2f}，单独列示，未冲抵其他月份。请核实补发期间。")
     if hk:
         block(out, "计算口径", "仅按填写的约定加班时薪乘时数。请对照合约及工资记录。")
         link(out, "香港劳工处", "https://www.labour.gov.hk/tc/legislat/content2.htm")

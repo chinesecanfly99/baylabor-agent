@@ -11,6 +11,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import Field
 
 from . import (
+    delivery_review,
     desk_research,
     public_search,
     service_files,
@@ -115,14 +116,16 @@ async def run(q: Request):
     try:
         async with asyncio.timeout(17):
             reports, log = await service_mcp.run(q, case)
+            delivery_review.check_pay(q, reports, studio.math_review)
             tool_locale.present(q, reports)
             files = await asyncio.to_thread(service_files.make_files, q, reports, case)
+            delivery = delivery_review.inventory(q, reports, files)
             bundle = await asyncio.to_thread(service_files.archive, files)
     except (TimeoutError, ValueError, RuntimeError, KeyError, TypeError):
         raise HTTPException(503, "retry") from None
     if case:
         snapshot(q)
-    return {"reports": reports, "steps": log, "files": files, "zip": bundle}
+    return {"reports": reports, "steps": log, "files": files, "zip": bundle, "delivery": delivery}
 
 
 @router.post("/project")
@@ -146,6 +149,7 @@ async def project(p: studio.Project):
                 service_files.make_files, task, result["reports"], case, missing=missing
             )
             result["missing"] = missing
+            result["delivery"] = delivery_review.inventory(task, result["reports"], files, missing)
             bundle = await asyncio.to_thread(service_files.archive, files)
     except (
         TimeoutError,
