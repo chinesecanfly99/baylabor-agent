@@ -19,25 +19,32 @@ async function update(store, fn){
   throw Error('busy');
 }
 function settle(job,digest,now,source){
-  if(job.due>day(now)||job.ran&&!(source==='scheduled'&&job.state==='partial'&&day(job.ran)!==day(now)))return false;
+  if(job.due>day(now))return false;
   const feed=digest?.feeds[job.area];
+  const fresh=feed?.state==='fresh'&&digest.date===day(now)&&day(feed.checked)===day(now);
+  if(job.ran){
+    // A visitor can check before the morning batch. Permit that batch to finish
+    // a partial result immediately. Repeated visits never restart completed jobs.
+    if(job.state!=='partial'||job.ran>now)return false;
+    if(!fresh&&(source!=='scheduled'||day(job.ran)===day(now)))return false;
+  }
   const ids=(feed?.items||[]).filter(x=>x.topics.includes(job.theme)&&x.date>=job.created).slice(0,3);
   job.ran=now;
   job.runBy=source;
-  job.state=feed?.state==='fresh'&&digest.date===day(now)?'checked':'partial';
+  job.state=fresh?'checked':'partial';
   job.checked=feed?.checked||null;
   job.actions=[...codes[job.theme]];
   if(ids.length)job.actions.unshift('source');
   if(job.state==='partial')job.actions.push('manual');
   return true;
 }
-function present(job,digest){
+function present(job,digest,now){
   if(!job)return {state:'missing'};
   const {area,due,theme,state,ran,runBy,checked}=job;
   const feed=digest?.feeds[area];
   const news=feed?.items.filter(x=>x.topics.includes(theme)&&x.date>=job.created).slice(0,3)||[];
   return {area,due,theme,state,ran,runBy,checked,actions:job.actions||[],
-    news,feed:feed?.state||'unavailable',lastCheck:feed?.checked||null};
+    news,feed:feed?.state==='fresh'&&digest.date!==day(now)?'cached':feed?.state||'unavailable',lastCheck:feed?.checked||null};
 }
 export async function daily(store,now=Date.now(),fetcher=fetch){
   let digest;
@@ -82,6 +89,7 @@ export async function api(req,store,now=Date.now(),fetcher=fetch){
     if(op==='brief')return send({...digest.feeds[area],batch:digest.date,reason:digest.reason});
     const result=await update(store,jobs=>{
       let job=jobs[id],changed=false;
+      if(job&&op==='start'&&(job.due!==due||job.theme!==theme||job.area!==area))return {value:{state:'conflict'}};
       if(!job&&op==='start'){
         if(Object.keys(jobs).length>=2000)return {value:null};
         jobs[id]=job={due,area,theme,created:day(now),state:'queued'};
@@ -89,8 +97,9 @@ export async function api(req,store,now=Date.now(),fetcher=fetch){
       }
       if(job&&job.due<day(now-30*DAY)){delete jobs[id];job=null;changed=true}
       if(job&&op==='check'&&settle(job,digest,now,'return'))changed=true;
-      return {changed,value:present(job,digest)};
+      return {changed,value:present(job,digest,now)};
     });
+    if(result?.state==='conflict')return bad(409);
     return result?send(result):bad(429);
   }catch{return bad(503)}
 }

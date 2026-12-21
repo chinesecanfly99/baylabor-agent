@@ -140,7 +140,8 @@ const continuity=(()=>{
       if(state.feed!=='fresh'||state.state==='partial')body.append(el('small',t('来源未完整更新，请手动核实。','Incomplete source check. Verify manually.')));
       if(state.news?.length)refs(body,r.area,state.news);
       else body.append(el('small',t('暂无相关新标题，不代表政策没有变化。','No matching new headlines. Changes are still possible.')));
-      if(state.ran&&change(r,{read:true}))refreshAlerts();
+      if(state.state==='partial')body.append(el('small',t('提醒保留，下次后台更新后再核对。','Reminder retained. Check again after the next background run.')));
+      if(state.state==='checked'&&change(r,{read:true}))refreshAlerts();
      }catch{body.textContent=t('任务状态未确认。请稍后重开或重新保存。','Task unconfirmed. Retry or save again.')}
     };
     const cancel=el('button',t('取消跟进','Stop follow-up'),'vaultStop');

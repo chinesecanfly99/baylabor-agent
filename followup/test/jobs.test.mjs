@@ -71,3 +71,48 @@ test('detect new date-stamped headlines without promoting links to law',async()=
   Response.json([{TITLE:'劳动合同政策说明',URL:cn,DOCRELPUBTIME:'2026-05-02'}]));
  assert.deepEqual(fresh.feeds.PRC.changed,[cn]);assert.deepEqual(fresh.feeds.HK.changed,[]);
 });
+
+test('an early return must not suppress the scheduled recovery later the same day',async()=>{
+ const s=new Memory();
+ await call(s,create);
+ const before=await call(s,{op:'check',token},start+DAY-3600000);
+ assert.equal(before.state,'partial');
+ assert.equal(before.feed,'cached');
+ assert.equal((await daily(s,start+DAY,feed)).done,1);
+ const recovered=await call(s,{op:'check',token},start+DAY);
+ assert.equal(recovered.state,'checked');
+ assert.equal(recovered.runBy,'scheduled');
+ assert.equal(recovered.ran,start+DAY);
+ assert.ok(!recovered.actions.includes('manual'));
+ assert.equal((await daily(s,start+DAY+1000,feed)).done,0);
+});
+test('failed daily check remains partial until a new successful digest',async()=>{
+ const s=new Memory();
+ await call(s,create);
+ await daily(s,start+DAY,async()=>new Response('',{status:503}));
+ const before=await call(s,{op:'check',token},start+DAY);
+ assert.equal(before.state,'partial');
+ await daily(s,start+DAY*2,feed);
+ const result=await call(s,{op:'check',token},start+DAY*2);
+ assert.equal(result.state,'checked');
+ assert.equal(result.ran,start+DAY*2);
+});
+test('duplicate start cannot replace a different scope or return the existing job',async()=>{
+ const s=new Memory();
+ await call(s,create);
+ for(const change of [{area:'HK'},{theme:'exit'},{due:'2026-05-03'}]){
+   const resp=await api(request({...create,...change}),s,start,feed);
+   assert.equal(resp.status,409);
+   assert.deepEqual(await resp.json(),{error:'unavailable'});
+ }
+ assert.equal((await call(s,create)).area,'PRC');
+});
+test('unpublished deploys and alternate hosts cannot access the site store',async()=>{
+ const {default:follow}=await import('../functions/follow.mjs');
+ const {default:tick}=await import('../functions/daily.mjs');
+ for(const context of [{},{deploy:{published:false}},{deploy:{published:'true'}}]){
+   assert.equal((await follow(request(create),context)).status,403);
+   await tick(null,context);
+ }
+ assert.equal((await follow(request(create,'https://preview.example'),{deploy:{published:true}})).status,403);
+});
