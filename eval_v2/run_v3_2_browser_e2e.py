@@ -108,7 +108,7 @@ def main() -> int:
             results["screenshots"].append("01b_desktop_home_en_v32.png")
             page.select_option("#langSel", "zh-CN")
 
-            c1_ok = ("临时模式" in mode_txt) and (not save_checked) and ("灣勞智核" in hk_brand) and ("Your company has HR" in en_hero)
+            c1_ok = ("临时模式" in mode_txt) and (not save_checked) and ("工合通" in hk_brand) and ("Your company has HR" in en_hero)
             results["checks"].append({
                 "id": "E2E-01-HOME-TEMP-MODE-I18N",
                 "passed": c1_ok,

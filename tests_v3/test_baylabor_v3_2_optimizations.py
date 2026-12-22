@@ -1,4 +1,4 @@
-"""Dedicated v3.2 Optimization & Recovery Regression Tests (11_给Antigravity_湾劳智核v3.2优化任务书).
+"""Dedicated v3.2 Optimization & Recovery Regression Tests (v3.2 optimization brief, document 11).
 
 Verifies v3.2 enhancements beyond B01-B15 & J01-J15:
 - Single-step rounding (8000 / 21.75 * 1.5 = 551.72) and natural over-deduction wording (no negative "-51.72 unexplained")

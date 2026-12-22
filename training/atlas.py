@@ -47,7 +47,7 @@ article p{margin:15px 0;flex:1;font-size:16px}a{color:#066962;font-weight:600;te
 em{font-size:13px;color:#8c491e;background:#fff2df;border-radius:6px;padding:6px 8px;font-style:normal;margin-bottom:12px}
 footer{padding:35px 0 20px} @media(max-width:540px){header{padding-top:20px}.card{padding:12px}nav>*{flex:1}article p{font-size:15px}}
 </style>
-<header><div><b>湾劳智核　/　小湾训练室</b><h1>公开案例目录</h1>
+<header><div><b>工合通　/　小湾训练室</b><h1>公开案例目录</h1>
 <p>按地区查找争议场景，点来源查看原始材料。每条问题均经改写，覆盖法院、仲裁、调解、政府检控通报及政策答疑。原文可能涉及多项争议，此处只标一个主要主题。</p></div></header>
 <main><div id="score"></div><nav>
 <input type="search" id="search" aria-label="搜索案例" placeholder="搜索 AI、加班、通知金…">

@@ -198,7 +198,7 @@ function refreshSidebar(){
  labelButton('mobileCode',qr);labelButton('mySettings',settings);labelButton('myProfile',account);
  const large=document.body.classList.contains('large-font');
  text('hdDossiers',chats);text('btnNewDossier',newChat);
- text('drawerBrand',tr('湾劳智核','灣勞智核','BayLabor'));
+ text('drawerBrand',currentLang==='en'?'BayLabor':I18N[currentLang].uiBrand);
  syncArea();
  text('langShort',tr('简体','繁體','EN'));
  text('settingFont',byId('btnLargeFont').textContent);

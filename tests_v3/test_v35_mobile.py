@@ -25,6 +25,14 @@ def test_mobile_assets_and_render_home():
         assert 'src="/app/share.png"' not in doc  # The share sheet renders without another request.
         manifest = c.get("/app/manifest.webmanifest").json()
         assert manifest["display"] == "standalone" and manifest["start_url"] == "/"
+        assert manifest["short_name"] == "工合通"
+        assert manifest["name"] == "工合通 · BayLabor Agent"
+        assert 'name="apple-mobile-web-app-title" content="工合通"' in doc
+        assert 'property="og:title" content="工合通 · 你的职场权益助手"' in doc
+        for title in ("工合通 · 小湾", "工合通 · 小灣", "BayLabor Agent · Bay"):
+            assert f'docTitle:"{title}"' in doc
+        for page in (doc, c.get("/admin").text, c.get("/app/offline.html").text):
+            assert "工合通" in page
         sizes = {i["src"]: int(i["sizes"].split("x")[0]) for i in manifest["icons"]}
         assert set(sizes.values()) == {192, 512}
         assert any(i["purpose"] == "maskable" for i in manifest["icons"])

@@ -88,7 +88,7 @@ def _add_legal_disclaimer_footer(d: docx.Document, trace_id: str, policy_version
     r_hd.font.color.rgb = MUTED
 
     r_bd = p.add_run(
-        f"1. 本文件由 BayLabor Guard（湾劳智核）确定性精算内核基于已公开生效法条自动生成，仅供企业内部合规测算与文档起草参考，"
+        f"1. 本文件由 BayLabor Guard（工合通）确定性精算内核基于已公开生效法条自动生成，仅供企业内部合规测算与文档起草参考，"
         f"不构成香港《法律执业者条例》或内地《律师法》项下之正式执业律师法律意见。\n"
         f"2. 涉及高管期权/RSU、工伤竞合、跨境双重雇佣或重大诉讼争议（约占 10% 复杂情形），请将本脱敏简报移交持牌劳动法律师复核签发。\n"
         f"3. 审计留痕：Trace ID = {trace_id}  |  生效政策口径 = {policy_version}  |  生成时间 = {now_str}  |  原始隐私已本地脱敏（Zero Raw PII）。"

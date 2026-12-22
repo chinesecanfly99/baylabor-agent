@@ -457,8 +457,8 @@ function statusLabelI18n(st){
 // 5. Full Static & UI Control Dictionary (ALL 5 Views!)
 const I18N = {
   "zh-CN": {
-    docTitle:"BayLabor Guard 湾劳智核 v3.7 — 个人 AI 劳动权益顾问",
-    uiBrand:"BayLabor Guard 湾劳智核", uiVerPill:"v3.7 个人权益顾问",
+    docTitle:"工合通 · 小湾",
+    uiBrand:"工合通", uiVerPill:"v3.7 个人权益顾问",
     "tab-advisor":"权益咨询", "tab-paycheck":"签约前查合同", "tab-tools":"求职与谈判",
     "tab-knowledge":"职场论坛",
     lblRegion:"地区", lblLang:"语言", optRegUnset:"未选择", optRegHk:"🇭🇰 香港", optRegPrc:"🇨🇳 内地",
@@ -520,8 +520,8 @@ const I18N = {
     lblRemNotes:"备注（选填）", phRemNotes:"仅个人备忘", btnAddRem:"保存提醒"
   },
   "zh-HK": {
-    docTitle:"BayLabor Guard 灣勞智核 v3.7 — 個人 AI 勞動權益顧問",
-    uiBrand:"BayLabor Guard 灣勞智核", uiVerPill:"v3.7 個人權益顧問",
+    docTitle:"工合通 · 小灣",
+    uiBrand:"工合通", uiVerPill:"v3.7 個人權益顧問",
     "tab-advisor":"權益諮詢", "tab-paycheck":"簽約前看合約", "tab-tools":"求職與談判",
     "tab-knowledge":"職場論壇",
     lblRegion:"地區", lblLang:"語言", optRegUnset:"未選擇", optRegHk:"🇭🇰 香港", optRegPrc:"🇨🇳 內地",
@@ -583,8 +583,8 @@ const I18N = {
     lblRemNotes:"備註（選填）", phRemNotes:"僅個人備忘", btnAddRem:"儲存提醒"
   },
   "en": {
-    docTitle:"BayLabor Guard v3.7 — Personal AI Labor Rights Advisor",
-    uiBrand:"BayLabor Guard", uiVerPill:"v3.7 Worker Advisor",
+    docTitle:"BayLabor Agent · Bay",
+    uiBrand:"BayLabor Agent", uiVerPill:"v3.7 Worker Advisor",
     "tab-advisor":"Advice", "tab-paycheck":"Contract check", "tab-tools":"Jobs & negotiation",
     "tab-knowledge":"Community",
     lblRegion:"Region", lblLang:"Lang", optRegUnset:"Select", optRegHk:"🇭🇰 Hong Kong", optRegPrc:"🇨🇳 Mainland",

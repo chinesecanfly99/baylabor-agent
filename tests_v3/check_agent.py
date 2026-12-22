@@ -72,6 +72,11 @@ def main(secret):
             p.route("**/*", route)
             p.goto("https://test.invalid/", wait_until="networkidle")
             p.select_option("#langSel", lang)
+            brand = "BayLabor" if lang == "en" else "工合通"
+            expect(p.locator("#uiBrand")).to_have_text("BayLabor Agent" if lang == "en" else brand)
+            for label in ("#compactBrand", "#drawerBrand"):
+                expect(p.locator(label)).to_have_text(brand)
+            expect(p).to_have_title({"zh-CN": "工合通 · 小湾", "zh-HK": "工合通 · 小灣", "en": "BayLabor Agent · Bay"}[lang])
             return p
 
         def send(p, msg=None):

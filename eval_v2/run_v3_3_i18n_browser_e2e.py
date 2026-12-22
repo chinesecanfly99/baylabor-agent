@@ -1,6 +1,6 @@
 """Isolated Local-Copy Headless Microsoft Edge E2E for BayLabor Guard v3.3 (English & HK Traditional Frontend).
 
-Per 14_湾劳智核v3.3英文及香港繁體体验.md:
+Per v3.3 English and Hong Kong Traditional UI review (document 14):
 - Snapshots `repo_v2/src` & `repo_v2/data` into an isolated local temp copy before starting uvicorn
   (zero interference with parallel backend edits, zero modification of backend code or existing tests).
 - Verifies BOTH Desktop (1440x900) and Mobile (390x844) across `en`, `zh-HK`, and `zh-CN`:

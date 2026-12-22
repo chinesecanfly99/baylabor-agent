@@ -1,5 +1,5 @@
 // Only public, versioned presentation assets. Never store personal pages, responses or requests.
-const version = 'baylabor-agent-shell-v1';
+const version = 'baylabor-agent-shell-v2';
 const common = ['/app/brand.svg','/app/xiaowan.svg','/app/bay-wordmark.woff2','/app/offline.html','/app/icon-192.png','/app/icon-512.png','/app/icon-maskable.png','/app/icon-180.png','/app/manifest.webmanifest'];
 self.addEventListener('install', event => event.waitUntil(
   caches.open(version).then(cache => cache.addAll(common)).then(() => self.skipWaiting())

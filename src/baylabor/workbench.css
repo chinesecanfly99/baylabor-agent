@@ -227,7 +227,6 @@ body.blank-case:has(#view-advisor.show),body #mainSurface{background:var(--bg-ca
  #mainSurface #taskDesk[open] .deskTabs{max-height:calc(92dvh - 133px)}
  #mainSurface #taskDesk::backdrop{background:#1422340a}
 }
-@media(max-width:379px){#mainSurface .topbar .brand #compactBrand{display:none}}
 @media(max-width:347px){#mainSurface .topbar .brand svg{width:22px;height:22px}}
 @media(max-width:580px){
  #mainSurface .topbar .ctrl-bar #btnLargeFont{font-size:0;padding:0;height:32px;min-height:32px;width:32px}
@@ -236,6 +235,11 @@ body.blank-case:has(#view-advisor.show),body #mainSurface{background:var(--bg-ca
  #mainSurface .topbar .ctrl-grp.langChoice{width:auto}
  #mainSurface .topbar .ctrl-grp .langPick{padding:0 6px}
 }
-@media(max-width:389px){#mainSurface .topbar .brand #compactBrand{display:none}}
+@media(max-width:389px){html:lang(en) #mainSurface .topbar .brand #compactBrand{display:none}}
+@media(max-width:359px){
+ html:lang(zh) #mainSurface .topbar .brand svg{display:none}
+ html:lang(zh) #mainSurface .topbar .brand #compactBrand{font-size:13px}
+ html:lang(zh) #mainSurface .topbar .leftKit{gap:3px}
+}
 @media(min-width:480px) and (max-width:767px){#mainSurface .topbar .brand #compactBrand{display:none}#mainSurface .topbar .brand #uiBrand{display:inline!important}}
 body.large-font #mainSurface #taskDesk[open] :is(.deskPage,.deskPage button,.deskPage summary,.deskItems summary small,.deskHead #deskTitle,#pjDock button,#fileFilters button,.deskPage small,.deskTabs button span,.deskPage .deskOpt){font-size:16px!important;line-height:1.65}

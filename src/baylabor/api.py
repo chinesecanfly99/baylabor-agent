@@ -1,4 +1,4 @@
-"""Production-Hardened FastAPI Async Server for BayLabor Guard (湾劳智核) v2.0.
+"""Production-Hardened FastAPI Async Server for BayLabor Guard (工合通) v2.0.
 
 Big-Tech Product Architecture ("Shared Neuro-Symbolic Middle Platform, Distinct Form-Factor Frontends,
 Silent Zero-PII Backend Audit Logs, Headless MCP 2.x Integration"):
@@ -137,7 +137,7 @@ from .worker_schemas import (
 
 
 app = FastAPI(
-    title=f"BayLabor Agent (湾劳智核) v{__version__.rsplit('.', 1)[0]} — Worker-First Personal AI Labor Rights Advisor",
+    title=f"BayLabor Agent (工合通) v{__version__.rsplit('.', 1)[0]} — Worker-First Personal AI Labor Rights Advisor",
     description="个人 AI 劳动权益顾问（香港 Cap.57/608 + 中国内地 5 城）｜公司有 HR，你也应该有。",
     version=__version__,
 )

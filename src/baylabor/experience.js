@@ -22,7 +22,7 @@ function refreshExperience(d){
  text('working',d.optIn?tr('小湾正在规划、调用工具并复核…','小灣正在規劃、使用工具及覆核…','Planning, running tools and checking results…'):tr('正在核对本案材料…','正在核對本案文件…','Checking this case…'));
  text('heroTitle',tr('想让我帮你办什么？','想我幫你處理咩事？','What can I help with?'));
  text('heroSub',tr('我是小湾。说出你的目标，我会核对材料、算清差额，帮你写好下一句话。','我係小灣。講低你想處理嘅事，我會核對資料、計清差額，幫你諗好點開口。','I’m Bay. Tell me your goal. I’ll check the evidence, compare figures and draft a reply.'));
- text('compactBrand',tr('湾劳智核','灣勞智核','BayLabor'));text('uiBrand',tr('湾劳智核 Agent','灣勞智核 Agent','BayLabor Agent'));bayAgent.paint(d);
+ text('compactBrand',currentLang==='en'?'BayLabor':I18N[currentLang].uiBrand);text('uiBrand',I18N[currentLang].uiBrand);bayAgent.paint(d);
  text('caseView',document.body.classList.contains('case-chat')?tr('显示示例','顯示示例','Show examples'):tr('精简视图','精簡檢視','Focus'));
  refreshSidebar();personalAI.describe();paintSigning(d);renderNews();drawJobs(d);
  const discussion=d.messages.filter(x=>x.role==='user').slice(-2).map(x=>x.rawText||'').join(' ');

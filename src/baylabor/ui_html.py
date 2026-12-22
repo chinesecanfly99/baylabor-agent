@@ -1,6 +1,6 @@
-"""BayLabor Agent (湾劳智核) v3.7 — Worker-First Unified Personal AI Labor Rights Advisor Frontend.
+"""BayLabor Agent (工合通) v3.7 — Worker-First Unified Personal AI Labor Rights Advisor Frontend.
 
-Upgrades in v3.3 (14_湾劳智核v3.3英文及香港繁體体验):
+Upgrades in v3.3 (English and Hong Kong Traditional UI):
 - Complete full-flow localization across Simplified CN (`zh-CN`), natural Hong Kong Traditional (`zh-HK`),
   and plain, honest English (`en`) via dedicated `ui_i18n.py` frontend resource module.
 - Data-driven state re-rendering: switching UI language live re-renders chat replies, follow-up chips,
@@ -32,23 +32,23 @@ _CONSOLE_HTML_TEMPLATE = r"""<!doctype html>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f6f8fc">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="湾劳智核">
+<meta name="apple-mobile-web-app-title" content="工合通">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="跟小湾一起核对工资、合同和离职方案，练习与 HR 沟通。支持香港和内地五城。">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="湾劳智核 BayLabor Agent">
-<meta property="og:title" content="湾劳智核 · 你的职场权益助手">
+<meta property="og:site_name" content="工合通 BayLabor Agent">
+<meta property="og:title" content="工合通 · 你的职场权益助手">
 <meta property="og:description" content="工资对不对，合同怎么看，离职怎么谈？小湾帮你理清下一步。">
-<meta property="og:image" content="__PUBLIC_ORIGIN__/app/share.png?v=jade-a2">
+<meta property="og:image" content="__PUBLIC_ORIGIN__/app/share.png?v=ght-1">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="湾劳智核 · 和小湾一起核对工资、合同和离职方案">
+<meta property="og:image:alt" content="工合通 · 和小湾一起核对工资、合同和离职方案">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="manifest" href="/app/manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="/app/brand.svg">
 <link rel="apple-touch-icon" sizes="180x180" href="/app/icon-180.png?v=jade-a2">
-<title>BayLabor Agent 湾劳智核 v3.7 — 个人 AI 劳动权益顾问</title>
+<title>工合通 · 小湾</title>
 <style>
 __PALETTE_CSS__
   :root{
@@ -238,7 +238,7 @@ __SIDEBAR_HTML__
     </div>
   <div class="brand">
     __BRAND_SVG__
-    <span id="uiBrand">BayLabor Agent 湾劳智核</span><span id="compactBrand"></span>
+    <span id="uiBrand">工合通</span><span id="compactBrand"></span>
     <span class="ver-pill" id="uiVerPill">v3.7 个人权益顾问</span>
   </div>
   </div>
@@ -1149,7 +1149,7 @@ function applyUiLang(lang, silent){
   document.documentElement.lang = currentLang;
   document.getElementById("langSel").value = currentLang;
   const dict = I18N[currentLang];
-  document.title = caseText("湾劳智核 Agent · 小湾","灣勞智核 Agent · 小灣","BayLabor Agent · Bay");
+  document.title = dict.docTitle;
 
   // Apply textContent by ID for all static controls
   Object.keys(dict).forEach(k => {

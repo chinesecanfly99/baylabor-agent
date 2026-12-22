@@ -11,7 +11,7 @@ function mobileTexts(){
  text('shareTitle',title);
  text('coverLead',tr('工资、合同、离职','薪金、合約、離職','Pay, contracts & leaving'));
  text('coverCall',tr('小湾帮你理清下一步','小灣陪你諗下一步','Plan your next step with Bay'));
- text('installIntro',tr('把小湾放到手机桌面','將小灣加入主畫面','Add Bay to your home screen'));
+ text('installIntro',tr('把工合通放到手机桌面','將工合通加入主畫面','Add Bay to your home screen'));
  text('shareSafety',tr('只分享公开入口，不包含你的对话、文件或核算结果。','只分享公開連結，不會包含你的對話、文件或核對結果。','Only a public link is shared. Your messages, files and results stay private.'));
  text('copyPublic',tr('复制链接','複製連結','Copy link'));
  text('nativeShare',tr('分享','分享','Share'));
@@ -20,7 +20,7 @@ function mobileTexts(){
  const installed=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
  byId('installNow').hidden=installed||!pendingInstall||isWeChat;
  const instructions= installed?
- tr('你正在桌面版小湾中使用。','正在主畫面版使用小灣。','Already running as an app.'):
+ tr('你正在使用桌面版工合通。','你正在使用主畫面版工合通。','Already running as an app.'):
  isWeChat?tr('在微信右上角点「···」，选择用浏览器打开。再从浏览器的分享或菜单中选择添加到主屏幕。','點選微信右上角「···」，選擇以瀏覽器開啟，再從分享或選單加入主畫面。','In WeChat, tap ··· and open in your browser. Use the browser menu or Share to add to your home screen.'):
  isAppleMobile?tr('在 Safari 打开，点分享，再选择「添加到主屏幕」。','在 Safari 開啟，點分享，再選「加入主畫面」。','In Safari, tap Share, then Add to Home Screen.'):
  tr('打开浏览器菜单，选择「安装应用」或「添加到主屏幕」。可用选项取决于浏览器。','開啟瀏覽器選單，選擇安裝應用程式或加入主畫面。選項視乎瀏覽器。','In your browser menu, choose Install App or Add to Home Screen where available.');
@@ -37,7 +37,7 @@ function mobileTexts(){
 }
 function openShare(guide=false){
  mobileTexts();
- text('publicTitle',guide?tr('职场论坛','職場論壇','Workplace community'):tr('湾劳智核 · 劳动权益顾问','灣勞智核 · 勞工權益顧問','BayLabor Agent'));
+ text('publicTitle',guide?tr('职场论坛','職場論壇','Workplace community'):tr('工合通 · 劳动权益顾问','工合通 · 勞工權益顧問','BayLabor Agent'));
  byId('publicURL').value=publicURL(guide);
  const dialog=byId('publicDialog');
  if(typeof dialog.showModal==='function')dialog.showModal();else dialog.setAttribute('open','');
