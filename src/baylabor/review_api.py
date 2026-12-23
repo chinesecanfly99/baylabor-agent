@@ -20,6 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from . import admin, case_record, citation_audit, operations, service_api, service_reports, settlement_review
 from .disclosure_guard import DisclosureGuard
 from .material_api import router as material_router
+from .material_crosscheck import PaySources, reconcile
 from .packet_recovery import PacketRecovery
 from .plan_release import PlanRelease
 
@@ -296,3 +297,9 @@ def settlement(q: Settlement):
 @router.post("/citation")
 def citation(q: Citation):
     return citation_audit.resolve_citation(**q.model_dump())
+
+
+@router.post("/crosscheck")
+def crosscheck(q: PaySources, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    return reconcile(q)

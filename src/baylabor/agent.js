@@ -254,6 +254,10 @@ const bayAgent=(()=>{
     (known?'<small>'+esc(known)+'</small>':'')+'<p>'+esc(prompt[phase])+'</p>'+
     (phase==='receipt'?'':'<small>'+t('可用工资条核对应付、流水核对到账。争议涉及工时再补考勤和审批。金额以你提供的情况为准。','Check payslips against deposits. Add attendance and approvals for disputed hours. Based on your account.')+'</small>');
   if(phase==='receipt'){
+   const gap=a.confirmed_gap;
+   if(gap?.basis==='confirmed_only'&&order.reason==='promise'){
+    html+='<p><b>'+tr('按已确认实收计算的暂估差额','按已確認實收計算的暫估差額','Provisional gap based on confirmed receipts only')+' · '+esc(gap.currency+' '+gap.amount)+'</b></p>';
+   }
    html+='<p>'+tr('请核对该月工资，回复“累计已付”加金额。确认前暂停出函。','請核對該月工資，回覆「累計已付」加金額。確認前暫停出函。','Check that month’s pay. Reply with “Total paid” and the amount. Drafting is paused.')+'</p>';
    if(latest&&!order.paused){
     html+='<div class="bayPayChoices">';
@@ -288,6 +292,75 @@ const bayAgent=(()=>{
    html+='<button class="bayJump" data-bay="cancelPay">'+t('取消试算','Cancel check')+'</button>';
   }
   return html+'</section>';
+ }
+ // Rights reports are immutable, turn-local views. Never look up a quote in another dossier.
+ function officialURL(value){
+  if(typeof value!=='string'||!/^https:\/\//i.test(value)||/[\s\\\x00-\x1f]/.test(value))return '';
+  try{
+   const url=new URL(value);
+   if(url.username||url.password||url.port||url.protocol!=='https:')return '';
+   return /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+gov\.(?:cn|hk)$/i.test(url.hostname)?url.href:'';
+  }catch{return ''}
+ }
+ function rights(a,user,prior,latest){
+  const r=a?.rights_check;
+  if(!r||a.status==='blocked'||a.missing?.includes('blocked')||!['ok','ask','estimate','risk'].includes(r.status))return '';
+  const str=v=>typeof v==='string'?v.trim():'';
+  const items=v=>Array.isArray(v)?v:[];
+  const unique=v=>[...new Set(items(v).map(str).filter(Boolean))];
+  const title=str(r.title),summary=str(r.summary),scope=str(r.scope),ask=r.status==='ask';
+  if(!title||!summary)return '';
+  const status={
+   risk:tr('风险提示','風險提示','Potential risk'),
+   ok:tr('未见明显异常','未見明顯異常','No issue flagged'),
+   ask:tr('信息不足，暂不判断','資料不足，暫不判斷','More details needed'),
+   estimate:tr('条件估算','附條件估算','Conditional estimate')
+  }[r.status];
+  const region=r.region==='HK'?tr('香港','香港','Hong Kong'):r.region==='PRC'?tr('内地','內地','Mainland China'):tr('地区待确认','地區待確認','Region unconfirmed');
+  const date=/^\d{4}-\d\d-\d\d$/.test(r.as_of||'')?tr('截至 ','截至 ','As of ')+r.as_of:'';
+  const original=user?.role==='user'&&!user.fileName&&!user.autoAction&&typeof user.rawText==='string'?user.rawText:'';
+  const lines=original.split(/\r\n|\r|\n/);
+  const previous=prior?.agent?.rights_check;
+  const revised=original&&/(?:更正|改为|改為|说错|說錯|改成|修正|纠正|糾正|\b(?:correction|actually|corrected)\b)/i.test(original)
+    &&previous&&!prior.stale&&previous.title===title&&previous.region===r.region;
+  const changed=(field,x)=>{
+   if(!revised)return '';
+   const before=items(previous[field]).filter(v=>v&&v.label===x.label);
+   if(before.length!==1||!str(before[0].value)||before[0].value===x.value)return '';
+   return '<small class="rcPrior">'+tr('上轮 ','上輪 ','Previous ')+esc(before[0].value)+'</small>';
+  };
+  const rows=v=>items(v).filter(x=>str(x?.label)&&str(x?.value));
+  const facts=rows(r.facts),calc=ask?[]:rows(r.calculation);
+  const questions=unique(r.questions),actions=unique(r.actions);
+  const heading=txt=>'<h4>'+txt+'</h4>';
+  let out='<section class="rcCheck rc-'+r.status+'" aria-label="'+esc(title)+'">'+
+   '<div class="rcMeta"><strong>'+status+'</strong><span>'+region+'</span>'+(date?'<span>'+esc(date)+'</span>':'')+'</div>'+
+   '<h3>'+esc(title)+'</h3><p class="rcLead">'+esc(summary)+'</p>';
+  if(calc.length)out+='<dl class="rcNumbers">'+calc.map(x=>'<div'+(x.emphasis===true?' class="rcKey"':'')+'><dt>'+esc(x.label)+'</dt><dd>'+esc(x.value)+changed('calculation',x)+'</dd></div>').join('')+'</dl>';
+  if(!ask&&str(r.formula))out+='<p class="rcFormula">'+esc(r.formula)+'</p>';
+  const prompts=questions.length?'<div class="rcQuestions">'+heading(tr('还需确认','還需確認','What to confirm'))+'<ul>'+questions.map(q=>'<li>'+esc(q)+'</li>').join('')+'</ul></div>':'';
+  if(ask)out+=prompts;
+  if(facts.length){
+   out+='<div class="rcFacts">'+heading(tr('核对依据','核對依據','Evidence'))+facts.map(x=>{
+    const n=Number.isSafeInteger(x.line)&&x.line>0?x.line:0;
+    const line=n?tr('第 '+n+' 行','第 '+n+' 行','Line '+n):'';
+    const text='<span class="rcFactName">'+esc(x.label)+'</span><strong>'+esc(x.value)+'</strong>'+changed('facts',x);
+    const source=n?str(lines[n-1]):'';
+    if(!source)return '<div class="rcFact">'+text+(line?'<span class="rcLine">'+line+'</span>':'')+'</div>';
+    return '<details><summary class="rcFact">'+text+'<span class="rcLine">'+line+'<span class="rcMore"> '+tr('原文','原文','source')+'</span></span></summary><blockquote>'+esc(source)+'</blockquote></details>';
+   }).join('')+'</div>';
+  }
+  if(!ask)out+=prompts;
+  if(actions.length)out+='<div class="rcSteps">'+heading(tr('下一步与材料','下一步與資料','Next steps and records'))+'<ol>'+actions.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol></div>';
+  const sources=items(r.sources).filter(x=>str(x?.title)||str(x?.article));
+  if(sources.length)out+='<div class="rcSources">'+heading(tr('查阅条文','查閱條文','Check the text'))+sources.map(x=>{
+   const url=officialURL(x.url),label=[str(x.title),str(x.article)].filter(Boolean).map(esc).join(' ');
+   return '<div>'+(url?'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">'+label+' <span aria-hidden="true">↗</span></a>':'<strong>'+label+'</strong>')+
+    (str(x.reason)?'<small>'+esc(x.reason)+'</small>':'')+'</div>';
+  }).join('')+'</div>';
+  if(scope)out+='<p class="rcScope">'+esc(scope)+'</p>';
+  out+='</section>';
+  return latest?out:'<details class="rcHistory"><summary>'+tr('此前核对','此前核對','Earlier check')+' · '+esc(title)+'</summary>'+out+'</details>';
  }
  function render(a,latest){
   if(a.wage_order)return wageCard(a,latest);
@@ -414,7 +487,108 @@ const bayAgent=(()=>{
   if(!confirm(tr('允许本浏览器的新对话参考关注点、简短偏好和最近 32 条工具成败记录？不含原文、金额、身份或密钥。关闭即删除。','允許本機新對話參考關注點、簡短偏好和最近 32 筆工具成敗記錄？不含原文、金額、身分或密鑰。關閉即刪除。','Allow new chats here to reuse your priority, brevity preference and last 32 tool outcomes? Excludes source text, amounts, identity and keys. Uncheck to erase.'))){e.target.checked=false;return}
   try{localStorage.setItem(skillsKey(),JSON.stringify({skills:[]}));remember(activePractice())}catch{e.target.checked=false;storageNotice()}
  };
+
+ // Review files are deliberately separate from the model, transcript and saved dossier.
+ const matchButton=document.createElement('button');
+ matchButton.type='button';matchButton.id='bayPayMatch';
+ byId('baySources').after(matchButton);
+ let checkDialog=null;
+ matchButton.onclick=()=>{
+  const d=activePractice();
+  if(!d||checkDialog)return;
+  const dialog=document.createElement('dialog'),ctrl=new AbortController();
+  const labels={
+   contract:tr('合同','合約','Contract'),slip:tr('工资单','糧單','Payslip'),
+   bank:tr('银行工资流水','銀行薪金紀錄','Bank credits'),chat:tr('人事聊天','人事對話','HR chat')
+  };
+  const keys=Object.keys(labels);
+  const hold=tr('待核','待核','Check');
+  const close=()=>{ctrl.abort();dialog.remove();if(checkDialog?.dialog===dialog)checkDialog=null};
+  const alive=()=>dialog.open&&dialog.isConnected&&caseIsActive(d);
+  dialog.id='payCross';dialog.setAttribute('aria-labelledby','payCrossTitle');
+  dialog.innerHTML='<header><h2 id="payCrossTitle">'+tr('工资到账核对','薪金入賬核對','Check pay receipts')+'</h2><button class="soft" id="pcClose">'+tr('关闭','關閉','Close')+'</button></header>'+
+   '<p>'+tr('粘贴或选择同一工资期、同一币种的材料。先遮盖身份及账号，保留交易流水号。选择文件后即上传到本服务识别，每份 5 MB 内，不调用模型，关闭即清空。','貼上或選擇同一糧期和貨幣的文件。先遮蓋身份和帳戶，保留交易編號。選檔即上載至本服務識別，每份上限 5 MB，不經模型，關閉即清空。','Use one pay period and currency. Mask identity and account numbers, keep transaction references. Selecting a file uploads it to this service (5 MB each). No model. Closing clears the form.')+'</p>'+
+   '<details><summary>'+tr('怎样整理流水？','如何整理交易？','Format the statement')+'</summary><p>'+
+   tr('仅放工资进账，每行写「流水号 A23 800.00 元 已到账」。从早到晚排列，保留待处理和已冲销记录。','只列薪金，每行寫「流水號 A23 800.00 元 已入賬」。由早至晚排列，保留待處理及已沖銷紀錄。','Include payroll credits only. Use one row per entry, e.g. “Ref A23 800.00 paid”. Oldest first. Include pending and reversed entries.')+'</p></details>'+
+   '<div class="pcFields">'+keys.map(k=>'<div><div class="pcHead"><label for="pc-'+k+'">'+labels[k]+'</label><button class="soft" data-pick="'+k+'">'+tr('选文件','選檔','File')+'</button></div><input type="file" hidden accept=".pdf,.txt,.docx,.jpeg,.jpg,.png" id="pc-file-'+k+'"><textarea id="pc-'+k+'" rows="3" autocomplete="off" spellcheck="false" maxlength="12000"></textarea></div>').join('')+'</div>'+
+   '<p id="pcHint" role="status"></p><button id="pcRun" class="jade">'+tr('已校对原文，核算差额','已校對原文，計算差額','Text verified · compare')+'</button><section tabindex="-1" id="pcResult"></section>';
+  document.body.append(dialog);dialog.onclose=close;checkDialog={dialog,d,close};
+  const fields=Object.fromEntries(keys.map(k=>[k,byId('pc-'+k)]));
+  const hint=byId('pcHint'),out=byId('pcResult'),run=byId('pcRun');
+  const note=tr('请对照原件，检查金额、小数点和流水号。','請對照原件，檢查金額、小數點及交易編號。','Verify amounts, decimal points and references against the originals.');
+  hint.textContent=note;
+  byId('pcClose').onclick=()=>dialog.close();
+  const busy=b=>{
+   run.disabled=b;
+   dialog.querySelectorAll('[data-pick]').forEach(n=>n.disabled=b);
+   Object.values(fields).forEach(n=>n.readOnly=b);
+  };
+  const failures=new Set();
+  keys.forEach(k=>{
+   const field=fields[k],file=byId('pc-file-'+k);
+   dialog.querySelector('[data-pick="'+k+'"]').onclick=()=>file.click();
+   field.oninput=()=>{out.replaceChildren();failures.delete(k);hint.textContent=note};
+   file.onchange=async()=>{
+    const f=file.files[0];file.value='';
+    if(!f||!alive()||run.disabled)return;
+    out.replaceChildren();busy(true);
+    hint.textContent=tr('正在提取','正在擷取','Reading')+' · '+labels[k];
+    try{
+     if(!f.size||f.size>5242880||!/\.(txt|pdf|docx|png|jpe?g)$/i.test(f.name))throw Error();
+     const fd=new FormData();
+     fd.append('file',f,'material.'+f.name.split('.').pop());fd.append('lang',currentLang);
+     const row=await workerResult('review/material'+(k==='bank'?'?layout=statement':''),{method:'POST',body:fd},45000,ctrl);
+     if(!alive())return;
+     if(row.clipped||!row.text)throw Error();
+     field.value=row.text;failures.delete(k);hint.textContent=note;
+    }catch{
+     failures.add(k);
+     hint.textContent=labels[k]+' · '+tr('未完整识别，原栏未替换。请重选或手动编辑。','未能完整識別，原欄未替換。請重選或手動編輯。','Incomplete read. Existing text unchanged. Re-select or edit manually.');
+    }finally{if(alive())busy(false)}
+   };
+  });
+  const titles={
+   fixed:tr('合同固定月薪','合約固定月薪','Fixed salary'),net:tr('工资单实发','糧單實發','Net pay'),
+   received:tr('有效到账','有效入賬','Credits'),gap:tr('实发减到账','實發減入賬','Net less credits'),
+   claim:tr('人事称已补发','人事稱已補發','Claimed top-up'),ref:tr('补发流水号','補發交易編號','Top-up reference'),
+   bank:labels.bank,month:tr('工资月份不一致','薪金月份不一致','Pay periods differ'),currency:tr('币种不一致','貨幣不一致','Currencies differ')
+  };
+  run.onclick=async()=>{
+   if(!alive()||run.disabled)return;
+   if(failures.size){hint.textContent=labels[[...failures][0]]+' · '+tr('请重选或手动编辑','請重選或手動編輯','Select again or edit');return}
+   const docs=Object.fromEntries(keys.map(k=>[k,fields[k].value]));
+   if(!Object.values(docs).some(v=>v.trim())){hint.textContent=tr('请先提供材料','請先提供文件','Add documents first');return}
+   busy(true);out.replaceChildren();
+   try{
+    const r=await workerResult('review/crosscheck',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(docs)},16000,ctrl);
+    if(!alive())return;
+    const link=(k,i)=>i?'<button class="pcJump" data-field="'+k+'" data-row="'+i+'">'+labels[k]+' · '+tr('第 '+i+' 行','第 '+i+' 行','line '+i)+'</button>':'';
+    const source={fixed:'contract',net:'slip',claim:'chat'};
+    const state={paid:tr('到账','入賬','Paid'),pending:tr('待处理','待處理','Pending'),reversed:tr('冲销','沖銷','Reversed')};
+    out.innerHTML='<h3>'+tr('按材料核对','按文件核對','Evidence check')+'</h3>'+
+     ['fixed','net','received','gap','claim'].map(k=>'<div class="pcLine'+(k==='gap'?' pcGap':'')+'"><span>'+titles[k]+'</span><b>'+esc(r[k]??hold)+'</b>'+link(source[k],r.lines[k])+'</div>').join('')+
+     '<p><b>'+tr('同号同额到账记录','同號同額入賬紀錄','Matching credit')+' · '+(r.supported===null?hold:r.supported?tr('找到','找到','Found'):tr('未找到','未找到','Not found'))+'</b> '+link('chat',r.lines.ref)+'</p>'+
+     (r.review.length?'<p>'+hold+' · '+r.review.map(k=>titles[k]).join(' / ')+'</p>':'')+
+     r.invalid_rows.map(i=>link('bank',i)).join(' ')+
+     r.records.map(entry=>'<div class="pcLine">'+link('bank',entry.line)+'<b>'+esc(entry.amount)+'</b><span>'+state[entry.status]+' · '+(r.received===null?hold:entry.counted?tr('计入','計入','Counted'):tr('不计','不計','Excluded'))+'</span></div>').join('')+
+     '<p>'+tr('同号仅计最后的到账状态。差额是账面差异，需对照完整流水和工资项目再确认。','同號只計最後入賬狀態。差額是帳面差異，請對照完整交易與薪金項目再確認。','Only the final credited status counts for each reference. Check any difference against the complete statement and pay items.')+'</p>';
+    out.focus({preventScroll:true});out.scrollIntoView({block:'start'});
+   }catch{hint.textContent=tr('核对未完成，请重试。','核對未完成，請重試。','Check incomplete. Try again.')}
+   finally{if(alive())busy(false)}
+  };
+  out.onclick=e=>{
+   const b=e.target.closest('[data-field]');if(!b)return;
+   const field=fields[b.dataset.field],rows=field.value.split('\n'),i=Number(b.dataset.row)-1;
+   const start=i?rows.slice(0,i).join('\n').length+1:0;
+   field.focus();field.setSelectionRange(start,start+rows[i].length);
+   field.scrollIntoView({block:'center'});
+  };
+  dialog.showModal();
+ };
  function paint(d){
+  if(checkDialog&&checkDialog.d!==d)checkDialog.close();
+  matchButton.textContent=tr('核对工资到账','核對薪金入賬','Check pay receipts');
+  matchButton.disabled=!!d.busy;
   taskDesk.refresh(d);
   paintProgress(d);
   text('bayMemoryLabel',tr('允许跨对话记住偏好与工具成败（本机）','允許跨對話記住偏好及工具成敗（本機）','Remember preferences and tool outcomes across chats on this device'));
@@ -541,5 +715,5 @@ const bayAgent=(()=>{
   if(hasProvider){if(byId('preferences').hidden)togglePrefs();byId('useAI').focus();return}
   openSettingsPage('model');byId('personalAI').scrollIntoView({block:'center'});
  }
- return {render,paint,consume,compareTurns,expireDrill,load,forget,clearSaved,edit,prompt,model,context,remember};
+ return {render,rights,paint,consume,compareTurns,expireDrill,load,forget,clearSaved,edit,prompt,model,context,remember};
 })();

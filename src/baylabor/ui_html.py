@@ -1275,16 +1275,18 @@ function renderChatFeed(d){
     feed.replaceChildren();
     return;
   }
-  feed.innerHTML = d.messages.map(m => {
+  feed.innerHTML = d.messages.map((m,i) => {
     if(m.savedText) return '<div class="msg '+(m.role==="user"?"msg-u":"msg-a")+'">'+formatRichText(m.savedText)+'</div>';
     if(m.role === "user"){
       // STRICT RULE: NEVER translate user's own original words or original filenames!
       const prefix = m.fileName ? `[📎 ${m.fileName}] ` : "";
       return `<div class="msg msg-u">${formatRichText(prefix + translatedInput(m))}</div>`;
     }
-    const agent=m.agent&&!m.stale?bayAgent.render(m.agent,m===d.messages.at(-1)):"";
     if(m.stale)return "";
-    if(m.agent&&!m.responseData)return '<div class="msg msg-a bayMessage">'+agent+'</div>';
+    const latest=m===d.messages.at(-1);
+    const rights=m.agent?bayAgent.rights(m.agent,d.messages[i-1],d.messages[i-2],latest):"";
+    const agent=m.agent?bayAgent.render(m.agent,latest):"";
+    if(m.agent&&!m.responseData)return '<div class="msg msg-a bayMessage">'+rights+agent+'</div>';
     let bodyText = "";
     let origDetails = "";
     if(m.isSystemMsg){
@@ -1299,7 +1301,7 @@ function renderChatFeed(d){
       bodyText = currentLang==="zh-HK" ? hkReply(m.responseData,m.rawText) : (m.rawText||"");
     }
 
-    if(m.agent?.opening?.language===currentLang&&m.agent.opening.text){
+    if(!rights&&m.agent?.opening?.language===currentLang&&m.agent.opening.text){
       const detail=currentLang==="en"?"Review details and calculations":L("查看事实、测算与待核实项");
       return '<div class="msg msg-a">'+formatRichText(m.agent.opening.text)+'<details class="formula-det"><summary>'+detail+'</summary>'+formatRichText(bodyText.split(/\n+/).filter(line=>!/^🎯/.test(line)).join('\n\n'))+origDetails+'</details>'+planHtml(m.responseData)+agent+'</div>';
     }
@@ -1313,6 +1315,13 @@ function renderChatFeed(d){
         seenQs.add(dispQ);
         return `<button class="qchip" onclick="prefillQuestion(this.textContent.slice(2).trim())">💬 ${esc(dispQ)}</button>`;
       }).join("") + `</div>`;
+    }
+    if(rights){
+      const lead=m.agent.opening?.language===currentLang?m.agent.opening.text:"";
+      const details=lead&&lead!==bodyText&&lead!==m.agent.rights_check.summary?formatRichText(lead)+'<br>':'';
+      const label=tr('完整答复、测算与跟进建议','完整答覆、估算及跟進建議','Full reply, calculations and follow-up');
+      const original=details+formatRichText(bodyText)+origDetails+planHtml(m.responseData);
+      return '<div class="msg msg-a bayMessage">'+rights+(original?'<details class="rcOriginal"><summary>'+label+'</summary>'+original+'</details>':'')+qHtml+agent+'</div>';
     }
     return `<div class="msg msg-a">${formatRichText(bodyText)}${origDetails}${planHtml(m.responseData)}${qHtml}${agent}</div>`;
   }).join("");

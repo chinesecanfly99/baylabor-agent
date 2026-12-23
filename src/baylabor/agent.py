@@ -7,6 +7,7 @@ It cannot supply operands, commitments, legal conclusions, quotes or URLs.
 from __future__ import annotations
 
 import asyncio
+from hashlib import sha256
 import json
 import re
 import time
@@ -47,7 +48,7 @@ from .worker_advisor import _detect_stage_and_focus
 from .worker_archive import get_dossier_if_exists
 from .worker_coach import verification_required
 from .worker_guidance import DOMAIN, FORBIDDEN, guided_consult, validate_note
-from .worker_schemas import WorkerConsultRequest
+from .worker_schemas import AgentContext, WorkerConsultRequest
 
 MAX_CALLS, MAX_STEPS, MODEL_SECONDS = 6, 12, 40
 SIGN = {"compare", "clauses", "extract"}
@@ -390,12 +391,29 @@ class Mission:
     def __init__(self, req: WorkerConsultRequest):
         self.req = req
         self.start = time.monotonic()
+        # The caller supplies draft state. Catch a misplaced state before any
+        # retrieval or planning. The normal archive permissions are independent.
+        tag = sha256(("consult-v1/" + req.dossier_id).encode()).hexdigest()[:24]
+        foreign = req.agent.dossier_tag and req.agent.dossier_tag != tag
+        if foreign and not req.agent.wage_note:
+            raise HTTPException(422, "wrong_dossier")
+        if foreign:
+            # Older payroll clients resume after switching cases. Keep their
+            # ordinary 200 / missing-data workflow, but discard the entire state.
+            self.req = req = req.model_copy(update={
+                "agent": AgentContext(), "source_mode": "off",
+                "use_live_llm": False, "save_to_archive": False,
+            })
         self.vault = EphemeralPrivacyVault()
         self.msg = redact(req.message, self.vault)
         self.file = redact(req.file_text, self.vault)
         self.ctx = req.agent.model_copy(deep=True)
+        self.ctx.dossier_tag = tag
+        self.ctx.pending_probation = None  # apply a clarification to the following turn only
         previous = get_dossier_if_exists(req.dossier_id) or {}
         self.hold = verification_required(previous)
+        self.local_check_allowed = not (foreign or previous.get("is_sample_demo") or previous.get("pending_task")
+                                        or previous.get("pending_wage") or previous.get("region_review_hold"))
         hint = (
             workplace_issue(self.msg, self.ctx, previous)
             if req.task_focus == "auto" and not self.file
@@ -470,11 +488,7 @@ class Mission:
             and (not self.ctx.dialogue or self.ctx.region==self.region))
         if self.ctx.region!=self.region or self.file:
             self.ctx.dialogue=[]
-        self.history=[redact(v, self.vault)[:500] for v in self.ctx.dialogue] if self.conversation else []
-        if self.vault.injection_hits and self.history:
-            self.ctx.dialogue=self.history=[]
-            self.conversation=False
-            self.online=False
+        self.history=[v[:500] for v in self.ctx.dialogue] if self.conversation else []
         self.intake_chat=False
         self.guidance = (
             professional.unusual(self.msg, self.lang, self.history)
@@ -510,6 +524,16 @@ class Mission:
                 self.ctx.docs.clear()
             self.ctx.region = self.region
         self.can_lookup=not (self.blocked or self.hold or req.use_sample or previous.get("is_sample_demo") or req.business_date or self.casual or req.dossier_id.startswith("demo_"))
+        if foreign:
+            self.wage_plan = None
+            self.ctx = AgentContext(dossier_tag=tag)
+            self.knowledge = {}
+            self.local_response = case_flow.plain(req, case_flow.wording(
+                self.lang,
+                "这份工资记录属于另一份档案，未沿用。请确认当前档案的工资月份、应付和累计实收。",
+                "這份薪金紀錄屬於另一份檔案，未有沿用。請確認目前檔案的月份、應付及累計實收。",
+                "That pay record belongs to another case. Please confirm this case’s month, pay due and total received.",
+            ), "need_more")
         if self.ctx.memory.turns:
             self.events.append({"tool": "recall", "status": "ok", "by": "guard"})
 
@@ -521,6 +545,8 @@ class Mission:
         ctx.common_pay = redact(ctx.common_pay, self.vault)
         ctx.pending_pay = redact(ctx.pending_pay, self.vault)
         ctx.docs = {k: redact(s, self.vault) for k, s in ctx.docs.items()}
+        ctx.dialogue = [redact(v, self.vault) for v in ctx.dialogue]
+        ctx.issue_city = redact(ctx.issue_city, self.vault)
         self.prior_contract = redact(ctx.prior_contract, self.vault).strip()
         ctx.prior_contract = ""
         if self.file and not self.prior_contract and re.search(
@@ -756,15 +782,15 @@ class Mission:
         if self.local_response["status"] == "need_more":
             self.kind = "worker"
             self.record["missing"] = ["issue_detail"]
-            self.ctx = self.req.agent.model_copy(deep=True)
             self.ctx.wage_note = None
-            self.ctx.issue = self.knowledge["topic"]
-            self.ctx.issue_city = self.knowledge["city"]
+            self.ctx.issue = self.knowledge.get("topic", "")
+            self.ctx.issue_city = self.knowledge.get("city", "")
             self.ctx.region = self.region
             self.result = self.local_response
             self.result["tools_invoked"] = []
             return self.review()
-        state = self.req.agent.model_dump()
+        # Never reintroduce raw history or source text on an early return.
+        state = self.ctx.model_dump()
         state.pop("wage_note", None)
         if self.local_response.pop("followed_up", False):
             state.update(issue="", issue_city="")
@@ -1458,6 +1484,28 @@ class Mission:
             order = await wage_intake.reconcile(self.wage_plan)
             self.record["wage_order"] = order
             self.record["missing"] = order["need"] or ["pay_" + order["phase"]]
+            if order["phase"] == "review" and order.get("estimate") and order.get("steps"):
+                note, period = self.ctx.wage_note, order["period"]
+                due, paid = note.due, note.paid
+                amount = order["currency"] + " " + order["estimate"]
+                self.result["assistant_reply"] = case_flow.wording(
+                    self.lang,
+                    f"{period} 工资按同口径核对，应付 {due} 元，累计实收 {paid} 元，暂估差额 {amount}。请对照工资条和银行流水确认。",
+                    f"{period} 薪金按相同口徑核對，應付 {due} 元，累計實收 {paid} 元，暫估差額 {amount}。請對照糧單和銀行月結單確認。",
+                    f"{period} pay on the same basis: due {due}, total received {paid}, provisional gap {amount}. Check your payslip and bank statement.",
+                )
+            if order["phase"] == "receipt" and order.get("reason") == "promise":
+                provisional = await wage_intake.confirmed_gap(self.ctx.wage_note)
+                if provisional:
+                    self.record["confirmed_gap"] = provisional
+                    amount = provisional["currency"] + " " + provisional["amount"]
+                    period = provisional["period"]
+                    self.result["assistant_reply"] = case_flow.wording(
+                        self.lang,
+                        f"{period} 按已确认实收计算的暂估差额为 {amount}。承诺补发的款项尚未计入，确认累计到账前暂停出函。",
+                        f"{period} 按已確認實收計算的暫估差額為 {amount}。承諾補發的款項尚未計入，確認累計到賬前暫停出函。",
+                        f"{period} provisional gap based on confirmed receipts only: {amount}. Promised payments are excluded. Drafting is paused until you confirm total pay received.",
+                    )
             status = {"retry":"failed","review":"ok"}.get(order["phase"],"need_more")
             self.events.append({"tool":"paycheck","by":"rules","status":status})
             if order["phase"] == "review" or (order["phase"] == "collect" and len(order["need"]) > 1):
@@ -1729,10 +1777,22 @@ async def run_agent(req, accept=""):
     mission = Mission(req)  # Keep validation errors as ordinary 4xx responses.
     stream_type = "application/x-ndjson"
 
+    async def progress():
+        from .consult_rights import local_reply
+
+        answer = local_reply(mission)
+        if answer is None:
+            async for part in mission.progress():
+                yield part
+            return
+        yield {"type": "start", "kind": "worker"}
+        yield {"type": "step", "event": public_step(answer["agent_report"]["events"][0])}
+        yield {"type": "result", "data": answer}
+
     async def frames():
         token = operations.feature.set("worker_agent")
         try:
-            async for frame in mission.progress():
+            async for frame in progress():
                 if frame["type"] == "result":
                     personal = personal_ai.current.get()
                     if personal:
@@ -1754,7 +1814,7 @@ async def run_agent(req, accept=""):
 
     token = operations.feature.set("worker_agent")
     try:
-        async for frame in mission.progress():
+        async for frame in progress():
             if frame["type"] == "result":
                 return frame["data"]
     finally:

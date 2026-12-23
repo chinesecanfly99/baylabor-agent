@@ -78,12 +78,20 @@ class WageNote(BaseModel):
     requested: Literal["letter", "bundle", "review"] = "review"
     pending: Literal["", "receipt", "promise", "other"] = ""
     candidate: str = Field("", pattern=r"^(?:[0-9]{1,7}(?:\.[0-9]{1,2})?)?$")
+    # Same period only. No raw bank records, account numbers or conversation
+    # excerpts. A newly confirmed total supersedes all older incremental rows.
+    previous_due: list[Annotated[str, Field(pattern=r"^[0-9]{1,7}(?:\.[0-9]{1,2})?$")]] = Field(default_factory=list, max_length=12)
+    credits: list[Annotated[str, Field(pattern=r"^[0-9]{1,7}(?:\.[0-9]{1,2})?$")]] = Field(default_factory=list, max_length=24)
 
 
 class AgentContext(BaseModel):
     """Only the current conversation supplies resumable, untrusted evidence."""
     model_config = {"extra": "forbid"}
+    # An accidental-mixup check for a returned state, never an authentication
+    # credential. Empty is accepted for new requests and older saved drafts.
+    dossier_tag: str = Field("", pattern=r"^(?:[0-9a-f]{24})?$")
     kind: Kind = "auto"
+    pending_probation: int | None = Field(None, ge=0, le=120, strict=True)
     wage_note: WageNote | None = None
     # One-use comparison, excluded from the resumable state and all model payloads.
     prior_contract: str = Field("", max_length=12000, exclude=True)

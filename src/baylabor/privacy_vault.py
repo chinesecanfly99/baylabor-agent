@@ -40,17 +40,50 @@ _ADDRESS_END = (
 )
 _CN_ADDRESS_END = r"(?=,(?![^,;\r\n。；]{0,16}[号號楼樓室座道路街巷区區市镇鎮])|" + _ADDRESS_END + r")"
 
+# Deliberately require a field label for noisy/OCR-like strings. Applying the
+# same collapse to the entire question would concatenate unrelated dates and pay.
+_OCR_GAP = r"[ \t.·•、-]{0,3}"
+_DIGIT = r"[\d零〇○一壹幺二貳贰两兩三叁參四肆五伍六陸陆七柒八捌九玖]"
+_NUM_LABEL = r"(?:[号號][码碼]?| *(?:no\.?|number))?"
+_ACCOUNT = r"(?:[账帳賬][户戶号號]|[号號][码碼]?|id|username|handle)"
+_CONTACT = r"(?:微[ .·-]*[信訊讯]|薇信|v[ .·-]*x|qq|微信|we[ -]?chat|telegram|whatsapp)"
+_SOCIAL = (
+    _CONTACT + r"(?:[ \t·-]*[账帳賬][ \t·-]*[号號]|[ \t]*" + _ACCOUNT + r"|(?= *[:=]))" + _SEP
+    + r"([a-z0-9_-]{4,64}(?![a-z0-9_-])|[a-z0-9](?:[ ·-]+[a-z0-9_]){3,63})(?![a-z0-9_])"
+)
+
 # Every pattern captures just the sensitive value in group 1. Process larger
 # identifiers first so a phone embedded in a bank account is never masked alone.
 PII_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
+    ("SECRET", re.compile(
+        r"(?<![a-z0-9])(sk-[a-z0-9_-]{12,})", re.I)),
+    ("SECRET", re.compile(
+        r"(?:[验驗][证證][码碼]|[动動][态態]口令|支付密[码碼]|\botp\b|\bone[- ]time (?:password|code)|passcode)"
+        + _SEP + r"([a-z0-9_-]{4,32})(?![a-z0-9_-])", re.I)),
     ("EMAIL", re.compile(
         r"(?<![a-z0-9._%+-])([a-z0-9._%+-]+[ \t]*@[ \t]*[a-z0-9.-]+\.[a-z]{2,})", re.I)),
+    ("EMAIL", re.compile(
+        r"(?<![a-z0-9._%+-])([a-z0-9._%+-]{1,64}[ \t]*(?:@|\[at\]|\(at\)|艾特)[ \t]*"
+        r"[a-z0-9.-]{1,128}[ \t]*(?:\.|点|點|\[dot\]|\(dot\))[ \t]*[a-z]{2,32})", re.I)),
+    ("CONTACT", re.compile(_SOCIAL, re.I)),
+    ("PASSPORT", re.compile(
+        r"(?:[护護]照|\bpassport)" + _NUM_LABEL + _SEP
+        + r"((?=[a-z0-9-]{5,20}(?![a-z0-9-]))(?=[a-z-]{0,9}\d)[a-z0-9-]+)", re.I)),
+    ("EMP_ID", re.compile(
+        r"(?:工[号號]|[员員]工[编編][号號]|(?:employee|staff) (?:id|number))" + _SEP
+        + r"((?=[a-z_-]{0,20}\d)[a-z0-9_-]{3,32})(?![a-z0-9_-])", re.I)),
     ("PRC_ID", re.compile(
         r"(?<!\d)([1-9]\d{5}[ -]?(?:19|20)\d{2}[ -]?(?:0[1-9]|1[0-2])[ -]?"
         r"(?:0[1-9]|[12]\d|3[01])[ -]?\d{3}[ -]?[\dXx])(?!\d)")),
     ("PRC_ID", re.compile(
         r"(?:身[份分][证證](?:[号號][码碼]?)?|(?:PRC|national) ID(?: card)?(?: no\.?)?)" + _SEP
         + r"((?:\d[ -]?){14}(?:\d[ -]?){0,3}[\dXx])(?!\d)", re.I)),
+    ("PRC_ID", re.compile(
+        r"(?:身[份分][证證]|(?:PRC|national) ID)" + _NUM_LABEL + _SEP
+        + rf"((?:{_DIGIT}{_OCR_GAP}){{14,17}}(?:{_DIGIT}|X))(?!\d)", re.I)),
+    ("HKID", re.compile(
+        r"(?:HK[ -]?ID|Hong Kong ID(?: card)?|身[份分][证證])" + _NUM_LABEL + _SEP
+        + rf"((?:[A-Z]{_OCR_GAP}){{1,2}}(?:{_DIGIT}{_OCR_GAP}){{6}}\([ ]*[0-9A][ ]*\))(?![A-Z0-9])", re.I)),
     ("HKID", re.compile(
         r"(?:HK[ -]?ID|Hong Kong ID(?: card)?|身[份分][证證])(?: *[号號][码碼]?| *no\.?)?" + _SEP
         + rf"({_HK_ID}(?:{_CHECK})?)(?![A-Z0-9])", re.I)),
@@ -61,6 +94,13 @@ PII_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
         + r"(?:[\u4e00-\u9fff]{2,8}[银銀]行 *)?"
         + rf"(\d(?:[ -]?\d){{5}}(?:(?! {_NEXT_FIELD})[ -]?\d){{0,17}})(?!\d)", re.I)),
     ("BANK_ACCT", re.compile(r"(?<!\d)((?:\d{4}[ -]?){3}\d{4}(?:[ -]?\d{1,3})?|\d{3}-\d{6}-\d{3})(?!\d)")),
+    ("BANK_ACCT", re.compile(
+        r"(?:[银銀]行卡|卡[号號]|[账帳賬][户戶号號]|[户戶]口|bank account)" + _NUM_LABEL + _SEP
+        + rf"({_DIGIT}(?:(?! {_NEXT_FIELD}){_OCR_GAP}{_DIGIT}){{5,23}})(?!\d)", re.I)),
+    ("PHONE", re.compile(
+        r"(?:[电電][话話]|手[机機]|座[机機]|[联聯][系絡](?:方式)?|\b(?:phone|tel\.?|mobile|contact|whatsapp))"
+        + _NUM_LABEL + _SEP
+        + rf"((?:\+?(?:852|86){_OCR_GAP})?{_DIGIT}(?:(?! {_NEXT_FIELD}){_OCR_GAP}{_DIGIT}){{6,11}})(?!\d)", re.I)),
     ("PHONE", re.compile(
         rf"(?<!\d)((?:(?:\+|00)?852|\(\+?852\))[ -]?\d{{4}}[ -]?\d{{4}}|"
         rf"(?:{_CN_CODE})?(?:{_CN_MOBILE}|{_CN_FIXED})|"
@@ -78,7 +118,7 @@ PII_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("ADDRESS", re.compile(
         _ADDRESS_LABEL + _SEP + _ADDRESS_VALUE + _CN_ADDRESS_END, re.I)),
     ("ADDRESS", re.compile(
-        r"(?:\b(?:home|residential|mailing|postal) address|\baddress(?= *[:=]))" + _SEP
+        r"(?:\b(?:home|residential|mailing|postal) address|\baddress(?= *[:=])|\bI (?:live|reside) at\b)" + _SEP
         + _ADDRESS_VALUE + _ADDRESS_END, re.I)),
     ("ADDRESS", re.compile(
         r"((?:香港|九龍|九龙|新界|[\u4e00-\u9fff]{2,6}市)[\u4e00-\u9fffA-Za-z0-9]{1,35}?"
@@ -98,6 +138,10 @@ _MONEY_BEFORE = re.compile(
 _MONEY_AFTER = re.compile(r" *(?:[元圆圓万萬]|港[币幣元]|人民[币幣]|HKD|CNY|RMB|USD|[$¥￥])", re.I)
 
 _FIELD_TYPES = {
+    "SECRET": ("otp", "passcode", "one_time_password", "verification_code", "api_key", "验证码", "驗證碼"),
+    "CONTACT": ("wechat", "wechat_id", "telegram", "whatsapp", "微信号", "微信號"),
+    "PASSPORT": ("passport", "passport_number", "护照号", "護照號"),
+    "EMP_ID": ("employee_id", "staff_id", "工号", "工號"),
     "EMP": ("name", "employee_name", "full_name", "account_holder", "姓名", "员工姓名", "員工姓名", "户名", "戶名"),
     "HKID": ("hkid", "hk_id", "香港身份证", "香港身份證"),
     "PRC_ID": ("prc_id", "id_card", "national_id", "身份证号", "身份證號碼"),
@@ -141,10 +185,17 @@ class EphemeralPrivacyVault:
     def _mask_text(self, text: str) -> str:
         masked = ZERO_WIDTH_RE.sub("", text)
         for code, pat in INJECTION_PATTERNS:
-            if pat.search(masked):
+            # A same-width OCR fold preserves every unrelated character while
+            # still recognizing full-width instructions in a pasted document.
+            spans = [m.span() for m in pat.finditer(masked.translate(_FOLD))]
+            if spans:
                 if code not in self.injection_hits:
                     self.injection_hits.append(code)
-                masked = pat.sub(f"[BLOCKED_INJECTION:{code}]", masked)
+                chunks, cursor = [], 0
+                for left, right in spans:
+                    chunks.extend((masked[cursor:left], f"[BLOCKED_INJECTION:{code}]"))
+                    cursor = right
+                masked = "".join(chunks) + masked[cursor:]
 
         folded = masked.translate(_FOLD)
         for kind, pattern in PII_PATTERNS:

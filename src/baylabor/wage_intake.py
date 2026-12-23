@@ -5,6 +5,7 @@ import re
 from decimal import Decimal
 
 from . import delivery_review, service_mcp
+from . import payroll_followup as followup
 from . import regional_knowledge as kb
 from .worker_schemas import WageNote
 
@@ -45,7 +46,7 @@ _SAME = re.compile(
 
 _PROMISE = re.compile(
     r"承[诺諾]|[答同][应應意]|[将將]于?|明天|下周|下[週月]|预计|預計|到时|[会會]付|[会會]到|声称|聲稱|"
-    r"(?:公司|HR|[对對]方|老板|老闆|[雇僱]主).{0,4}(?:[说說]|表示|稱|称)|"
+    r"(?:公司|HR|人事|[对對]方|老板|老闆|[雇僱]主).{0,4}(?:[说說]|表示|稱|称)|[会會][补補][发發]|"
     r"未[收到]|[没沒]有?(?:[收见見到]|入[賬账帳])|[还還]未|尚未|未入[账賬帳]|并未|"
     r"\b(?:will|promised?|says?|claims?|tomorrow|not|never|hasn.t|haven.t|didn.t|due to be paid)\b",
     re.IGNORECASE,
@@ -76,6 +77,17 @@ _REPLY = re.compile(
     re.IGNORECASE,
 )
 
+# A refusal to share identifiers is not a cancellation of the pay check.
+# Ignore only an explicit privacy instruction when testing for negative intent.
+# The actual narrative still goes through all masking, scope and amount checks.
+_OMIT_PRIVATE = re.compile(
+    r"(?:不需要|不用|无需|無需|不必|不要|不想)(?:再|另外|额外|額外)?"
+    r"(?:提供|填写|填寫|展示|公开|公開|发送|發送|披露|提交|留下|透露|列出|写明|寫明)"
+    r"(?:我的|本人|任何|具体|具體)?(?:个人|個人|本人|身份|私隐|私隱|隐私|隱私)(?:信息|資訊|资料|資料|详情|詳情)"
+    r"|\b(?:do not|don't) (?:share|show|send|include|disclose|provide) (?:any |my )?"
+    r"(?:personal|private|identifying) (?:information|details|data)\b", re.I
+)
+
 
 def _sum(note):
     if note.pending == "receipt" and note.candidate and note.paid:
@@ -93,7 +105,10 @@ def _receipt(note, text, paid, previous):
             "keep": note.paid,
         }[answer.lastgroup]
         if confirmed:
-            note.paid, note.pending, note.candidate = confirmed, "", ""
+            if answer.lastgroup == "extra":
+                followup.credit(note, note.candidate)
+            else:
+                followup.confirm_total(note, confirmed)
         return
     # A promise, reimbursement or partial payment is never a confirmed total.
     payment = re.compile(
@@ -102,18 +117,20 @@ def _receipt(note, text, paid, previous):
     )
     claims = any(
         _PROMISE.search(part) and (payment.search(part) or _PAID.search(part))
-        for part in re.split(r"[。！？!?\n；;]|\.(?=\s|$)", text)
+        for part in re.split(r"[。！？!?\n；;]|\.(?=\s|$)", followup.NEGATED_TOTAL.sub("", text))
     )
     if claims or (_OTHER.search(text) and (paid or payment.search(text))):
         note.pending = "other" if _OTHER.search(text) else "promise"
         note.candidate = ""
     elif paid:
         value = paid[0]
+        if previous and followup.update_payment(note, text, value):
+            return
         changed = previous and note.paid and Decimal(note.paid) != Decimal(value)
         if not _TOTAL.search(text) and (changed or note.pending or _DELTA.search(text)):
             note.pending, note.candidate = "receipt", value
         else:
-            note.paid, note.pending, note.candidate = value, "", ""
+            followup.confirm_total(note, value)
     elif previous and re.search(
         r"入[账賬帳]|[转轉]入|到[帐账帳]|[补補][发發款]|收到|[结結]清|received|paid",
         text,
@@ -130,7 +147,7 @@ def intake(req, text, ctx):
         and len(text) <= 120
         and _PROMISE.search(text)
         and re.search(
-            r"到账|到帳|已付|入[账帳]|[补補]款|payment|paid", text, re.IGNORECASE
+            r"到账|到帳|已付|入[账帳]|[补補][款发發]|payment|paid", text, re.IGNORECASE
         )
         and not re.search(r"合同|合約|offer|contract", text, re.IGNORECASE)
     )
@@ -145,7 +162,7 @@ def intake(req, text, ctx):
         or _EXIT.search(text)
         or re.search(
             r"不要|不想|无需|不用|不用写|不需要|别写|仲裁申请|演练|谈判|回复HR|do not|don't|[假如]设|举例|例如|如果",
-            text,
+            _OMIT_PRIVATE.sub("", followup.NO_ADD.sub("", text)),
             re.IGNORECASE,
         )
     ):
@@ -178,6 +195,7 @@ def intake(req, text, ctx):
                 )
             )
             or _FOLLOW.search(text)
+            or followup.related(text)
             or re.search(
                 r"补充|補充|更正|[应應实實][发發]|应付|應付|已付|到账|到帳|20\d\d年|20\d\d-|同一?口[径徑]|口[径徑]一致|继续追薪|繼續追薪|工资条|流水|接下来|已收到|paid|same basis|retry pay check|^20\d\d$|^\d{1,2}月$",
                 text,
@@ -190,7 +208,7 @@ def intake(req, text, ctx):
     if not resume and not (_PAY.search(text) and _ACTION.search(text)):
         return
     note = (
-        old.model_copy()
+        old.model_copy(deep=True)
         if resume
         else WageNote(dossier=req.dossier_id, region=region, city=city)
     )
@@ -199,14 +217,26 @@ def intake(req, text, ctx):
         years.add(text)
     dates = set(_PERIOD.findall(text) + _ISO.findall(text))
     due, paid = _DUE.findall(text), _PAID.findall(text)
+    # When exactly one amount due and one total paid were supplied, referring
+    # back to "these two amounts" to compare them does not imply two deposits.
+    count_text = text
+    if len(due) == len(paid) == 1 and re.search(followup.TOTAL, text, re.I):
+        count_text = re.sub(
+            r"(?:[这這]|以上|上述|前述)[两兩][笔筆](?:金额|金額|[数數]字)?"
+            r"(?=.{0,4}(?:核[对對]|比[对對]|相[减減]|[计計]?算|差[额額]))", "", text
+        )
+    duplicate = bool(
+        resume and not (due or dates or years) and followup.DUPLICATE.search(text)
+        and not re.search(r"更正|修正|替[换換]|撤回|撤[销銷]|correct|replace|withdraw", text, re.I)
+    )
     if (
         len(dates) > 1
         or len(years) > 1
         or len(due) > 1
         or len(paid) > 1
         or re.search(
-            r"上个?月|下个?月|本月|今月|[去今明]年|(?:last|next|this) (?:month|year)|[两兩多几幾]笔|\d\s*(?:多|余|餘|左右|万|萬|[→+])|大[约約]|约\s*\d|約\s*\d|approximately|around\s*\d",
-            text,
+            r"上个?月|下个?月|本月|今月|[去今明]年|(?:last|next|this) (?:month|year)|[两兩多几幾][笔筆]|\d\s*(?:多|余|餘|左右|万|萬|[→+])|大[约約]|约\s*\d|約\s*\d|approximately|around\s*\d",
+            count_text,
             re.IGNORECASE,
         )
         or (
@@ -216,14 +246,18 @@ def intake(req, text, ctx):
             and not (
                 _PROMISE.search(text)
                 or _OTHER.search(text)
+                or duplicate
                 or re.fullmatch(r"20\d\d", text)
             )
         )
         or re.search(
-            r"USD|美元|美金|欧元|日元|英镑|多月|[数两多几]个月|(?:\d|[一二三四五六七八九十])(?:至|到|、|和|-)\d+月|约\d|大约|[万萬千]\s*元|折算|[分拆]两次|[0-9][,，]\d{3}|(?:不[是对]|未|[没沒]有|并非).{0,3}(?:[已应應实實][收发發付]|到账)",
+            r"USD|美元|美金|欧元|日元|英镑|多月|[数两多几]个月|(?:\d|[一二三四五六七八九十])(?:至|到|、|和|-)\d+月|约\d|大约|[万萬千]\s*元|折算|[分拆]两次|[0-9][,，]\d{3}",
             text,
             re.IGNORECASE,
         )
+        or (not duplicate and not (resume and _PROMISE.search(text)) and re.search(
+            r"(?:不[是对]|未|[没沒]有|并非).{0,3}(?:[已应應实實][收发發付]|到账)", text
+        ))
         or re.search(
             r"港币|港幣|港元|HKD|HK\$"
             if region == "PRC"
@@ -250,9 +284,12 @@ def intake(req, text, ctx):
         if resume and note.year and note.year not in years:
             return {"phase": "manual"}
         note.year = next(iter(years))
+    edited = bool(resume and not (due or paid) and
+                  followup.retract_or_exclude(note, text, bool(_OTHER.search(text))))
     if (
         resume
         and re.search("更正|修正|改为|改為|說錯|说错", text)
+        and not edited
         and not (due or paid or dates or years)
     ):
         return {"phase": "manual"}
@@ -261,8 +298,13 @@ def intake(req, text, ctx):
     ):
         return {"phase": "manual"}
     if due:
+        if note.due and Decimal(note.due) != Decimal(due[0]):
+            note.previous_due = [*note.previous_due, note.due][-12:]
         note.due = due[0]
-    _receipt(note, text, paid, bool(resume))
+    if not edited and not duplicate:
+        _receipt(note, text, paid, bool(resume))
+    if not (edited or duplicate or paid or _PROMISE.search(text)) and re.search(r"实收不变|實收不變", text):
+        note.pending = note.candidate = ""
     if re.search("催付|催薪|催款|demand letter", text, re.IGNORECASE):
         note.requested = "letter"
     elif re.search("证据|證據|材料|evidence|咨询准备|諮詢準備", text, re.IGNORECASE):
@@ -279,7 +321,7 @@ def intake(req, text, ctx):
         note.same = False
     elif _SAME.search(text):
         note.same = True
-    if hr_update and not note.pending:
+    if hr_update and not (note.pending or edited or duplicate):
         return
     if note.pending:
         return {"phase": "receipt", "note": note, "need": ["receipt"]}
@@ -287,6 +329,23 @@ def intake(req, text, ctx):
         k for k in ("year", "month", "due", "paid", "same") if not getattr(note, k)
     ]
     return {"phase": "collect" if missing else "review", "note": note, "need": missing}
+
+
+async def confirmed_gap(note):
+    """Optional reference only. An unpaid promise never unlocks a document.
+
+    Use exactly the same local reconciliation and independent checks as a
+    complete row. Leave the user's receipt hold and the original row intact.
+    """
+    if not note or note.pending != "promise" or not all(
+        (note.year, note.month, note.due, note.paid, note.same)
+    ):
+        return
+    prior = note.model_copy(update={"pending": "", "candidate": ""})
+    checked = await reconcile({"phase": "review", "note": prior, "need": []})
+    if checked.get("phase") == "review" and checked.get("estimate") and checked.get("steps"):
+        return {"currency": checked["currency"], "amount": checked["estimate"],
+                "period": checked["period"], "basis": "confirmed_only"}
 
 
 async def reconcile(plan):

@@ -74,7 +74,7 @@ def _visible_image(raw):
         return out.getvalue()
 
 
-def _extract(ext, raw, lang):
+def _extract(ext, raw, lang, statement=False):
     if ext not in {".pdf", ".txt", ".docx", ".jpg", ".jpeg", ".png"}:
         raise HTTPException(415, "unsupported")
     if not raw or len(raw) > _LIMIT:
@@ -90,6 +90,9 @@ def _extract(ext, raw, lang):
         if not coach_dialogue._media.acquire(blocking=False):
             raise HTTPException(503, "media_busy")
         try:
+            if statement and ext in {".jpg", ".jpeg", ".png"}:
+                from .material_crosscheck import bank_lines
+                return bank_lines(raw, lang)
             # One word pass per page. Ambiguous labels are left for manual review.
             return _table(scan_rows.extract_scan_rows(raw, lang, reread=False, keep_unindexed=True), lang)
         except Exception:
@@ -131,7 +134,8 @@ async def material(request: Request):
             raw = await f.read(_LIMIT + 1)
         finally:
             await form.close()
-        text, kind, clipped = await asyncio.to_thread(_extract, ext, raw, lang)
+        options = (True,) if request.query_params.get("layout") == "statement" else ()
+        text, kind, clipped = await asyncio.to_thread(_extract, ext, raw, lang, *options)
         return {"text": text[:12000], "kind": kind, "clipped": clipped or len(text) > 12000}
     finally:
         _capacity.release()
