@@ -81,6 +81,7 @@ def check_privacy(text, screening=None):
     if any(code in forum_safety.PRIVATE for code in result["categories"]):
         raise HTTPException(422, "private")
     # Keep the independent vault as a second check for private values and instructions.
+    text = forum_safety.vault_input(text)
     clean = normalized(text)
     vault = EphemeralPrivacyVault()
     vault.sanitize_and_mask(text)

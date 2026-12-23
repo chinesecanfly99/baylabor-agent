@@ -157,3 +157,128 @@ def test_browser_endpoint_is_read_only_and_does_not_call_providers(monkeypatch):
                        {"kind":"unsupported"}, {"after":["private material"]}, {"region":"other"}]:
             bad = client.post(ENDPOINT, json={**data,**change})
             assert bad.status_code == 422 and bad.json() == {"detail":"invalid_materials"}
+
+
+
+@pytest.mark.parametrize("topic,distractor,actual", [
+    ("role", "面试官职位：财务经理", "职位：客户主管"),
+    ("role", "直屬上司職務：行政經理", "職位名稱：人事主任"),
+    ("role", "Interviewer’s current job title: Recruiter", "Job title: Interviewer"),
+    ("role", "Recruiter's role: Supervisor", "Position: Recruitment Lead"),
+    ("role", "直属主管的职位：出纳主管", "主管岗位：财务主管"),
+    ("role", "签字人职务：运营总监", "岗位：运营助理"),
+    ("location", "Interview location: Central", "Work location: Kowloon"),
+    ("location", "Training site location: Sheung Wan", "Workplace: Causeway Bay"),
+    ("location", "面試工作地點：柴灣", "常駐地：新界"),
+    ("employer", "甲方授权代表：陈大文", "甲方：某甲科技有限公司"),
+    ("employer", "Employer representative: Alex Demo", "Employer: Example Industries"),
+    ("hours", "Weekly training: 8 hours", "Weekly working hours: 40"),
+])
+def test_other_participants_or_administrative_terms_are_not_worker_terms(topic, distractor, actual):
+    same = topics(distractor+"\n"+actual, actual+"\n"+distractor)[topic]
+    assert same["state"] == "same"
+    assert same["before_lines"] == [2] and same["after_lines"] == [1]
+    assert topics(actual, distractor)[topic]["state"] == "absent"
+    assert topics(distractor, actual)[topic]["state"] == "added"
+
+
+@pytest.mark.parametrize("topic,first,second,expected", [
+    ("probation", "Probation period: five months", "試用期五個月", "same"),
+    ("probation", "A six-month probation", "试用期三个月", "changed"),
+    ("probation", "Probation two to three months", "Probation 3 months", "unclear"),
+    ("hours", "每周工作 37 小时 45 分钟", "每週 37.75 小時", "same"),
+    ("hours", "每週工作三十八小時三十分鐘", "38.5 hours per week", "same"),
+    ("hours", "Hours of work per week: 41 hours and 15 minutes", "每周41.25小时", "same"),
+    ("hours", "每周工作 40 小时 30 分钟", "每周工作 40 小时", "changed"),
+    ("hours", "每周工作 39 小时 65 分钟", "每周工作 39 小时", "unclear"),
+    ("hours", "每周工作 39.5 小时 30 分钟", "每周工作 40 小时", "unclear"),
+])
+def test_mixed_language_durations(topic, first, second, expected):
+    assert topics(first,second)[topic]["state"] == expected
+
+
+def test_signatory_metadata_stays_masked_even_near_salary():
+    report = review("甲方代表：陈大文 月薪 19500 元","Signatory: Alex Demo monthly salary 20200")
+    data = json.dumps(report,ensure_ascii=False)
+    assert "陈大文" not in data and "Alex Demo" not in data
+    assert "19500" in data and "20200" in data
+    assert "employer" in report["missing"]
+
+
+
+@pytest.mark.parametrize("pending", [
+    "雇主全称： 待确定。", "僱主全稱：尚未確認", "聘用单位：有待确认。",
+    "Employer: to be determined.", "签约主体：待 確定。",
+])
+def test_pending_employer_is_not_a_new_entity(pending):
+    employer = topics("用人单位：某甲供应有限公司", pending)["employer"]
+    assert employer["state"] == "unclear"
+    assert employer["after_lines"] == [1]
+
+
+@pytest.mark.parametrize("lang",["zh-CN","zh-HK","en"])
+def test_comparable_terms_have_signed_decimal_changes(lang):
+    before="录用通知\n固定月薪 13400 元\n每周工作 39 小时\n工作地点：深圳"
+    after="劳动合同\n固定月薪 12900 元\n每周工作 42 小时\n工作地点：深圳"
+    result=topics(before,after,lang=lang)
+    assert result["salary"]["delta"]=={"before":"13400","after":"12900","change":"-500","unit":"CNY"}
+    assert result["hours"]["delta"]=={"before":"39","after":"42","change":"3","unit":"hour"}
+    assert "delta" not in result["location"]
+    for n,topic in enumerate(("salary","hours"),2):
+        assert result[topic]["before_lines"] == result[topic]["after_lines"] == [n]
+
+
+def test_contract_changes_keep_decimal_precision_and_currency():
+    a="Monthly salary: HKD 27,459.90\nWeekly hours: 37.5"
+    b="月薪港幣 27,809.99\n每週工作 37 小時 15 分鐘"
+    result=topics(a,b)
+    assert result["salary"]["delta"]["change"] == "350.09"
+    assert result["salary"]["delta"]["unit"]=="HKD"
+    assert result["hours"]["delta"]["change"]=="-0.25"
+    assert topics("月薪 CNY 13000","月薪 CNY 13000")["salary"]["delta"]["change"]=="0"
+
+
+@pytest.mark.parametrize("before,after",[
+    ("月薪 13600","月薪 13400"),
+    ("月薪 13000 元","月薪 12900 元"),
+    ("月薪 13000 元","月薪 12900 元\n工作地点：香港"),
+    ("月薪 HKD 13000","月薪 CNY 12900"),
+    ("月薪 CNY 13000","每月底薪 CNY 12900"),
+    ("月薪 CNY 13000","月薪 CNY 12900（税后）"),
+    ("月薪 CNY 13000","月薪 CNY 12900\n以上薪酬为税后金额"),
+    ("月薪 CNY 13000","月薪 CNY 12900，绩效另计 2100"),
+    ("月薪 CNY 13000","月薪 CNY 12900\n月薪 12500 至 18000 元"),
+    ("月薪 CNY 13000","月薪 CNY 12900\n月薪 CNY 12900"),
+    ("月薪 CNY 13000","月薪 CNY 12900\n月薪 CNY 14000"),
+    ("月薪 CNY 13000","月薪：[PRIVATE] 12900 元"),
+    ("月薪 CNY 13000","月薪 12*** 元"),
+    ("月薪 CNY 13000","工资另议"),
+    ("每周 40 小时","每周最多 43 小时"),
+    ("每周 40 小时","每周工作 42-45 小时"),
+    ("每周 40 小时","每周 44 小时，含 5 小时待命"),
+    ("每周 40 小时","每周 39 小时 20 分钟"),
+    ("每周 40 小时","每周 45 小时\n每周工时另议"),
+])
+def test_no_unqualified_delta(before,after):
+    assert all("delta" not in row for row in review(after,before)["items"])
+
+
+@pytest.mark.parametrize("footer",[
+    "员工姓名：陈小明", "邮箱：demo@example.invalid", "工资卡号：[ACCT_07]",
+    "签字人：林小雨", "联系人手机：13300001234", "联系电话已遮罩", "Employee: Alex Demo",
+    "工作地点：香港", "另付 USD 600 住宿补贴", "客户：[PRIVATE]",
+])
+def test_no_delta_for_sensitive_or_mixed_documents(footer):
+    before="固定月薪 CNY 11000\n每周 42 小时"
+    after="固定月薪 CNY 12100\n每周 40 小时\n"+footer
+    assert all("delta" not in row for row in review(after,before)["items"])
+
+
+def test_api_uses_same_change_guard_as_pure_comparison():
+    req={"before":"月薪 10400 元\n每周 40 小时", "after":"月薪 10200 元\n每周 43 小时",
+         "region":"PRC", "lang":"zh-CN"}
+    with TestClient(app) as client:
+        report=client.post(ENDPOINT,json=req)
+        assert report.status_code==200
+        assert report.json()==review(**req)
+        assert {r["topic"]:r["delta"]["change"] for r in report.json()["items"]}=={"salary":"-200","hours":"3"}

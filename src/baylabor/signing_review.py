@@ -66,8 +66,8 @@ _LABELS = {
     "salary": r"固定(?:月)?(?:工[资資]|薪[酬金资資]?)|月(?:基本)?(?:薪[酬金资資]?|工[资資])|底薪|基本(?:月薪|工[资資]|薪金)|(?:税前|稅前)工[资資]|月度固定收入|(?:工[资資]|薪[酬资資])(?=\s*[:：])|(?:fixed |gross |base |monthly ){0,4}(?:salary|base pay|monthly pay|gross pay)\b",
     "probation": r"[试試]用(?:期)?|probation(?:ary)?(?: period)?|trial period",
     "hours": r"每[周週]|一[周週]|[周週](?:正常|工作|标准|標準|工時|工时)|工[时時]|工作[时時][间間]|weekly|work\s?week|(?:a|per|each)\s+week|hours?\s*/\s*week|/\s*[周週]",
-    "location": r"工作(?:地[点點址]?|城市|场所|場所|位置)|常[驻駐](?:地[点點]?)?|[办辦]公(?:地[点點址]?|城市)|工作[区區]域|work(?:ing)? (?:location|site|address)|place of work|workplace|based in|location\b",
-    "role": r"(?:工作|任[职職]|聘用)?[岗崗]位(?:名[称稱])?|[职職](?:位|务|務|称|稱)(?:名[称稱])?|[职職]能|job title|job position|position|role\b",
+    "location": r"工作(?:地[点點址]?|城市|场所|場所|位置)|常[驻駐](?:地[点點]?)?|[办辦]公(?:地[点點址]?|城市)|工作[区區]域|work(?:ing)? (?:location|site|address)|place of work|workplace|based in|\blocation\b",
+    "role": r"(?:工作|任[职職]|聘用)?[岗崗]位(?:名[称稱])?|[职職](?:位|务|務|称|稱)(?:名[称稱])?|[职職]能|\b(?:job title|job position|position|role)\b",
     "employer": r"用人[单單]位|[签簽][约約](?:主体|主體|公司|[单單]位)|[雇僱]主|甲方|聘用[单單]位|(?:^|\s)公司(?=\s*:)|employer\b|employing entity|contracting (?:party|entity)|direct hire|[直自][签簽]|[劳勞][务務]派遣",
     "bonus": r"年[终終]?[奖獎]金?|[奖獎]金|花[红紅]|(?:1[3-9]|十[三四五六七八九])\s*薪|[双雙]薪|bonus(?:es)?\b|13th[- ]month",
     "overtime": r"加班|超[时時]工作|包薪|overtime|extra hours",
@@ -77,9 +77,23 @@ _LABELS = {
     "exit": r"解除合同|[终終]止合[同約]|通知期|代通知金|提前.{0,8}通知|解[雇僱]|notice period|termination|without notice",
 }
 _MATCH = {key: re.compile(pattern, re.I) for key, pattern in _LABELS.items()}
-_BLANK = re.compile(r"_{2,}|[□…]{2,}|待[定填核商议議补補]|另[行议議]|未[定填写寫明列]|面[议議]|空[白缺]|留白|\(\s*空?\s*\)|[详詳][见見](?:附件|[制规規]度)|\b(?:tbd|tbc|n/a|negotiable|blank|unspecified)\b|to be (?:agreed|confirmed|decided)",re.I)
+_BLANK = re.compile(r"_{2,}|[□…]{2,}|待[定填核商议議补補]|(?:待|未)\s*[确確](?:定|[认認])|另[行议議]|未[定填写寫明列]|面[议議]|空[白缺]|留白|\(\s*空?\s*\)|[详詳][见見](?:附件|[制规規]度)|\b(?:tbd|tbc|n/a|negotiable|blank|unspecified)\b|to be (?:agreed|confirmed|decided|determined)",re.I)
 _NUMBER = r"(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]{1,9})(?:\.[0-9]{1,4})?"
-_COUNT = r"(?:[0-9]{1,4}(?:\.[0-9]{1,2})?|[零一二两兩三四五六七八九十]{1,3})"
+_EN_COUNTS = "zero one two three four five six seven eight nine ten eleven twelve".split()
+_COUNT = (r"(?:[0-9]{1,4}(?:\.[0-9]{1,2})?|[零一二两兩三四五六七八九十]{1,3}|"
+          r"\b(?:"+"|".join(_EN_COUNTS)+r")\b)")
+_NON_WORK_SITE = re.compile(
+    r"(?:面[试試談谈]|笔试|筆試|培[训訓]|[报報]到|[签簽][约約]|[会會][议議]|[寄收]件|[联聯][络絡系]|"
+    r"interview|assessment|orientation|training|meeting|signing|mailing|recruitment)"
+    r"(?:的|所[在於]| site| venue| office)?\s*[:：-]?\s*$",re.I)
+_OTHER_PARTICIPANT = re.compile(
+    r"(?:面[试試]官|招聘(?:人[员員]|主管|代表|[经經]理)|[联聯][络絡系]人|上[级級司]|(?:直[属屬]|直接|部[门門])主管|"
+    r"[签簽](?:字人|署人|[约約]代表)|[授委]权代表|授權代表|代理人|法定代表人|"
+    r"interviewer|recruiter|supervisor|line manager|reporting manager|signator(?:y|ies)|representative|contact person)"
+    r"\s*(?:的|本人|['’]s)?\s*(?:现任|現任|current)?\s*[:：-]?\s*$",re.I)
+_DELEGATE = re.compile(
+    r"^\s*(?:的\s*)?(?:[签簽]署人|[签簽]字人|[授委][权權]代表|代理人|代表|[联聯][系絡络]人|"
+    r"['’]s\s+(?:representative|contact|signatory)\b|(?:contact person|representative|signatory)\b)",re.I)
 _RANGE = re.compile(r"\d\s*(?:[k万萬]|个月|個月|小时|小時)?\s*(?:-|–|—|~|至|到|to)\s*(?:[A-Z¥$]+\s*)?\d", re.I)
 _CAUTION = re.compile(r"不保[证證]|由.{0,12}决定|酌情|另行|[单單]方|自行|服[从從]|[调調][动動派岗崗]|全[国國]|浮[动動]|[视視].{0,8}考核|[须須]在[职職]|discretion|subject to|may change|variable|any location", re.I)
 _CORE = ("salary", "hours", "location", "role", "employer", "probation")
@@ -88,7 +102,7 @@ _NORMAL = str.maketrans("資崗職務點間時週個兩試區廣東門灣遠現�
 _NAMES = re.compile(
     r"(?P<prefix>(?:乙方|[员員]工|[雇僱][员員]|求[职職]者|[应應]聘人|候[选選]人|[签簽]署人)"
     r"(?:姓名)?\s*[:：]?\s*)(?P<name>[\u3400-\u9fff]{2,4}?)(?=$|\s|[（(，。；:：]|的|[签簽]订|簽訂|[与與]|[税稅]前|固定|月薪|[工薪][资資]|底薪|工作|[岗崗]位|[试試]用|[职職]位|[电電][话話])")
-_EN_NAME = re.compile(r"(\b(?:employee|candidate|applicant|worker)(?: name)?\s*[:=]\s*)"
+_EN_NAME = re.compile(r"(\b(?:employee|candidate|applicant|worker|interviewer|signatory|representative)(?: name)?\s*[:=]\s*)"
                       r"[A-Za-z'-]+(?:\s+[A-Za-z'-]+){0,3}?(?=$|\s*[,;(]|[.]|\s+(?:monthly|annual|base|salary|probation|role|position|job|workplace)\b)", re.I)
 _IDENTIFIER = re.compile(r"((?:工[号號]|微信[号號]?|[员員]工[编編][号號]|微信ID|[证證]件[号號]?|"
                          r"staff id|employee id|wechat|passport)\s*[:：=]?\s*)[A-Za-z0-9_.()@-]{3,64}", re.I)
@@ -122,6 +136,8 @@ def _heading(line):
 
 def _redact(clause, vault):
     text = vault.sanitize_and_mask(clause)
+    text = re.sub(r"((?:面[试試]官|[签簽]字人|[授委][权權]代表|法定代表人|甲方代表|代理人)"
+                  r"(?:姓名)?\s*[:：=]\s*)[\u3400-\u9fff]{2,4}(?=\s|[，。；:：]|$)",r"\1[PRIVATE]",text)
     text = _NAMES.sub(r"\g<prefix>[PRIVATE]", text)
     text = _IDENTIFIER.sub(r"\1[PRIVATE]", text)
     return _EN_NAME.sub(r"\1[PRIVATE]", text)
@@ -151,6 +167,8 @@ def _plain(text):
 def _count(raw):
     if raw[0].isdigit():
         return Decimal(raw)
+    if raw.casefold() in _EN_COUNTS:
+        return Decimal(_EN_COUNTS.index(raw.casefold()))
     digits = "零一二三四五六七八九"
     raw = raw.replace("两", "二").replace("兩", "二")
     if "十" in raw:
@@ -185,10 +203,30 @@ def _term(topic, text, match):
         qty = re.search(r"("+_COUNT+r")\s*[-‐‑]?\s*(?:个|個)?\s*(?:小[时時]|[时時]|hours?\b|hrs?\b|h\b)", text, re.I)
         if not qty:
             qty = re.search(r"(?:[周週]工[时時]|weekly (?:working )?hours|hours per week)\s*[:：]?\s*("+_COUNT+r")\s*[.;。；]?$", text, re.I)
-        return _count(qty[1]) if qty else None
+        if not qty:
+            return None
+        total = _count(qty[1])
+        tail = text[qty.end():]
+        minutes = re.match(
+            r"\s*(?:(?:and|零|又|及|和)\s*)?("+_COUNT+r")\s*(?:分[钟鐘]?|minutes?\b|mins?\b)",tail,re.I)
+        if minutes:
+            extra = _count(minutes[1])
+            if (total is None or extra is None or extra < 0 or extra >= 60
+                    or extra % 1 or total % 1):
+                return None
+            total += extra / Decimal(60)
+        elif re.match(r"\s*(?:半|and a half\b)",tail,re.I):
+            if total is None or total % 1:
+                return None
+            total += Decimal("0.5")
+        elif re.search(r"分[钟鐘]|minutes?\b|mins?\b",tail,re.I):
+            return None
+        return total if total is not None and 0 < total <= 168 else None
     if topic == "probation":
         if re.search(r"[无無免不]设?[试試]用|[不無无]設試用|[不无無]设[置立]?[试試]用|no probation|without probation|probation\s*[:：]?\s*none", text, re.I) or tail in ("无","無","免","不设","不設"):
             return ("month", 0)
+        if re.search(_COUNT+r"\s*(?:-|–|—|~|至|到|to|or)\s*"+_COUNT,text,re.I):
+            return None
         qty = re.search(r"("+_COUNT+r")\s*[-‐‑]?\s*(?:[个個]\s*)?(月|天|日|周|週|months?|days?|weeks?)", text, re.I)
         if not qty:
             return None
@@ -235,9 +273,19 @@ def _collect(raw, vault):
                 match = pattern.search(text)
                 if not match:
                     continue
+                # A contract contains other people's titles and administrative
+                # venues too. Check the owner of this label, never its value.
+                if topic == "role" and _OTHER_PARTICIPANT.search(text[:match.start()]):
+                    continue
+                if topic == "location" and _NON_WORK_SITE.search(text[:match.start()]):
+                    continue
+                if topic == "employer" and _DELEGATE.match(text[match.end():]):
+                    continue
                 if topic == "salary" and re.search(r"[试試]用|probation|加班[费費]|overtime pay|(?:[个個]月|months?['’]?)\s*(?:的)?(?:工[资資]|月薪|salary)", text, re.I):
                     continue
                 if topic == "hours" and re.search(r"加班|overtime", text, re.I) and not re.search(r"正常|标准|標準|regular", text, re.I):
+                    continue
+                if topic == "hours" and re.search(r"[培受][训訓]|授[课課]|面[试試]|training|interviews?", text, re.I) and not re.search(r"正常|标准|標準|每[周週]工作|regular|working hours", text,re.I):
                     continue
                 if topic == "probation" and re.search(r"月薪|底薪|工资|工資|salary|probation pay", text, re.I) and not re.search(r"\d\s*[个個]?[月天周]", text):
                     continue
@@ -285,6 +333,81 @@ def _state(topic, left, right, paired):
     return "same" if _keys(topic, left) == _keys(topic, right) else "changed"
 
 
+_REDACTED_OR_PERSONAL = re.compile(
+    r"\[[A-Z_]+(?:_\d+)?\]|[＊*×●□…]{2,}|(?<=\d)[xX]{2,}|"
+    r"姓名|私[密隱隐]|保密|[个個]人底[线線]|[证證]件|身[份分][证證]|[电電][话話]|手机|手機|"
+    r"[银銀]行卡|[账帳賬][户戶号號]|[邮郵]箱|[联聯][络絡系]方式|@|"
+    r"\b(?:private|confidential|redacted|phone|passport|employee id|contact details)\b", re.I)
+_CURRENCY_UNIT = r"(?:HK\$|HKD|CNY|RMB|人民[币幣]|港[币幣元]|[¥￥])"
+_MONTHLY_FIGURE = re.compile(
+    r"(?:(?:税前|稅前)?(?:每月)?(?:固定)?(?:月薪|月[给給]|月工[资資]|月薪金|"
+    r"(?:每月|月)固定工[资資]|基本月薪|底薪|基本工[资資])|"
+    r"(?:(?:gross|fixed|base)\s+)?monthly\s+(?:base\s+)?(?:salary|pay))"
+    r"\s*(?:每月)?\s*(?:为|為|是|:|is|of)?\s*(?P<prefix>" + _CURRENCY_UNIT + r")?\s*"
+    r"(?P<value>" + _NUMBER + r")\s*(?P<scale>[kK万萬]?)\s*(?P<suffix>"
+    + _CURRENCY_UNIT + r"|元)?\s*(?:/\s*月|每月|per month)?", re.I)
+_WEEKLY_FIGURE = re.compile(
+    r"(?:(?:每[周週]|[周週])(?:正常|标准|標準)?(?:工作(?:[时時][间間]|[时時][数數])?|工[时時])?|"
+    r"weekly (?:working )?hours|hours (?:of work )?per week)"
+    r"\s*(?:为|為|是|:|is)?\s*" + _COUNT + r"\s*(?:小[时時]|hours?|hrs?|h)?"
+    r"(?:\s*(?:and\s*)?" + _COUNT + r"\s*(?:分[钟鐘]?|minutes?))?"
+    r"|" + _COUNT + r"\s*(?:hours?|hrs?)\s*(?:per|a)\s+week",re.I)
+
+
+def _comparable(topic, evidence, raw, region):
+    # Require a full, unmasked line. A readable clause within a mixed numeric
+    # line is still useful evidence, but insufficient for an automatic delta.
+    lines = raw.splitlines()
+    line = lines[evidence.line-1].strip()
+    # The comparison ranks explicit values above vague wording. A second
+    # unresolved reference must nevertheless prevent automatic arithmetic.
+    if any(idx != evidence.line and _MATCH[topic].search(other) and not _heading(other)
+           for idx,other in enumerate(lines,1)):
+        return None
+    if line != evidence.quote or evidence.key is None or evidence.caution:
+        return None
+    line = unicodedata.normalize("NFKC",line).strip("。.;； \t")
+    if topic == "hours":
+        if not _WEEKLY_FIGURE.fullmatch(line) or evidence.key != evidence.key.quantize(Decimal(".01")):
+            return None
+        return evidence.key, "hour", "weekly"
+    if re.search(r"税后|稅後|到手|[综綜]合收入|含浮[动動]|after.tax|\bnet (?:pay|salary|of tax)",raw,re.I):
+        return None
+    match = _MONTHLY_FIGURE.fullmatch(line)
+    if not match or not re.search(r"月|monthly", line, re.I):
+        return None
+    amount, unit = evidence.key
+    if not 0 < amount <= 10_000_000 or amount != amount.quantize(Decimal(".01")):
+        return None
+    if not unit and match["suffix"]=="元" and region=="PRC":
+        unit = "CNY"
+    if not unit or (unit=="HKD" and region=="PRC") or (unit=="CNY" and region=="HK"):
+        return None
+    basis = "base" if re.search(r"底薪|基本|\bbase\b",line,re.I) else "fixed"
+    return amount, unit, basis
+
+
+def _changes(result, left, right, before, after, vault):
+    from .signing import FOREIGN_PAY
+    if not before or result["partial"] or result["region"]=="conflict":
+        return
+    for raw in (before, after):
+        if (_REDACTED_OR_PERSONAL.search(raw) or ZERO_WIDTH_RE.search(raw)
+                or FOREIGN_PAY.search(raw) or _redact(raw, vault)!=raw or vault.injection_hits):
+            return
+    for row in result["items"]:
+        topic = row["topic"]
+        if topic not in ("salary", "hours") or row["state"] not in ("same","changed"):
+            continue
+        if len(left[topic])!=1 or len(right[topic])!=1:
+            continue
+        a = _comparable(topic, left[topic][0], before, result["region"])
+        b = _comparable(topic, right[topic][0], after, result["region"])
+        if a and b and a[1:]==b[1:]:
+            row["delta"] = {"before":format(a[0],"f"), "after":format(b[0],"f"),
+                            "change":format(b[0]-a[0],"f"), "unit":a[1]}
+
+
 def review(after, before="", *, kind="offer", region="UNSET", lang="zh-CN"):
     """Compare an offer or previous contract against a draft, or inspect a single draft."""
     from .signing import HK, PRC
@@ -328,5 +451,6 @@ def review(after, before="", *, kind="offer", region="UNSET", lang="zh-CN"):
                     result["partial"] = True
                 item[label].append({"line": ref.line, "quote": safe})
         result["items"].append(item)
+    _changes(result, left, right, before, after, vault)
     result["items"].sort(key=lambda x: (not x["priority"], x["state"]!="conflict"))
     return result

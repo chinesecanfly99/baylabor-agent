@@ -397,6 +397,14 @@ async def respond(req, message="", source="", kind="", clipped=False, review=Fal
         *([req.drill.ask, *req.drill.excerpts] if req.drill else []),
     )
     excerpt = "" if restricted else vault.sanitize_and_mask(source)[:1800]
+    revision = None
+    if not (hold or review or source or req.drill) and req.role == "coach":
+        from .practice_updates import update
+        revision = update(req.history, message, lang)
+    if revision:
+        safe = revision[0]
+        # Do not echo a prior amendment when the user later opts into a provider.
+        restricted = True
     result = safe
     state = "verify" if hold else "rules"
     voice = not review and getattr(req, "interaction", "text") in ("call", "hold")
@@ -486,7 +494,10 @@ async def respond(req, message="", source="", kind="", clipped=False, review=Fal
     if restricted and not review:
         context = career_guidance.advise(message, lang, material=source,
                                           history=tuple(x.user for x in req.history))["goal"]
+    if revision:
+        context = revision[1]
     return dict(mode=state, content=result, speech=line, language=lang, ticket=_ticket(line, lang),
+                revision=revision[2] if revision else "",
                 context=context,
                 attachment=kind, preview=excerpt[:450], protected=restricted,
                 partial=clipped or (not restricted and len(source) > len(excerpt)),

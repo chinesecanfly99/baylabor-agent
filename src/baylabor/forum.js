@@ -519,9 +519,48 @@ function writePost(parent='',t=selected,editing=null){
  form.querySelector('.draftActions').prepend(checkBtn);
  form.after(local);
  const resultFor=data=>window.reviewForumPost(data,lang);
+ // The checker returns Unicode offsets in trimmed values. Textarea selections
+ // take UTF-16 offsets and include the original indent. Never quote the match.
+ function jumpToIssue(data,{field,start,end}){
+  const node=el(field),characters=Array.from(data[field]);
+  const indent=node.value.length-node.value.trimStart().length;
+  const from=indent+characters.slice(0,start).join('').length;
+  const to=from+characters.slice(start,end).join('').length;
+  const lines=node.value.slice(0,from).split('\n'),line=lines.length;
+  const column=Array.from(lines[line-1]).length+1;
+  const button=document.createElement('button');button.type='button';
+  button.textContent=fieldNames[field]+' · '+tr('第'+line+'行第'+column+'字','第'+line+'行第'+column+'字','Line '+line+', col '+column)+' ↗';
+  button.onclick=()=>{
+   if(node.value.trim()!==data[field]){form.oninput();return}
+   const details=node.closest('details');if(details)details.open=true;
+   node.focus({preventScroll:true});node.setSelectionRange(from,to);
+   node.scrollIntoView({block:'center'});
+  };
+  return button;
+ }
+ function checkGuide(result){
+  const guide=document.createElement('details');guide.className='checkGuide';
+  const heading=document.createElement('summary');
+  heading.textContent=tr('改写示例和审核流程','改寫示例及審核流程','Examples & review process');
+  const example=document.createElement('blockquote');
+  const payment=result.categories.some(x=>x==='solicitation'||x==='deposit_request');
+  const incident=result.categories.some(x=>x==='context'||x==='abuse');
+  example.textContent=payment?
+   tr('招聘方要求我上班前先付款。我还没付款，应该如何核实？','招聘方要求我上班前先付款。我還未付款，應如何核實？','A recruiter wants me to pay before starting. I have not paid. How can I check this request?'):
+   incident?tr('同事在工作群里辱骂我。我保留了聊天记录，可以向谁反映？','同事在工作群組辱罵我。我保留了對話紀錄，可以向誰反映？','A colleague insulted me in a work chat. I kept the messages. Who can I speak to?'):
+   tr('上月少发了两天工资。我有工资单和考勤记录，怎样核对？','上月少發了兩天工資。我有糧單和出勤紀錄，怎樣核對？','Two days of pay are missing. I have my payslip and time records. How can I check them?');
+  const intro=document.createElement('small');
+  intro.textContent=tr('以下为虚构示例。请按真实经历改写，再检查一次。','以下為虛構示例。請按真實經歷改寫，再檢查一次。','Fictional example. Use your own facts and check again after editing.');
+  const process=document.createElement('p');
+  process.textContent=tr('提交或发送后，服务器会再次检查。管理员审核新话题、资料和需核实的回复。可到「我的发布」查看进度，未公开时可申请复核。','提交或發送後，伺服器會再次檢查。管理員審核新話題、資料及需核實的回覆。可到「我的發佈」查看進度，未公開時可申請覆核。','The server checks posts when you submit or send them. Moderators review new topics, resources and flagged replies. Track progress in Posts and appeal a withheld post there.');
+  const stamp=document.createElement('small');stamp.className='checkVersion';
+  stamp.textContent=tr('本机规则版本','本機規則版本','On-device rules')+' · '+result.policy_id;
+  guide.append(heading,intro,example,process,stamp);
+  return guide;
+ }
  function showCheck(data,result,displayText=false){
   const level=result.decision;
-  local.hidden=false;local.dataset.level=level;
+  local.hidden=false;local.dataset.level=level;local.dataset.policy=result.policy_id;
   const title={
    block:tr('请先修改标记内容','請先修改標記內容','Edit the marked sections first'),
    review:tr('建议补充背景，提交后人工审核','建議補充背景，提交後人工審核','Add context for a human moderator'),
@@ -529,22 +568,24 @@ function writePost(parent='',t=selected,editing=null){
   }[level];
   local.innerHTML='<strong>'+title+'</strong><small>'+
     tr('本机检查，未上传。结果仅供参考。','本機檢查，未上傳。結果只供參考。','Checked on this device. Nothing uploaded. This is a preliminary check.')+
-    '</small><ul>'+result.suggestions.map(x=>'<li>'+safe(x)+'</li>').join('')+'</ul>';
-  if(result.fields.length){
-   const buttons=document.createElement('div');buttons.className='checkFields';
-   for(const key of result.fields){
-    const node=el(key);if(!node)continue;
-    const button=document.createElement('button');button.type='button';
-    button.textContent=tr('编辑','編輯','Edit')+' · '+fieldNames[key];
-    button.onclick=()=>{
-     const details=node.closest('details');if(details)details.open=true;
-     node.focus({preventScroll:true});node.scrollIntoView({block:'center'});
-    };
-    buttons.append(button);
-   }
-   local.append(buttons);
+    '</small>';
+  if(result.findings.length){
+   const hint=document.createElement('small');
+   hint.textContent=tr('点击位置选中原文。每类先标一处，修改后请复查。','按位置選取原文。每類先標一處，修改後請覆查。','Select a location to edit. One match per issue and field is shown. Check again after editing.');
+   local.append(hint);
   }
-  if(displayText&&level!=='block'){
+  result.suggestions.forEach((suggestion,index)=>{
+   const item=document.createElement('div');item.className='checkIssue';
+   item.textContent=suggestion;
+   const buttons=document.createElement('div');buttons.className='checkFields';
+   for(const match of result.findings){
+    if(match.category===result.categories[index])buttons.append(jumpToIssue(data,match));
+   }
+   if(buttons.childElementCount)item.append(buttons);
+   local.append(item);
+  });
+  local.append(checkGuide(result));
+  if(displayText&&level==='clear'){
    const part=document.createElement('div');part.className='localText';
    for(const key of Object.keys(fieldNames)){
     if(!data[key])continue;
@@ -555,7 +596,7 @@ function writePost(parent='',t=selected,editing=null){
   }
   if(displayText||level==='block'){
    preview.hidden=true;preview.replaceChildren();
-   local.focus({preventScroll:true});local.scrollIntoView({block:'nearest'});
+   local.focus({preventScroll:true});local.scrollIntoView({block:local.offsetHeight>modal.clientHeight-90?'start':'nearest'});
   }
  }
  checkBtn.onclick=()=>{
@@ -640,7 +681,10 @@ function writePost(parent='',t=selected,editing=null){
   if((obj.material||obj.price)&&(!obj.original||obj.material.length<30)){notice(tr('请检查资料字数和原创声明','請檢查字數和原創聲明','Check resource length and rights'));return}
   showCheck(obj,result);
   preview.hidden=false;
-  preview.innerHTML='<b>'+safe(obj.subject||tr('回复','回覆','Reply'))+'</b><p>'+safe([obj.situation,obj.steps,obj.outcome].filter(Boolean).join('\n\n'))+'</p>'+
+  const summary=result.decision==='review'?
+    '<p>'+tr('请在上方确认原文。提交后管理员可以查看全文。','請在上方確認原文。提交後管理員可以查看全文。','Check the original text above. Moderators can see the full text after submission.')+'</p>':
+    '<b>'+safe(obj.subject||tr('回复','回覆','Reply'))+'</b><p>'+safe([obj.situation,obj.steps,obj.outcome].filter(Boolean).join('\n\n'))+'</p>';
+  preview.innerHTML=summary+
     (obj.material?'<small>TXT · '+obj.material.length+' / '+obj.price+tr(' 体验积分',' 體驗積分',' trial points')+'</small>':'')+
     (enabled?'<label><input id="consent" type="checkbox"> '+tr('我已去除身份信息，同意审核后公开。','已刪除身份資料，同意審核後公開。','I removed identifiers and consent to publication after review.')+'</label><button class="primary" id="submit" disabled>'+tr('提交审核','提交審核','Submit for review')+'</button>':'<p class="warn">'+tr('暂未开放投稿，可点「存草稿」稍后继续。内容未上传。','投稿暫未開放，請先儲存草稿。內容未上傳。','Posting is closed. Save a draft to continue later. Nothing was sent.')+'</p>');
   local.focus({preventScroll:true});local.scrollIntoView({block:'nearest'});if(!enabled)return;

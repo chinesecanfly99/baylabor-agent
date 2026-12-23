@@ -1,3 +1,102 @@
+// These inputs and the selected file only live in this tab and in this dossier.
+const resumeSessions=new WeakMap();
+function resumeSession(d){
+ if(!resumeSessions.has(d))resumeSessions.set(d,{jobs:['','',''],active:0,resume:'',offer:'',file:null,view:0,dirty:false});
+ return resumeSessions.get(d);
+}
+function resumeEditor(d,report,busy){
+ const t=tr, state=resumeSession(d), offering=d.jobMode==='offer';
+ const cv=byId('jobText');
+ const draft=offering?state.offer:state.resume;
+ if(cv.value!==draft)cv.value=draft;
+ cv.autocomplete='off';
+ cv.oninput=()=>{state[offering?'offer':'resume']=cv.value;if(!offering)state.file=null};
+ byId('cvJobCompare')?.remove();
+ if(offering||busy||report?.example)return;
+ const box=document.createElement('section');
+ box.id='cvJobCompare';
+ box.style.cssText='margin:14px 0 22px;max-width:100%;min-width:0;overflow-wrap:anywhere';
+ const labels=t(['城市','固定月薪','夜班','经验'],['城市','固定月薪','夜班','經驗'],['City','Fixed monthly pay','Night shifts','Experience']);
+ const keys=['city','salary','night','experience'];
+ const level={priority:t('优先投','優先投','Apply first'),confirm:t('先确认','先確認','Check first'),mismatch:t('暂不匹配','暫不匹配','Not a fit yet')};
+ const colors={priority:'#056754',confirm:'#855100',mismatch:'#a33426'};
+ const check={pass:t('符合','符合','Meets'),fail:t('不符','不符','Conflict'),unknown:t('待确认','待確認','Check')};
+ const matches=report?.matches||[];
+ const head=t('简历与岗位对照','履歷與職位對照','Compare your CV with jobs');
+ const prompt=t('逐份粘贴岗位描述，最多 3 份','逐份貼上職位描述，最多 3 份','Paste up to 3 job descriptions');
+ const sample=t('工作地点：广州\n固定月薪：13000元\n最低经验：2年\n班次：白班\n必备技能：SQL、Excel','工作地點：香港\n固定月薪：HKD 23000\n最低經驗：2年\n班次：日班\n必備技能：SQL、Excel','Location: Hong Kong\nFixed monthly salary: HKD 23000\nMinimum experience: 2 years\nShift: day shift\nRequired skills: SQL, Excel');
+ const cvHint=t('简历可另起几行写明条件，例如','履歷可另起幾行寫明條件，例如','You can add these lines to your CV');
+ const cvExample=t('相关经验：3年\n只接受城市：广州\n最低固定月薪：12300元\n不接受夜班','相關經驗：3年\n只接受城市：香港\n最低固定月薪：HKD 21000\n不接受夜班','Relevant experience: 3 years\nOnly city: Hong Kong\nMinimum fixed monthly salary: HKD 21000\nNo night shifts');
+ const privacy=t('岗位对照只在本服务内处理，不保存材料，不调用外部 AI。请先隐去个人信息。','職位對照只在本服務內處理，不儲存資料，不調用外部 AI。請先遮蓋個人資料。','Comparisons use this service only. No external AI or saved documents. Remove personal details first.');
+ const row='display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:10px 0';
+ const button=(key,val,txt,on)=>'<button type="button" data-'+key+'="'+val+'" aria-pressed="'+on+'" class="'+(on?'jade':'')+'" style="min-height:42px;max-width:100%;white-space:normal">'+txt+'</button>';
+ box.innerHTML='<h3>'+head+'</h3><div data-resume-results></div><details data-resume-edit '+(matches.length?'':'open')+'><summary style="cursor:pointer;font-weight:600;color:var(--action);padding:6px 0">'+(matches.length?t('修改岗位并重新对照','修改職位並重新對照','Edit and compare again'):prompt)+'</summary>'+
+ '<small>'+privacy+'</small><div data-resume-switch style="'+row+'"></div>'+
+ '<textarea rows="5" autocomplete="off" spellcheck="false" maxlength="6000" id="cvJobDescription" style="width:100%;box-sizing:border-box;padding:10px 12px;display:block;border:1px solid var(--border)"></textarea>'+
+ '<details><summary style="padding:7px 0;cursor:pointer">'+t('查看简历和岗位填写示例','查看履歷及職位填寫例子','See example CV and job format')+'</summary><small>'+cvHint+'</small><p style="white-space:pre-line">'+cvExample+'</p><small>'+t('岗位描述示例','職位描述例子','Example vacancy')+'</small><p style="white-space:pre-line">'+sample+'</p></details>'+
+ '<div style="'+row+'"><button type="button" class="jade" id="cvCompareRun">'+t('对照岗位','對照職位','Compare jobs')+'</button><button type="button" id="cvClearJobs">'+t('清空岗位','清空職位','Clear jobs')+'</button></div><small data-resume-notice role="status"></small></details>';
+ const result=box.querySelector('[data-resume-results]'), editor=byId('jobResult');
+ if(report)editor.querySelector('.reportNav').after(box);
+ else document.querySelector('#jobs .pasteLine').after(box);
+ function showResult(){
+  result.replaceChildren();
+  if(!matches.length||state.dirty)return;
+  const m=matches[state.view]||matches[0];
+  const evidence=Object.entries(m.matched).map(([word,lines])=>'<div><strong>'+esc(word)+'</strong>　'+t('简历第 '+lines.join('、')+' 行','履歷第 '+lines.join('、')+' 行','CV line(s) '+lines.join(', '))+'</div>').join('');
+  const terms=m.job_terms||{};
+  const jobValue=k=>{
+   const v=terms[k];
+   if(v==null||v==='')return '—';
+   if(k==='night')return v?t('有夜班','有夜班','Required'):t('无夜班','無夜班','No nights');
+   if(k==='experience')return esc(v)+t(' 年',' 年',' yr');
+   return esc(v);
+  };
+  const details=keys.map((k,i)=>'<div style="display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--border);padding:6px 0"><span>'+labels[i]+'　'+jobValue(k)+'</span><b style="flex:none;color:'+colors[{pass:'priority',fail:'mismatch',unknown:'confirm'}[m.checks[k]]]+'">'+check[m.checks[k]]+'</b></div>').join('');
+  const questions=m.translations?.map(q=>t(...q))||m.questions;
+  const incomplete=m.incomplete.map(k=>labels[keys.indexOf(k)]).join(' / ');
+  result.innerHTML='<div style="'+row+'">'+matches.map((x,i)=>button('resume-result',i,x.id+' '+level[x.status],x===m)).join('')+'</div>'+
+   '<article style="margin:8px 0 15px;padding:12px 14px;background:var(--control);border-radius:14px;line-height:1.6">'+
+   '<strong style="color:'+colors[m.status]+'">'+m.id+'　'+level[m.status]+'</strong>'+
+   '<p style="margin:10px 0 2px">'+t('已找到的能力证据','已找到的能力證據','Skills with CV evidence')+'</p>'+
+   (evidence||'<small>'+t('暂未找到匹配的简历行。','暫未找到相符的履歷行。','No matching CV lines yet.')+'</small>')+
+   (m.missing.length?'<p>'+t('简历待补证','履歷待補證','Evidence needed')+'　'+m.missing.map(esc).join(' / ')+'</p>':'')+
+   (m.required.length?'':'<p>'+t('未识别必备技能，请核对岗位原文。','未識別必備技能，請核對職位原文。','Required skills unclear. Check the vacancy.')+'</p>')+
+   details+(incomplete?'<small>'+t('请补充简历条件','請補充履歷條件','Check your CV details')+'　'+incomplete+'</small>':'')+
+   (questions.length?'<p><b>'+t('可以这样问','可以這樣問','Ask the recruiter')+'</b></p>'+questions.map(q=>'<p style="margin:4px 0">'+esc(q)+'</p>').join(''):'')+'</article>'+
+   '<small>'+t('行号从简历首行起，空行计入。仅按明确条件和技能用词核对，不预测录用。','行號由履歷首行起，空行計入。僅核對明示條件與技能字眼，不預測錄用。','Blank lines count. This checks explicit terms and skill wording, not hiring chances.')+'</small>';
+  result.querySelectorAll('[data-resume-result]').forEach(b=>b.onclick=()=>{state.view=Number(b.dataset.resumeResult);state.active='ABC'.indexOf(matches[state.view].id);selectJob();showResult()});
+ }
+ const field=byId('cvJobDescription'), notice=box.querySelector('[data-resume-notice]'), tabs=box.querySelector('[data-resume-switch]');
+ field.placeholder=sample;
+ function sync(){
+  tabs.querySelectorAll('button').forEach((btn,i)=>btn.textContent='ABC'[i]+(state.jobs[i].trim()?' ✓':''));
+  const comparing=state.jobs.some(j=>j.trim());
+  byId('jobAI').hidden=comparing||!hasProvider||!!d.isSampleDemo;
+  if(!report)text('jobRun',comparing?t('对照','對照','Match'):t('看看','看看','Go'));
+ }
+ function selectJob(){
+  tabs.innerHTML=state.jobs.map((j,i)=>button('resume-slot',i,'ABC'[i],state.active===i)).join('');
+  tabs.querySelectorAll('button').forEach((btn,i)=>btn.onclick=()=>{state.active=i;selectJob();field.focus()});
+  field.value=state.jobs[state.active];
+  field.setAttribute('aria-label',t('岗位描述 ','職位描述 ','Job description ')+'ABC'[state.active]);
+  sync();
+ }
+ function invalidate(){
+  state.dirty=true;showResult();sync();
+  notice.textContent=matches.length?t('岗位已修改，请重新对照。','職位已修改，請重新對照。','Job changed. Compare again.'):'';
+ }
+ field.oninput=()=>{state.jobs[state.active]=field.value;invalidate()};
+ byId('cvClearJobs').onclick=()=>{state.jobs=['','',''];state.active=0;selectJob();invalidate();field.focus()};
+ byId('cvCompareRun').onclick=()=>{
+  if(!state.jobs.some(j=>j.trim())){notice.textContent=prompt;field.focus();return}
+  if(!state.file&&!cv.value.trim()){
+   if(report)editJob();
+   cv.focus();showToast(t('请先填写或上传简历。','請先填寫或上載履歷。','Add or upload your CV first.'));return
+  }
+  analyzeJob(state.file?[state.file]:[]);
+ };
+ selectJob();showResult();
+}
 function openJobs(mode){
  const d=activePractice();if(mode&&!d.jobBusy)d.jobMode=mode;
  switchTab('tools');selectStudio(true);drawJobs(d);
@@ -99,12 +198,13 @@ function drawJobs(d){
  byId('jobFocus').hidden=!offer;
  byId('jobFocus').replaceChildren(...[['balanced',tr('综合考虑','綜合考慮','Balanced')],['time',tr('工作强度','工作強度','Workload')],['pay',tr('收入福利','收入福利','Pay')],['stability',tr('稳定性','穩定性','Stability')],['growth',tr('发展空间','發展空間','Growth')],['fit',tr('专业匹配','專業配對','Field fit')]].map(([k,v])=>new Option(v,k)));
  byId('jobFocus').value=d.jobFocus||'balanced';
- if(!viewing){summary.textContent=busy?tr('正在看材料…','正在閱讀…','Reading…'):d.jobError||'';return}
+ if(!viewing){summary.textContent=busy?tr('正在看材料…','正在閱讀…','Reading…'):d.jobError||'';resumeEditor(d,null,busy);return}
  const notice=report.partial?tr('只分析了提取到的前 12,000 字。','只分析首 12,000 字。','Only the first 12,000 characters were used.'):'';
  summary.innerHTML='<div class="reportNav"><button '+(pending?'disabled':'')+' onclick="editJob()">← '+tr('换一份','換一份','Back')+'</button><span>'+(pending?tr('基础核对已完成 · AI 正在分析…','基本核對完成 · AI 分析中…','Initial results · AI is reviewing…'):report.example?tr('示例分析','例子分析','Example'):report.engine==='live'?tr('小湾 · AI 分析','小灣 · AI 分析','AI analysis'):report.engine==='fallback'?tr('AI 未返回可核实的分析 · 已用基础核对','AI 未有可核實分析 · 基本核對','AI unavailable · Basic review'):tr('小湾 · 基础核对','小灣 · 基本核對','Basic review'))+'</span></div><small>'+notice+'</small>'+(offer?offerInsights(report,d):resumeInsights(report))+jobPortals(d)+forumLink('career',tr('去论坛聊选岗','到論壇聊選職','Discuss career choices'));
+ resumeEditor(d,report,busy);
  if(offer)bindTravel(report);
 }
-function editJob(){const d=activePractice();if(d.jobBusy)return;d[d.jobMode==='offer'?'jobOffer':'jobResume']=null;drawJobs(d);window.scrollTo(0,0)}
+function editJob(){const d=activePractice();if(d.jobBusy)return;if(d.jobMode!=='offer')resumeSession(d).file=null;d[d.jobMode==='offer'?'jobOffer':'jobResume']=null;drawJobs(d);window.scrollTo(0,0)}
 function switchJobs(){
  const d=activePractice();d.jobError='';d.jobDrafts??={};d.jobDrafts[d.jobMode||'resume']=byId('jobText').value;
  d.jobMode=d.jobMode==='offer'?'resume':'offer';byId('jobText').value=d.jobDrafts[d.jobMode]||'';drawJobs(d);
@@ -114,11 +214,18 @@ function jobExample(){
  analyzeJob([],offer?tr('A：央企子公司，月薪 14000 元，每周 40 小时，有企业年金和员工宿舍，轮岗，机械设计和 CAD 制图。\nB：外企直签，月薪 16000 元，每周 50 小时，年假 12 天，补充医疗，偶尔出差，负责技术销售。','A：央企子公司，月薪 HKD 21000，每週 50 小時，輪崗，機械設計。\nB：外企直簽，月薪 HKD 20000，每週 40 小時，年假 12 天，偶爾出差。','A: monthly salary CNY 15000, 50 hours per week, rotation, engineering.\nB: monthly salary CNY 14000, 40 hours per week, annual leave 12 days, travel.'):tr('统计学专业，实习时用 SQL 和 Python 清洗数据，为电商团队做了复购看板和转化率分析。','統計學專業，實習時用 SQL 和 Python 清洗數據，為電商團隊做了復購看板和轉化率分析。','I used SQL and Python to build a dashboard tracking e-commerce conversion.'));
 }
 async function analyzeJob(files=[],example='',home=false){
- const d=activePractice(),mode=d.jobMode||'resume',source=example||(home?'':byId('jobText').value.trim());
+ const d=activePractice(),mode=d.jobMode||'resume',source=example||(home?'':byId('jobText').value);
  if(d.jobBusy)return;
- if(!files.length&&!source){byId('jobText').focus();return}
+ if(!files.length&&!source.trim()){byId('jobText').focus();return}
  if(files.length>(mode==='offer'?2:1)||files.some(f=>f.size>5242880)){showToast(byId('jobSub').textContent);return}
- const data=new FormData();data.append('text',source);data.append('lang',currentLang);data.append('mode',mode);data.append('use_live_llm',!!(hasProvider&&d.optIn&&!d.isSampleDemo&&!example));
+ const session=resumeSession(d);
+ const jobs=mode==='resume'&&!example&&!home?session.jobs.map((value,i)=>({value,id:'ABC'[i]})).filter(x=>x.value.trim()):[];
+ if(mode==='resume'&&!example){
+  session.resume=files.length?'':source;session.file=files[0]||null;
+  if(home){session.jobs=['','',''];session.active=0}
+ }
+ const data=new FormData();data.append('text',files.length&&mode==='resume'?'':source);data.append('lang',currentLang);data.append('mode',mode);data.append('use_live_llm',!!(hasProvider&&d.optIn&&!d.isSampleDemo&&!example&&!jobs.length));
+ for(const job of jobs)data.append('jobs',job.value);
  data.append('progressive','true');data.append('focus',d.jobFocus||'balanced');
  if(!example&&!d.jobResume?.example)data.append('cv_tracks',Object.keys(d.jobResume?.signals||{}).join(','));
  for(const f of files)data.append('files',f,'file.'+f.name.split('.').pop());
@@ -129,6 +236,12 @@ async function analyzeJob(files=[],example='',home=false){
   const key=mode==='offer'?'jobOffer':'jobResume';
   const update=result=>{
    if(localDossiers[d.dossier_id]!==d)return;
+   if(result.matches){
+    result.matches.forEach((m,i)=>m.id=jobs[i].id);
+    session.view=Math.max(0,result.matches.findIndex(m=>m.id==='ABC'[session.active]));
+    session.active='ABC'.indexOf(result.matches[session.view].id);
+    session.dirty=false;
+   }
    result.example=!!example;result.lang=currentLang;
    d[key]=result;
    if(result.engine==='pending'&&caseIsActive(d))drawJobs(d)

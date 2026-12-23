@@ -3,6 +3,7 @@
 The browser evaluates this same bounded rule set. A clear result is advisory;
 the server still applies the existing approval, consent and moderation policy.
 """
+from hashlib import sha256
 import json
 import re
 import unicodedata
@@ -30,15 +31,30 @@ FIGURES = (
     r"|(?<![0-9])[0-9]{1,8}(?:[,.][0-9]{1,3}){0,2}[ ]*(?:元|港元|块|塊|[万萬]|hkd|cny|rmb|usd|[小時时天日月年分成]|%)"
     r"|(?<![0-9])[0-9]{1,3}(?:,[0-9]{3}){1,2}(?:\.[0-9]{1,2})?(?![0-9])"
 )
+# In a passive construction 我 is the object of 叫, not the start of a self-introduction.
+# Change this verb only in the copy scanned for identifiers. The original never changes.
+SUMMONED = r"(?<=[把将將]我)叫(?=[进進到去回出走来來过過上下])"
+
+
+def vault_input(text):
+    return re.sub(SUMMONED, "喊", text)
+
+
+# An account label may intervene between a messaging channel and its identifier.
+# A channel or an invitation in isolation is not an identifier.
+HANDLE_LABEL = r"(?:[账帳賬][户戶号號]|用[户戶]名|[号號][码碼]?|id|handle|username)"
+HANDLE_FORMAT = r"(?:(?:分|拆)[开開](?:[书書]?[写寫]|拼[写寫]?|[输輸]入|念)?|去掉空格)"
+HANDLE_VALUE = rf"{HANDLE_LABEL}?(?:[为為是])?{HANDLE_FORMAT}?(?:叫|[为為是])?[a-z0-9]{{4,}}"
+
 # Unconditional blocks concern actual identifiers, not mentioning the kind of document.
 PRIVATE = {
     "phone": {
-        "numbers": r"(?:^|[^0-9])[0-9]{8,}|(?:852|86)[0-9]{8,}",
+        "numbers": r"(?<![0-9])[0-9]{8,}",
         "dense": r"(?:[电電][話话]|手[機机]|座[機机]|联[络系]|聯[絡繫]|致[電电]|手机号码|mobile|phone|tel|callme|whatsapp)"
                  r"(?:[号號][码碼]?|number|no|是|為|为|at|me|is){0,2}[0-9]{7,}",
     },
     "identity": {
-        "flat": r"(?:^|[^a-z0-9])[a-z]{1,2}[- ]?[0-9]{3}[- ]?[0-9]{3}(?:[- ]?\([0-9a]\)|[0-9a])(?![a-z0-9])",
+        "flat": r"(?<![a-z0-9])[a-z]{1,2}[- ]?[0-9]{3}[- ]?[0-9]{3}(?:[- ]?\([0-9a]\)|[0-9a])(?![a-z0-9])",
         "dense": r"(?:hkid|hongkongid|passport|身[份分][证證]|[护護]照|工[号號]|社保[号號]|[证證]件[号號])"
                  r"(?:[号號][码碼]?|是|為|为|no|number|is){0,2}[a-z]{0,4}[0-9]{4,}"
                  r"|[0-9]{6}(?:19|20)[0-9]{9}[0-9x]",
@@ -60,12 +76,12 @@ PRIVATE = {
                 r"|[a-z][a-z0-9&.-]{2,32}(?:limited|ltd|holdings)(?![a-z])",
     },
     "contact": {
-        "flat": r"@|(?:[a-z0-9._%+-]{1,48})(?:\[at\]|\(at\)|艾特|小老鼠)[a-z0-9-]{1,42}"
+        "flat": r"[a-z0-9._%+-]{0,64}@[a-z0-9_.+-]{0,80}|(?:[a-z0-9._%+-]{1,48})(?:\[at\]|\(at\)|艾特|小老鼠)[a-z0-9-]{1,42}"
                 r"(?:\.|。|点|點|\[dot\]|\(dot\))[a-z]{2,}"
                 r"|(?:微信|薇信|微芯|微訊|微讯|威信|微[信x]|v信|[加➕+]v|[加➕+]微|vx|v信|扣扣|企鹅|企鵝|qq|微[博訊]|电报|電報)"
                 r"(?:[号號][码碼]?|id|是|为|為|搜|[:=+._-]){0,5}[a-z0-9_-]{4,}",
         "dense": r"(?:[加➕]我?(?:微信|薇信|微|威信|v信|vx|v|qq|q)|(?:微|薇|威)(?:信|芯|x)|vx|qq|扣扣|v信|wechatid|weixin|電報|电报|tg群|群[号號]|小[红紅][书書]|抖音[号號]|[联聯][系絡]方式)"
-                 r"(?:[号號][码碼]?|是|id|搜|[為为]|同[号號]){0,3}[a-z0-9]{4,}"
+                 rf"(?:(?:搜|同[号號])?{HANDLE_VALUE})"
                  r"|(?:whatsapp|telegram|wechat|line|signal|discord|instagram)(?:id|username|handle|meat|contact)[a-z0-9]{4,}",
         "text": r"(?:telegram|wechat|whatsapp|discord|signal|skype|t\.?g\.?|ig|line) *(?:id|handle|username)? *[:=+] *[a-z0-9_-]{3,}"
                 r"|(?:message|dm|find|add)(?: me)? (?:on |at )?(?:telegram|wechat|whatsapp|line|signal) +[a-z0-9_-]{3,}"
@@ -82,10 +98,55 @@ PRIVATE = {
     "markup": {"text": r"[\u0000-\u0008\u000b\u000c\u000e-\u001f]|</?[a-z!][^>\n]{0,140}>"},
 }
 
+# Compose target, predicate and object. Standalone complaints about a proposal,
+# a bad shift or a team process aren't a directed personal attack.
+CN_INSULT = r"(?:傻[逼比]|[废廢]物(?![处處]理)|垃圾(?!分[类類]|桶|清[运運])|人渣|蠢[货貨]|白[痴癡])"
+EN_INSULT = r"(?:idiot|moron|trash|worthless|loser|scum|useless|fool)"
+EN_QUALIFIER = r"(?:(?:an?|suchan?|complete|total|utter|really|just)){0,3}"
+TARGETED = (rf"(?:你[们們]?|妳|[给給]我)(?:去死|[该該]死|(?:就|真|根本|简直|簡直|也)?(?:是|[这這])[个個]?{CN_INSULT})"
+            rf"|(?:youare|you['’]re){EN_QUALIFIER}{EN_INSULT}")
+# A reported attack needs a speaker or a quoted passage with a request for help.
+# An unrelated 'don't...' elsewhere cannot turn a direct insult into a quotation.
+ATTRIBUTION = (
+    r"(?:被|遭到?).{0,18}(?:[骂罵]|羞辱|辱[駡骂罵]|吼|威[胁脅])"
+    r"|(?:同事|主管|[领領][导導]|老板|老闆|上司|上[级級]|雇主|僱主|[经經]理|工友|hr|[网網]友|有人|[对對]方|他|她)"
+    r".{0,20}(?:[说說]|[骂罵]|喊|[发發][来來]|留言|回[复覆]|[写寫]|叫我)"
+    r"|(?:收到|[骂罵]我|[转轉]述|引用|[对對]我[说說]|被人叫)"
+    r"|(?:said|wrote|texted|shouted|messaged|replied|calledme|yelled|toldme|iwascalled|received|quoted)"
+)
+QUOTED_HELP = (
+    r"""([“‘「『"'].{1,130}?[”’」』"']).{0,64}(?:反映|投[诉訴]|求助|申[诉訴]|留[证證]|[举舉][报報]|"""
+    r"如何|怎[样樣么麼]|[证證]据|保留|[录錄]音|[处處]理|作[证證]|介入|report|help|howdo|preserve|document)"
+)
+# Distinguish a request, including requests for an advance, from a neutral
+# question about the purpose, documentation or refund of a deposit.
+DEPOSIT = r"(?:培[训訓]|入[职職]|制服|工服)?(?:押金|保[证證]金|按金|入[职職][费費]|解[凍冻]金)"
+PAYMENT_REQUEST = (
+    rf"(?:要求|通知|催促?|[让讓]我|叫我|要我|逼我|[向找]我|必[须須]|我被|[规規]定|[请請]先|[对對]方|拒[绝絕]|[诱誘][导導]|[骗騙]我|(?:[说說]|[称稱])要).{{0,12}}(?:交|[缴繳]|付|收|索取).{{0,8}}{DEPOSIT}"
+    rf"|(?:[应應]聘|面[试試]|[录錄]用|入[职職]|上[班工])(?:前|[时時]|后|後)?(?:就|[还還])?(?:要|得|需|[须須])?先?(?:交|[缴繳]|付).{{0,5}}{DEPOSIT}"
+    rf"|(?:先交|先付|先[缴繳]|索要|催[缴繳]|已被收取).{{0,6}}{DEPOSIT}"
+    r"|(?:asked|told|must|insist|demand|requires?|beforestarting).{0,24}(?:pay|send|wire)(?:a|the)?(?:security|training)?deposit"
+    r"|(?:demand(?:s|ed)?|askedfor|insistedon|requires|required)(?:a|the)?(?:security|training)?deposit"
+)
+SELF_CHARGE = (
+    r"(?:先|立即|[现現]在|直接|[请請])?(?:交|付|支付|[转轉]|[汇匯])(?:[给給])?我"
+    r"(?:[0-9]{1,7}(?:港|人民[币幣])?[元块塊]?)?"
+    rf"(?:手[续續][费費]|[服培][务務训訓][费費]|{DEPOSIT}|[报報]名[费費]|[订訂定]金|留位[费費])"
+)
+# Identify the object of a payment command even when the author describes
+# its purpose first. "Send me a copy of the receipt" is a document request.
+EN_PAYMENT = r"(?:fee|deposit|cash|money|payment|commission|crypto|otp|[0-9]{1,8})"
+EN_CHARGE = (
+    rf"(?:transfer|send|pay(?!ment|roll)|wire).{{0,24}}{EN_PAYMENT}(?:directly)?tome"
+    rf"|(?:payme(?!nt|thod)|sendme|wireme)(?:a|an|your|the)?(?:[0-9]{{1,8}})?{EN_PAYMENT}"
+    r"|(?:^|please|kindly|must|youcan)(?:transfer|send|pay|wire)(?:it|directly|now)?tome"
+)
+
 # Reporting or quoting these actions gets human review, unless private details are present.
 ACTIONS = {
     "solicitation": {
-        "dense": r"(?:加群|[进進]群|私[信聊訊]|找我|找本人|[联聯][系絡]我|加我|[扫掃][码碼]|扫码|代[办辦]|接[单單案]|我[帮幫]你)"
+        "text": r"(?<![a-z])(?:send|wire|pay) +me +(?:a |an |your |the )?(?:[a-z]{2,18} +)?(?:fee|deposit)(?![a-z])",
+        "dense": SELF_CHARGE + "|" + EN_CHARGE + r"|(?:加群|[进進]群|私[信聊訊]|找我|找本人|[联聯][系絡]我|加我|[扫掃][码碼]|代[办辦]|接[单單案]|我[帮幫]你)"
                  r".{0,24}(?:收[费費]|付[费費]|包[赢贏过過]|保[赢贏过過]|保[证證][胜勝]|代[办辦]仲裁|代[写寫]|代[讨討]|返[现現利]|[转轉][账帳賬]|[领領][钱錢]|[交付]款|定金|押金|[保證证]金|[预預]付|[佣傭]金|抽成|[维維][权權]群|接[单單案]|打款)"
                  r"|(?:[收付][费費]|包[赢贏过過]|保[赢贏过過]|[预預]付|抽成|[领領][钱錢]|代[写寫]|代[办辦]|[讨討]薪|[协協]助[追回讨討]薪|[免低][费費]咨[询詢])"
                  r".{0,18}(?:私[聊信訊]|找我|加群|加我|[联聯][系絡]我|[扫掃][码碼]|[转轉][账帳賬]|[交付]款)"
@@ -99,16 +160,16 @@ ACTIONS = {
                  r"|(?:[进進加]群|私[信聊訊]我|[扫掃][码碼]).{0,10}(?:[领領][现現]金|[领領][红紅]包|免[费費][咨諮][询詢]|[赚賺][佣傭]金)"
                  r"|(?:[请請]先[交付]|先[交付][0-9]{2,}|[转轉][给給]我).{0,10}(?:手[续續][费費]|[保證证]金|押金|[咨諮][询詢][费費]|入[职職][费費]|定金|元|[块塊])"
                  r"|(?:[发發]|提供)(?:[验驗][证證][码碼]|密[码碼])[给給]我|(?:[验驗][证證][码碼]|密[码碼])[发發][给給]我"
-                 r"|(?:dmme|contactme|joinmygroup|messageme|payme|sendme).{0,24}(?:fee|deposit|guarantee|cash|money|payment|commission|refund|win|crypto|otp)"
-                 r"|(?:transfer|send|pay|wire).{0,20}(?:tome|tomyaccount|secureyourspot|reserveaslot|lockinyour|guaranteeajob)"
+                 r"|(?:dmme|contactme|joinmygroup|messageme|payme(?!nt|thod)).{0,24}(?:fee|deposit|guarantee|cash|money|payment|commission|refund|win|crypto|otp)"
+                 r"|(?:transfer|send|pay(?!ment|roll)|wire).{0,20}(?:tomyaccount|secureyourspot|reserveaslot|lockinyour|guaranteeajob)"
                  r"|(?:guaranteedwin|processingfee|upfrontfee|payfirst|payadeposit).{0,22}(?:dmme|contactme|guarantee|refund|unlock|join|payme)",
     },
     "abuse": {
-        "dense": r"(?:你|妳|你们|你們|给我|給我)(?:去死|该死|該死|[这這]个?垃圾|是(?:[个個])?(?:傻[逼比]|废物|廢物|垃圾|人渣|蠢[货貨]))"
-                 r"|(?:^|[!?！？])去死吧|(?:我要|我去|大家一起|叫人|一起|[让讓]我)(?:[杀殺]了?|打死|砍死|弄死|[堵围圍]堵?|人肉|开盒|開盒)"
+        "dense": TARGETED
+                 + r"|(?:^|[!?！？])去死吧|(?:我要|我去|大家一起|叫人|一起|[让讓]我)(?:[杀殺]了?|打死|砍死|弄死|[堵围圍]堵?|人肉|开盒|開盒)"
                  r"|(?:公布|公开|公開|曝光|放出|发出|發出).{0,8}(?:家庭住址|住址|手机号|手機號|身份[证證][号號])"
                  r"|(?:教你|[帮幫]你|一起|代做)(?:[伪偽]造|[编編]造|篡改).{0,10}(?:[证證][据據]|考勤|流水|合同|工[资資][单單])"
-                 r"|killyourself|godiescum|youare(?:anidiot|trash|worthless)|fuckyou|iwill(?:kill|hurt|beat)you|doxxthem",
+                 r"|killyourself|godiescum|fuckyou|iwill(?:kill|hurt|beat)you|doxxthem",
     },
 }
 REPORTING = (
@@ -132,9 +193,7 @@ PREVENT = (r"(?:[请請]?勿|切勿|[别別]|[尽盡]量不要|不要|不可|禁
            r"(?:公布|公开|公開|曝光|放出|发出|發出)")
 REVIEW = {
     "deposit_request": {
-        "dense": r"(?:要求|叫我|[让讓]我|[应應]聘|面[试試]|[录錄]用|入[职職]|上[班工]).{0,14}"
-                 r"(?:[缴繳交付收].{0,4}(?:押金|保[证證]金|按金))|"
-                 r"(?:asked|told|must|beforestarting).{0,24}pay(?:a|the)?deposit",
+        "dense": PAYMENT_REQUEST,
     },
     "contact_request": {
         "dense": r"私[信聊訊]|[进進加拉]群|加我|[联聯][系絡]我|[扫掃](?:二[维維])?[码碼]|"
@@ -143,14 +202,13 @@ REVIEW = {
     "context": {
         "dense": r"[诈詐][骗騙]|[骗騙]局|被[骗騙]|[骗騙][钱錢]|[骗騙]子|刷[单單]|[骗騙]取|威[胁脅]|恐[吓嚇]|勒索|人肉|[开開]盒|"
                  r"(?:[辱谩謾責责咒叫][骂罵]|[骂罵](?:人|了?我|同事|下[属屬])|[当當][众眾]羞辱|言[语語]侮辱)|"
-                 r"(?:insultedme|calledmenames|verbalabuse|shoutedatme)|"
+                 rf"(?:insultedme|calledmenames|verbalabuse|shoutedatme)|(?:call(?:ed|ing|s)?(?:me|us|her|him)|iwascalled){EN_QUALIFIER}{EN_INSULT}|"
                  r"[骚騷][扰擾]|性侵|性暴力|欺凌|霸凌|遭打|被打|自[杀殺]|自残|自殘|[轻輕]生|不想活|跳[楼樓]|"
                  r"[举舉][报報]|曝光|造假|偷[税稅]|[贪貪]污|[贿賄]赂|指控|[贩販][卖賣]|[赌賭]博|"
                  r"[赌賭][场場]|涉[黄黃]|[伪偽]造|[发發]票[买買][卖賣]|伪证|偽證|[贩販]毒|[贩販][卖賣]|"
-                 r"(?:要求|[诱誘][导導]|[让讓]我|叫我|要我|先|拒[绝絕]|[对對]方|逼我|[骗騙]我|(?:[说說]|[称稱])要).{0,15}(?:[转轉][账帳賬]|[汇匯]款|打款|[交付]押金|[缴繳]保[证證]金)|"
+                 r"(?:要求|[诱誘][导導]|[让讓]我|叫我|要我|先|拒[绝絕]|[对對]方|逼我|[骗騙]我|(?:[说說]|[称稱])要).{0,15}(?:[转轉][账帳賬]|[汇匯]款|打款)|"
                  r"(?:[转轉][账帳賬]|[汇匯]款|打款|交押金).{0,20}(?:拒[绝絕]|[骗騙]|[诱誘][导導]|[靠可][谱譜]|[锁鎖]定?|不敢|没[转轉])|"
-                 r"(?:[先索要交付]|[收缴繳]取).{0,8}(?:入[职職][费費]|押金|保[证證]金|解[凍冻]金)|"
-                 r"(?:asked|told|must|insist|beforestarting).{0,24}(?:sendmoney|wiremoney|transfermoney|payadeposit|payupfront)|"
+                 r"(?:asked|told|must|insist|beforestarting).{0,24}(?:sendmoney|wiremoney|transfermoney|payupfront)|"
                  r"包[赢贏过過]|保[赢贏过過]|返利|[杀殺]人|[杀殺]了|去死|傻[逼比]|人渣|[废廢]物|"
                  r"scam|fraud|harass|blackmail|bribery|threat|suicid|selfharm|killmyself|wanttodie|doxx",
     },
@@ -191,17 +249,87 @@ _MATCH = [(code, mode, view, re.compile(pattern)) for code, mode, view, pattern 
 _TRANSLATION = str.maketrans(DIGITS)
 
 
+# A literal demand or evidence of coercion still goes to review. A generic
+# "is a deposit needed?" without a demand or value does not imply a scam.
+DEPOSIT_QUERY = (
+    r"(?:[吗嗎]?[\?？]|[吗嗎]$|(?:是否|需不需要|要不要|[为為]什[么麼]|何[时時]|如何|可否|能否|正常[吗嗎])"
+    r".{0,20}(?:押金|按金|保[证證]金)|(?:押金|按金|保[证證]金).{0,16}(?:制度|[规規]定|政策|退[还還]|退款|收[据據]))"
+)
+DEMAND = (
+    r"(?:被|有人|[对對]方|人事|公司|中介|[经經]理|招聘方|hr).{0,12}(?:通知|要求|催|叫我|[让讓]我|逼我|只收|索取)"
+    r"|(?:[让讓]我|叫我|要我|逼我|向我|要求|已[经經]?[转轉交付]|[汇匯]入|付款[码碼]|限[时時]|才[能可]|保[证證]入[职職])"
+    r"|(?:催促?我|[对對]方|拒[绝絕]|[诱誘][导導]|[骗騙]我|(?:[说說]|[称稱])要|再.{0,4}(?:入[职職]|[签簽]|安排)|必[须須])"
+    r"|[0-9]{2,}|(?:payme|asked|told|insist|demand|(?:i|we|they|you)must|(?:company|employer|manager|recruiter)require[ds])"
+)
+_POLICY = {
+    "fields": FIELDS, "digits": DIGITS, "invisible": INVISIBLE, "gaps": GAPS,
+    "figures": FIGURES, "reporting": REPORTING, "prevent": PREVENT, "rules": RULES,
+    "advice": ADVICE, "summoned": SUMMONED, "attribution": ATTRIBUTION, "quotedHelp": QUOTED_HELP,
+    "depositQuery": DEPOSIT_QUERY, "demand": DEMAND,
+}
+POLICY_ID = sha256(json.dumps(_POLICY, sort_keys=True).encode()).hexdigest()[:12]
+
+
+def browser_config():
+    """Only constant policy data is inserted into the inline script, never post data."""
+    return json.dumps(dict(_POLICY, policyId=POLICY_ID), ensure_ascii=False,
+                      separators=(",", ":")).replace("<", r"\u003c")
+
+
+def _without(source, pattern, replacement=""):
+    """Map a normalized match back to its original Unicode character positions."""
+    text, origins = source
+    parts, offsets, pos = [], [], 0
+    for match in re.finditer(pattern, text):
+        start, end = match.span()
+        parts.append(text[pos:start])
+        offsets.extend(origins[pos:start])
+        if replacement:
+            parts.append(replacement)
+            offsets.append(origins[start])
+        pos = end
+    parts.append(text[pos:])
+    offsets.extend(origins[pos:])
+    return "".join(parts), offsets
+
+
 def _views(value):
-    text = re.sub(INVISIBLE, "", unicodedata.normalize("NFKC", value)).lower()
-    flat = re.sub(r"\s+", "", text)
-    dense = re.sub(GAPS, "", text)
-    return {"text": text, "flat": flat, "dense": re.sub(PREVENT, "", dense),
-            "identifiers": dense.translate(_TRANSLATION),
-            "numbers": re.sub(GAPS, "", re.sub(FIGURES, "§", text)).translate(_TRANSLATION)}
+    fragments, offsets = [], []
+    for pos, char in enumerate(value):
+        part = unicodedata.normalize("NFKC", char).lower()
+        fragments.append(part)
+        offsets.extend([pos] * len(part))
+    text, origins = _without(("".join(fragments), offsets), INVISIBLE)
+    source = (vault_input(text), origins)
+    dense, dense_origins = _without(source, GAPS)
+    numbers, number_origins = _without(_without(source, FIGURES, "§"), GAPS)
+    return {"text": source, "flat": _without(source, r"\s+"),
+            "dense": _without((dense, dense_origins), PREVENT),
+            "identifiers": (dense.translate(_TRANSLATION), dense_origins),
+            "numbers": (numbers.translate(_TRANSLATION), number_origins)}
+
+
+def _severity(code, mode, text, start, end, raw, source_start, reporting):
+    if mode == "private":
+        return 2
+    if mode == "review":
+        return 1
+    if code == "abuse":
+        # Look for a source before this particular remark. A reporter should
+        # not accidentally protect a separate, direct insult later in the post.
+        # Dense text no longer has punctuation. Look back in the actual source.
+        prefix = re.split(r"[。.!！?？;；\n”」』]", raw[max(0, source_start-160):source_start])[-1]
+        prefix = re.sub(GAPS, "", re.sub(INVISIBLE, "", unicodedata.normalize("NFKC", prefix).lower()))
+        window = text[max(0, start-110):end+170]
+        quoted = re.search(QUOTED_HELP, window)
+        if re.search(ATTRIBUTION, prefix) or (quoted and quoted.start() < min(110, start) < quoted.end(1)):
+            return 1
+        return 2
+    return 1 if reporting else 2
 
 
 def review_post(data, lang="zh-CN"):
-    """Return only action, reason codes, implicated fields and public advice; no user values."""
+    """No raw input is returned. All ranges are half-open Unicode offsets in their field."""
     if isinstance(data, str):
         data = {"situation": data}
     if not isinstance(data, dict):
@@ -209,37 +337,48 @@ def review_post(data, lang="zh-CN"):
     parts = [(key, data[key]) for key in FIELDS if data.get(key)]
     if any(not isinstance(v, str) for _, v in parts):
         raise ValueError("expected plain text")
-    categories, fields = [], []
-    level = 0
-    # Also catch identifiers split between title, body, optional fields and resources.
+    # Each field has its own coordinates. Also check for identifiers spanning
+    # multiple fields without implicating unrelated material in that draft.
+    sections, pos = [], 0
+    for key, raw in parts:
+        sections.append((key, pos, pos + len(raw)))
+        pos += len(raw) + 1
     if len(parts) > 1:
         parts.append((None, "\n".join(v for _, v in parts)))
+    categories, fields, markers = [], [], {}
+    level = 0
     for field, raw in parts:
         views = _views(raw)
-        reporting = re.search(REPORTING, views["dense"])
+        dense = views["dense"][0]
+        ordinary = re.search(DEPOSIT_QUERY, dense) and not re.search(DEMAND, dense)
+        reporting = bool(re.search(REPORTING, dense))
         for code, mode, view, rule in _MATCH:
-            if field is None and code in categories:
+            if (field is None and code in categories) or (code == "deposit_request" and ordinary):
                 continue
             target = "identifiers" if mode == "private" and view == "dense" else view
-            if not rule.search(views[target]):
-                continue
-            if code not in categories:
-                categories.append(code)
-            for key in ([field] if field else [k for k, _ in parts if k]):
-                if key not in fields:
-                    fields.append(key)
-            block = mode == "private" or (mode == "action" and not reporting)
-            level = max(level, 2 if block else 1)
+            text, offsets = views[target]
+            for match in rule.finditer(text):
+                start, end = offsets[match.start()], offsets[match.end()-1] + 1
+                severity = _severity(code, mode, text, *match.span(), raw, start, reporting)
+                level = max(level, severity)
+                if code not in categories:
+                    categories.append(code)
+                ranges = [(field, 0, len(raw))] if field else sections
+                for key, left, right in ranges:
+                    if start >= right or end <= left:
+                        continue
+                    if key not in fields:
+                        fields.append(key)
+                    item = (key, code)
+                    if item not in markers or markers[item]["level"] < severity:
+                        markers[item] = {"field": key, "category": code, "level": severity,
+                                         "start": max(0, start-left), "end": min(end, right)-left}
+                if mode != "action" or severity == 2:
+                    break
     locale = {"zh-HK": 1, "en": 2}.get(lang, 0)
     advice = ["quoted_" + code if level == 1 and code in ACTIONS else code
               for code in (categories or ["clear"])]
     return {"decision": ("clear", "review", "block")[level],
             "categories": categories, "fields": fields,
-            "suggestions": [ADVICE[code][locale] for code in advice]}
-
-
-def browser_config():
-    """Only constant policy data is inserted into the inline script, never post data."""
-    rules = {"fields": FIELDS, "digits": DIGITS, "invisible": INVISIBLE, "gaps": GAPS,
-             "figures": FIGURES, "reporting": REPORTING, "prevent": PREVENT, "rules": RULES, "advice": ADVICE}
-    return json.dumps(rules, ensure_ascii=False, separators=(",", ":")).replace("<", r"\u003c")
+            "suggestions": [ADVICE[code][locale] for code in advice],
+            "policy_id": POLICY_ID, "findings": list(markers.values())}

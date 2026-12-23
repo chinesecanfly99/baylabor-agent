@@ -147,3 +147,5 @@ body:has(#coachCall[open]){overflow:hidden}
 #practice .turnActions strong,#practice .practiceReply strong{color:var(--teal);margin-right:5px}
 #view-tools #coachFeed:has(details[open]){max-height:min(68dvh,560px)}
 @media(max-width:540px){#practice .turnActions details{flex-basis:100%}#practice #practiceStarts button{padding:8px 10px}#practiceSafeguards{gap:2px}}
+
+.bayLine .practiceRevision{display:inline-flex;align-items:center;margin:6px 0 2px;padding:4px 9px;color:var(--link);background:var(--tint);border-radius:8px;font-size:13px;font-weight:650}

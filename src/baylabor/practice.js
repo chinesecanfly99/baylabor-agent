@@ -284,6 +284,7 @@ function renderCoachFeed(d){
   return `<article class="coachTurn">
    <div class="myLine">${file}${x.protected?tr('原话已隐藏','原話已隱藏','Original hidden')+' · ':''}${esc(x.user)}</div>${excerpt}
    <div class="bayLine"><small>${esc(tag)} · ${esc(modeName(x.mode))}</small>
+   ${x.revision?'<p class="practiceRevision">'+esc(x.revision)+'</p>':''}
    <p class="hr-q">${esc(say)}</p>
    ${hr||spoken?'<p class="practiceReply"><strong>'+tr('参考回应','參考回應','Suggested reply')+'</strong> '+esc(obj.say)+'</p>':''}
    <div class="turnActions">

@@ -181,10 +181,14 @@ dialog details{margin:14px 0}dialog a{display:block;margin:10px 0}
 #postCheck[data-level=review]{background:#fff8ed;color:#774311;border-color:#f2d5a9}
 #postCheck[data-level=block]{background:#fff4f2;color:#862f26;border-color:#f0c1ba}
 #postCheck small{display:block;color:inherit;margin:4px 0}
-#postCheck ul{padding-left:1.3em;margin:8px 0}
-#postCheck ul:last-child{margin-bottom:0}
-#postCheck .checkFields{display:flex;flex-wrap:wrap;gap:6px}
-#postCheck .checkFields button{min-height:40px;padding:7px 11px;border:1px solid currentColor;background:white;color:inherit;border-radius:10px}
+#postCheck .checkIssue{border-top:1px solid #0002;padding:10px 0}
+#postCheck .checkFields{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#postCheck .checkFields button{min-height:44px;max-width:100%;padding:7px 11px;border:1px solid currentColor;background:white;color:inherit;border-radius:10px;white-space:normal;text-align:start}
+#postCheck .checkGuide{border:0;border-top:1px solid #0002;border-radius:0;padding:0;margin:0;background:none;color:inherit}
+#postCheck .checkGuide summary{padding:10px 0 0;color:inherit;cursor:pointer;font-weight:600;min-height:38px}
+#postCheck .checkGuide blockquote{background:white;border-left:3px solid currentColor;padding:9px 12px;margin:7px 0}
+#postCheck .checkGuide p{margin:9px 0}
+#postCheck .checkVersion{font-variant-numeric:tabular-nums;margin-bottom:0}
 #postCheck .localText{background:white;border-radius:11px;padding:12px;margin-top:10px;color:var(--ink)}
 #postCheck .localText p{margin:4px 0 10px;white-space:pre-wrap}
 #postCheck .localText p:last-child{margin-bottom:0}

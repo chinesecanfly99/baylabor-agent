@@ -6,7 +6,7 @@ from typing import Literal
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 
-from . import llm_router, offer_numbers
+from . import llm_router, offer_numbers, resume_match
 from .coach_dialogue import LANG, read_material
 from .privacy_vault import EphemeralPrivacyVault
 from .signing import search_court, HK, PRC
@@ -217,7 +217,12 @@ async def offer_advice(sources,items,lang,priorities):
 async def career(mode: Literal["resume","offer"]=Form("resume"),text:str=Form("",max_length=12000),
                  lang:LANG=Form("zh-CN"),use_live_llm:bool=Form(False),files:list[UploadFile]=File(default=[]),
                  focus:Literal["balanced","time","pay","stability","growth","fit"]=Form("balanced"),
-                 cv_tracks:str=Form("",max_length=150), progressive:bool=Form(False)):
+                 cv_tracks:str=Form("",max_length=150), progressive:bool=Form(False),
+                 jobs:list[str]=Form(default=[])):
+    if not isinstance(jobs,list):  # Also supports existing direct Python callers.
+        jobs=[]
+    if len(jobs)>3 or (jobs and mode!="resume") or any(not j.strip() or len(j)>6000 for j in jobs):
+        raise HTTPException(422,"jobs")
     if len(files)>(1 if mode=="resume" else 2):
         raise HTTPException(422,"count")
     sources=[]
@@ -257,11 +262,20 @@ async def career(mode: Literal["resume","offer"]=Form("resume"),text:str=Form(""
             return dict(preview,refs=refs,advice=note,engine="live" if note else "fallback" if use_live_llm else "rules")
 
         return llm_router.staged_report(preview,finish_offer) if progressive and use_live_llm else await finish_offer()
-    signals=match_signals(clean[0])
-    excerpt="\n".join(row[:350] for row in clean[0].splitlines()
+    evidence="\n".join(row for _,row in resume_match.evidence_lines(clean[0]))
+    signals=match_signals(evidence)
+    excerpt="\n".join(row[:350] for row in evidence.splitlines()
                       if any(signal.lower() in row.lower() for group in signals.values() for signal in group)
                       and not re.search("姓名|电话|地址|地址|证件|郵箱|電話|电邮|出生|性别|name:|address:|@",row,re.I))[:2400]
     preview=dict(kind=mode,signals=signals,choices=[],partial=clipped)
+    if jobs:
+        masked=[EphemeralPrivacyVault().sanitize_and_mask(job) for job in jobs]
+        try:
+            matches=await asyncio.to_thread(resume_match.compare,clean[0],masked,lang=lang,display=True)
+        except ValueError as exc:
+            raise HTTPException(422,"jobs") from exc
+        # A comparison never goes to a provider, even with generic AI consent.
+        return dict(preview,engine="rules",matches=matches)
 
     async def finish_resume():
         choices=await recommend(signals,lang,excerpt) if use_live_llm else []
