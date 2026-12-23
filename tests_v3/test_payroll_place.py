@@ -69,3 +69,13 @@ def test_place_does_not_bypass_verification_or_enable_delivery(client, change):
 def test_explicit_selection_still_works_for_delivery(client):
     r = consult(client, PAY + "请写催付函。", "PRC", city="深圳")
     assert "3,314.11" in r["agent_report"]["wage_order"]["preview"]
+
+
+@pytest.mark.parametrize("region", ["UNSET", "PRC"])
+@pytest.mark.parametrize("period", ["2026-08", "2026年8月", "2026年08月"])
+@pytest.mark.parametrize("paid", ["累计实际已到账", "已付", "累计实收"])
+def test_payroll_gap_is_not_a_contract_prompt(client, region, period, paid):
+    text = f"我在深圳，{period}工资同口径应付 15200 元，{paid} 12304 元。请核对工资差额。"
+    result = consult(client, text, region)
+    assert "2,896.00" in result.get("assistant_reply", "")
+    assert result["agent_report"]["wage_order"]["estimate"] == "2,896.00"

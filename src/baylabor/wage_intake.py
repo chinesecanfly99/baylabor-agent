@@ -139,6 +139,20 @@ def _receipt(note, text, paid, previous):
         note.pending, note.candidate = "receipt", ""
 
 
+def explicit_reconciliation(text):
+    """Disambiguate a payroll difference from questions about contract pay."""
+    return bool(
+        re.search(r"差[额額]|pay gap", text, re.I)
+        and not re.search(
+            r"合同|合[约約]|仲裁|[证證]据|催付|[违違][约約]|[赔賠][偿償]|"
+            r"解除|[辞辭]退|[离離][职職]|contract|dismissal|letter", text, re.I
+        )
+        and _PAY.search(text) and _SAME.search(text) and not _MIXED.search(text)
+        and len(_DUE.findall(text)) == len(_PAID.findall(text)) == 1
+        and (_PERIOD.search(text) or _ISO.search(text))
+    )
+
+
 def _explicit_pay_place(text, region, city):
     """For a single calculation only, require a direct statement of location."""
     if not city and region != "HK":

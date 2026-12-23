@@ -507,6 +507,13 @@ class Mission:
         self.live_task=None
         self.wage_plan = None
         wage_prompt = self.local_response and self.local_response.get("status")=="need_more" and self.knowledge.get("topic") in {"wages", "overtime"}
+        # A complete, explicit reconciliation request outranks a generic topic
+        # guess. The intake still checks region, period, amounts and permissions.
+        if (self.local_response and not wage_prompt and req.task_focus == "auto"
+                and not self.ctx.docs and not req.file_text and not req.agent.wage_note
+                and self.knowledge.get("topic") == "contract"
+                and wage_intake.explicit_reconciliation(self.msg)):
+            wage_prompt = True
         if not (self.hold or self.blocked or self.casual or (self.local_response and not wage_prompt)
                 or self.knowledge.get("reason") == "region" or req.resume_pending
                 or req.confirmed_overrides or req.withdraw_confirmations
