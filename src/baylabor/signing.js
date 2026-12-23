@@ -26,6 +26,14 @@ function openPayRecords(){
 }
 function paintSigning(d){
  const report=byId('signReport'),x=d.signing,busy=!!d.signBusy;
+ const edition=editionState(d),panel=byId('signEditions');
+ byId('editionInvite').replaceChildren(editionEntry(d));
+ panel.hidden=!edition.open;
+ if(edition.open){
+  for(const id of ['signStart','signReport','signMessage','promisePanel','payRecords'])byId(id).hidden=true;
+  paintEditions(d,edition);return
+ }
+ panel.replaceChildren();
  byId('signStart').hidden=!!x||!!d.crossOpen;report.hidden=!x||!!d.crossOpen;
  paintCross(d);
  byId('payRecords').hidden=!(x?.pay||d.lastPaycheckObj||Object.keys(d.paychecks||{}).length||byId('payRecords').open);
@@ -59,7 +67,8 @@ function paintSigning(d){
  ${x.missing.length?'<p class="scope">'+tr('在这段文字中还没看到这些内容，请对照完整文件核实。','在這段文字中未見以下內容，請對照完整合約。','Not detected here. Check the complete document for these details.')+' '+x.missing.map(f=>fields[f]).join(' · ')+'</p>':''}
  ${forumLink('contract',tr('看看大家怎么处理','看看大家怎樣處理','Discuss contract terms'))}
  <button class="soft" onclick="openStory()">${tr('整理为私密经历草稿','整理為私人經歷草稿','Draft a private story')}</button>`;
- report.prepend(crossEntry(d));displayCases(d);paintInsight(x);
+ report.prepend(editionEntry(d),crossEntry(d));displayCases(d);paintInsight(x);
+ if(x.follow_up?.length)byId('scopeNote').after(editionFollowUp(x.follow_up))
 }
 function paintInsight(x){
  const box=byId('termInsight');if(!box||activePractice().signing!==x)return;
@@ -74,16 +83,17 @@ function paintInsight(x){
  box.querySelector('button').onclick=()=>{const item=x.items.find(a=>a.quote.includes(b.quote));if(item)beginDrill(item,null,b.ask);else practiceText(b.ask)};
 }
 function clearSigning(){
- const d=activePractice();d.signJob=(d.signJob||0)+1;d.signing=null;d.signError='';byId('contractText').value='';byId('payRecords').open=false;paintSigning(d);if(byId('view-paycheck').classList.contains('show'))window.scrollTo(0,0);
+ const d=activePractice();editionDrafts.get(d)?.controller?.abort();editionDrafts.delete(d);
+ d.signJob=(d.signJob||0)+1;d.signing=null;d.signError='';byId('contractText').value='';byId('payRecords').open=false;paintSigning(d);if(byId('view-paycheck').classList.contains('show'))window.scrollTo(0,0);
 }
 function copyTerms(){copyPlainText(activePractice().signing.items.map(({topic},i)=>(i+1)+'. '+signingCopy()[topic][2]).join('\n'))}
 function sampleSigning(){
  checkSigning(null,tr('工作地点为深圳。公司有权按业务需要在全国范围调岗。\n年终奖由公司酌情决定，发放时须在职。\n月薪已包含全部加班费。\n员工离职后不得从事任何同业竞争业务，受竞业限制。','工作地點為香港。僱員需服從公司任何調職安排。\n花紅由公司酌情決定，發放當日須在職。\n月薪已包括加班費。','Workplace: Shenzhen. The employer can relocate you to any location.\nThe annual bonus is at its sole discretion.\nSalary includes all overtime.'))
 }
 async function checkSigning(file=null,example=''){
- const d=activePractice(),input=byId('contractText'),value=example||input.value.trim();
+ const d=activePractice(),input=byId('contractText'),value=example||input.value;
  if(d.signBusy)return;
- if(!file&&!value){input.focus();return}
+ if(!file&&!value.trim()){input.focus();return}
  const id=d.signJob=(d.signJob||0)+1;
  if(file&&file.size>5242880){d.signError=byId('signFormats').textContent;paintSigning(d);return}
  const data=new FormData();data.append('lang',currentLang);data.append('region',example?'UNSET':d.jurisdiction||'UNSET');
@@ -151,3 +161,161 @@ byId('signFile').onchange=e=>{const file=e.target.files[0];e.target.value='';if(
 byId('signStart').ondragover=e=>e.preventDefault();
 byId('signStart').ondrop=e=>{e.preventDefault();if(e.dataTransfer.files[0])checkSigning(e.dataTransfer.files[0])};
 byId('contractText').onpaste=e=>{if(e.clipboardData.files[0]){e.preventDefault();checkSigning(e.clipboardData.files[0])}};
+
+// Per-dossier memory only. Never include raw drafts in archive state or model requests.
+const editionDrafts=new WeakMap();
+function editionState(d){
+ if(!editionDrafts.has(d))editionDrafts.set(d,{kind:'offer',before:'',after:'',notes:{},open:false});
+ return editionDrafts.get(d);
+}
+function editionElement(tag,txt='',cls=''){
+ const e=document.createElement(tag);e.textContent=txt;if(cls)e.className=cls;return e
+}
+function editionButton(label,fn,cls=''){
+ const e=editionElement('button',label,cls);e.type='button';e.onclick=fn;return e
+}
+function editionFollowUp(items){
+ const pane=editionElement('details','','termPoint editionFollowUp');
+ pane.append(editionElement('summary',tr('还有 '+items.length+' 项信息待补充或核实','另有 '+items.length+' 項資料待補充或核實',items.length+' further details to confirm')));
+ pane.append(editionElement('p',tr('片段中未见完整表述。可先对照全文和附件。','節錄中未見完整表述。請先核對全文與附件。','Check the full text and attachments for these details.'),'scope'));
+ for(const item of items){
+  pane.append(editionElement('strong',item.title),editionElement('p',item.action),editionElement('p',item.question,'askLine'))
+ }
+ pane.append(editionButton(tr('复制补充问题','複製補充問題','Copy follow-up questions'),()=>copyPlainText(items.map(item=>item.question).join('\n'))));
+ return pane
+}
+function editionEntry(d){
+ const e=editionButton('',()=>{
+  const b=editionState(d);b.open=true;d.crossOpen=false;
+  const origin=d.signing?.original;
+  if(!b.after&&!b.result)b.after=typeof origin==='string'?origin:byId('contractText').value;
+  paintSigning(d);byId('editionTitle').focus();
+  if(origin instanceof File&&!b.after&&!b.result)editionUpload(d,b,'after',origin)
+ },'editionEntry');
+ e.disabled=!!d.signBusy;
+ const wrap=editionElement('span');
+ wrap.append(editionElement('strong',tr('逐条对比两份合同','逐條對照兩份合約','Compare two contract versions')),
+             editionElement('small',tr('也可对照招聘承诺，按行核对变更','也可核對招聘承諾，逐行查看改動','Or compare a promise with the draft, line by line')));
+ const arrow=editionElement('span','→');arrow.setAttribute('aria-hidden','true');e.append(wrap,arrow);return e
+}
+function editionCurrent(d,b){
+ return caseIsActive(d)&&editionDrafts.get(d)===b&&b.open
+}
+function editionStatus(d,b,message){
+ if(editionCurrent(d,b))byId('editionStatus').textContent=message
+}
+async function editionUpload(d,b,key,file){
+ if(!file||b.busy||!editionCurrent(d,b))return;
+ if(!file.size||file.size>5242880){editionStatus(d,b,tr('请选择 5 MB 内的文件。','請選擇 5 MB 內的檔案。','Please select a file up to 5 MB.'));return}
+ if(b[key]&&!confirm(tr('用文件内容替换此栏？','以文件內容取代此欄？','Replace this text with the file?')))return;
+ const fd=new FormData();fd.append('file',file,'draft.'+file.name.split('.').pop().toLowerCase());fd.append('lang',currentLang);
+ const controller=b.controller=new AbortController();b.busy=true;b.result=null;b.error='';
+ paintEditions(d,b);
+ try{
+  const result=await workerResult('review/material',{method:'POST',body:fd},45000,controller);
+  if(!editionCurrent(d,b)||b.controller!==controller)return;
+  if(!result.text||result.text.length>12000)throw Error();
+  b[key]=result.text;b.notes[key]=result.clipped?'clip':result.kind==='text'?'':'ocr';
+ }catch{b.error=tr('文件读取失败，请检查格式或粘贴文字。','讀取失敗，請檢查格式或貼上文字。','Unable to read this file. Check its format or paste text.')}
+ finally{if(b.controller===controller){b.busy=false;b.controller=null;if(editionCurrent(d,b))paintEditions(d,b)}}
+}
+async function runEditions(d,b){
+ if(!editionCurrent(d,b)||b.busy)return;
+ if(!b.before.trim()||!b.after.trim()){editionStatus(d,b,tr('请提供两个版本的文字。','請提供兩個版本的文字。','Please add both texts.'));return}
+ const controller=b.controller=new AbortController(),lang=currentLang;
+ const payload={before:b.before,after:b.after,kind:b.kind,region:d.jurisdiction||'UNSET',lang};
+ b.busy=true;b.result=null;b.error='';paintEditions(d,b);
+ try{
+  const report=await workerResult('signing/review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)},18000,controller);
+  if(!editionCurrent(d,b)||b.controller!==controller||lang!==currentLang)return;
+  b.result=report;b.lang=lang
+ }catch{b.error=tr('暂时无法核对，请检查输入和连接后重试。','暫時無法核對，請檢查輸入及連線後再試。','Unable to compare. Check both texts and try again.')}
+ finally{if(b.controller===controller){b.busy=false;b.controller=null;if(editionCurrent(d,b)){paintEditions(d,b);byId('editionResultTitle')?.focus()}}}
+}
+function paintEditions(d,b){
+ const host=byId('signEditions');host.replaceChildren();
+ if(b.result&&b.lang!==currentLang)b.result=null;
+ const back=editionButton(tr('← 查合同','← 查合約','← Contract check'),()=>{
+  b.controller?.abort();b.controller=null;b.busy=false;b.open=false;paintSigning(d);
+  byId('signing').querySelector('#signStart:not([hidden]) .editionEntry,#signReport:not([hidden]) .editionEntry')?.focus()
+ });
+ const clear=editionButton(tr('清除本次对比','清除此對照','Clear comparison'),()=>{
+  if((b.before||b.after)&&!confirm(tr('清空此次对比的两份材料和结果？','清空兩份對照文件與結果？','Clear both texts and the comparison?')))return;
+  b.controller?.abort();editionDrafts.delete(d);const fresh=editionState(d);fresh.open=true;paintSigning(d)
+ });
+ const nav=editionElement('div','','minorActions');nav.append(back,clear);host.append(nav);
+ const title=editionElement('h2',tr('签约条款对比','簽約條款對照','Compare the terms'));title.id='editionTitle';title.tabIndex=-1;
+ const intro=editionElement('p',tr('粘贴同一岗位的两份材料。仅在本服务核对，不存档、不调用外部模型。','貼上同一職位的兩份資料。僅在本服務核對，不存檔、不調用外部模型。','Use documents for the same job. This service compares them without saving them or calling an external model.'),'scope');
+ host.append(title,intro);
+ const choices=editionElement('div','','editionModes');choices.setAttribute('role','group');choices.setAttribute('aria-label',title.textContent);
+ const modes={offer:tr('招聘承诺','招聘承諾','Offer or promise'),contract:tr('旧版合同','舊版合約','Previous contract')};
+ for(const [kind,label] of Object.entries(modes)){
+  const choice=editionButton(label,()=>{if(b.kind!==kind){b.kind=kind;b.result=null;b.error='';paintEditions(d,b);byId('editionMode'+kind).focus()}});
+  choice.id='editionMode'+kind;choice.setAttribute('aria-pressed',String(b.kind===kind));choice.disabled=b.busy;choices.append(choice)
+ }
+ const labels={before:modes[b.kind],after:tr('待签合同','待簽合約','Draft to sign')};
+ const status=editionElement('p',b.busy?tr('正在核对…','正在核對…','Checking…'):b.error||'','scope');status.id='editionStatus';status.setAttribute('role','status');
+ const warn=editionElement('p','','alertLine');
+ const note=()=>{
+  warn.hidden=!Object.values(b.notes).some(Boolean);
+  warn.textContent=Object.values(b.notes).includes('clip')?tr('仅提取了前 12,000 字。请核对原件，分段比较。','僅擷取首 12,000 字。請核對原件並分段比較。','Only the first 12,000 characters were read. Check the original and compare shorter excerpts.'):tr('已识别扫描文字，请对照原件检查数字和空位。','已辨識掃描文字，請核對原件的數字及空位。','Check the extracted numbers and blanks against the scan.')
+ };
+ note();
+ if(b.result){
+  const edit=editionButton(tr('编辑原文','編輯原文','Edit texts'),()=>{b.result=null;paintEditions(d,b);byId('editionAfter').focus()});
+  host.append(edit,warn,status);showEditionResult(host,b.result,labels);return
+ }
+ const grid=editionElement('div','','editionInputs');
+ const compare=editionButton(tr('对比条款','對照條款','Compare terms'),()=>runEditions(d,b),'jade');
+ compare.id='editionRun';compare.disabled=b.busy;
+ for(const key of ['before','after']){
+  const col=editionElement('div','','editionBox'),bar=editionElement('div','','editionBar');
+  const field=editionElement('textarea');field.rows=7;field.maxLength=12000;field.value=b[key];field.disabled=b.busy;field.autocomplete='off';field.spellcheck=false;
+  field.id=key==='before'?'editionBefore':'editionAfter';field.placeholder=tr('粘贴原文，保留换行','貼上原文，保留換行','Paste text with line breaks');
+  field.oninput=()=>{b[key]=field.value;delete b.notes[key];note();b.error='';status.textContent=''};
+  field.onpaste=e=>{
+   const value=e.clipboardData?.getData('text/plain')||'';
+   if(value.length+field.value.length-(field.selectionEnd-field.selectionStart)>12000){
+    e.preventDefault();status.textContent=tr('每栏最多 12,000 字，请分段粘贴。','每欄最多 12,000 字，請分段貼上。','Paste up to 12,000 characters per text.')
+   }
+  };
+  const file=editionElement('input');file.type='file';file.hidden=true;file.accept='.pdf,.docx,.txt,.jpg,.jpeg,.png';
+  file.onchange=()=>{const current=file.files[0];file.value='';editionUpload(d,b,key,current)};
+  const label=editionElement('label',labels[key]);label.htmlFor=field.id;
+  const upload=editionButton(tr('上传','上載','Upload'),()=>file.click());upload.disabled=b.busy;
+  upload.setAttribute('aria-label',upload.textContent+' '+label.textContent);
+  bar.append(label,upload);col.append(bar,field,file);grid.append(col)
+ }
+ host.append(choices,grid,editionElement('p',tr('每份最多 12,000 字 · PDF、DOCX、TXT 或图片，5 MB 内','每份最多 12,000 字 · PDF、DOCX、TXT 或圖片，5 MB 內','12,000 characters per text · PDF, DOCX, TXT or image, up to 5 MB'),'scope'),warn,compare,status)
+}
+function showEditionResult(host,report,labels){
+ const states={
+  changed:tr('有变更','有改動','Changed'),same:tr('核对值一致','核對值一致','Matching term'),
+  absent:tr('待签版未见','待簽版未見','Missing in draft'),added:tr('待签版新增','待簽版新增','Added in draft'),
+  unclear:tr('表述待核','表述待核','Unclear'),conflict:tr('信息冲突','資料矛盾','Conflicting details'),
+  present:tr('已提及','已提及','Mentioned')};
+ const ask=report.items.filter(row=>row.priority||row.state!=='same');
+ const top=editionElement('div','','editionSummary'),heading=editionElement('h3',
+  report.items.length?tr('有 '+ask.length+' 项需要追问','有 '+ask.length+' 項需要跟進',ask.length+' points to clarify'):tr('未识别出可对照的条款','未辨識可對照條款','No comparable clauses identified'));
+ heading.tabIndex=-1;heading.id='editionResultTitle';top.append(heading);
+ if(ask.length)top.append(editionButton(tr('复制追问清单','複製提問清單','Copy questions'),()=>copyPlainText(ask.map((r,i)=>(i+1)+'. '+r.question).join('\n'))));
+ host.append(top,editionElement('p',tr('行号按输入文字计。仅比较识别到的表述，不判断条款效力。','行號按輸入文字計算。僅對照辨識到的字句，不判斷條款效力。','Lines refer to the supplied text. This checks identifiable wording without deciding enforceability.'),'scope'));
+ if(report.partial)host.append(editionElement('p',tr('部分摘录已缩短，请查看完整原件。','部分摘錄已縮短，請核對完整原件。','Some excerpts were shortened. Check the full documents.'),'alertLine'));
+ if(report.region==='conflict')host.append(editionElement('p',tr('存在不同地区线索，请核实签约和实际工作地点。','發現不同地區線索，請核實簽約及工作地點。','Multiple regions appear. Confirm the contracting entity and workplace.'),'alertLine'));
+ if(report.follow_up?.length)host.append(editionFollowUp(report.follow_up));
+ for(const item of report.items){
+  const card=editionElement('article','','termPoint editionPoint');
+  const bar=editionElement('div','','editionBar');
+  bar.append(editionElement('h3',item.title),editionElement('span',states[item.state],item.priority?'editionFlag':'editionPlain'));
+  const refs=editionElement('div','','editionInputs');
+  for(const key of ['before','after']){
+   const col=editionElement('div');col.append(editionElement('strong',labels[key]));
+   if(!item[key].length)col.append(editionElement('p',tr('这份材料中未见','此份資料未見','Not located here'),'scope'));
+   for(const ref of item[key])col.append(editionElement('small',tr('第 '+ref.line+' 行','第 '+ref.line+' 行','Line '+ref.line)),editionElement('blockquote',ref.quote));
+   refs.append(col)
+  }
+  const copy=editionButton(tr('复制问题','複製問題','Copy question'),()=>copyPlainText(item.question));
+  card.append(bar,refs,editionElement('p',item.action),editionElement('div',item.question,'askLine'),copy);
+  host.append(card)
+ }
+}

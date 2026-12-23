@@ -176,11 +176,15 @@ function renderSaved(publicRows){
  const rows=[...saved].reverse().map(id=>byKey.get(id)||{id,missing:true});
  const cases=rows.filter(p=>p.link),talks=rows.filter(p=>!p.link&&!p.missing);
  const groups={all:rows,talks,cases};
- const q=el('shelfSearch').value.trim().toLowerCase();
- const items=groups[collection].filter(p=>!q||[p.subject,p.situation,p.steps,p.outcome,p.tip,topics[p.topic]].join(' ').toLowerCase().includes(q));
+ const q=forumQuery(el('shelfSearch').value);
+ const items=groups[collection].filter(p=>{
+  if(!q.length)return true;
+  const body=forumTerms([p.subject,p.situation,p.steps,p.outcome,p.tip,topics[p.topic]].join(' '));
+  return q.every(word=>body.includes(word));
+ });
  shelfNav([['all',topics.all,rows.length],['talks',tabs.hot,talks.length],['cases',tr('案例','案例','Cases'),cases.length]],collection);
  const unsave=tr('取消收藏','取消收藏','Unsave');
- const empty=q?emptyShelf(tr('没有找到匹配的收藏','沒有相符收藏','No matching saves'),tr('试试岗位、合同或工资等关键词。','試試職位、合約或薪金等關鍵詞。','Try a different keyword.'),"pickShelf('all')",tr('查看全部收藏','查看全部收藏','See all saves')):
+ const empty=q.length?emptyShelf(tr('没有找到匹配的收藏','沒有相符收藏','No matching saves'),tr('试试岗位、合同或工资等关键词。','試試職位、合約或薪金等關鍵詞。','Try a different keyword.'),"pickShelf('all')",tr('查看全部收藏','查看全部收藏','See all saves')):
  collection==='cases'?emptyShelf(tr('还没收藏案例','尚未收藏案例','No saved cases'),tr('收藏感兴趣的案例，方便回来看处理经过。','收藏個案，方便重溫處理經過。','Save a case to return to its outcome.'),"openPage('cases')",tabs.cases):
  emptyShelf(collection==='all'?tr('还没有收藏','暫時沒有收藏','Nothing saved yet'):tr('还没收藏讨论','暫時沒有收藏討論','No saved discussions'),tr('在帖子或案例下点一下「收藏」，下次就能在这里找到。','在帖子或案例下點「收藏」，下次就可在這裏找到。','Tap Save on a discussion or case to find it here.'),"openPage('hot')",tr('去看看讨论','去看看討論','Explore discussions'));
  el('feed').innerHTML=statusLine()+(items.map(p=>{
@@ -271,12 +275,66 @@ function editDraft(id){
  const d=drafts.find(x=>x.id===id);if(!d)return;
  writePost(d.parent,d.topic,d);
 }
+// Local index only. Query words are literal substrings, never HTML, regular
+// expressions, URL parameters or API filters. Never index private or paid text.
+function forumTerms(value){
+ return value.normalize('NFKC').toLowerCase()
+  .replace(/[\u200b-\u200f\ufeff]/gu,'')
+  .replace(/拖欠工[资資]|欠薪|拖欠薪[资資金酬]|欠[发發]工[資资]|unpaid wages?|late pay/g,'欠工资')
+  .replace(/月薪|底薪|工資|薪[金资資酬]|工钱|工錢|\bsalar(?:y|ies)\b|\bwages?\b/g,'工资')
+  .replace(/加班[費费]|超時工作|超时工作|加班|\bovertime\b/g,'加班')
+  .replace(/合約|合约|\bcontracts?\b/g,'合同')
+  .replace(/離職|辞職|辭職|辞职|\bresign(?:ing|ation)?\b/g,'离职')
+  .replace(/補發/g,'补发').replace(/勞動/g,'劳动').replace(/調解/g,'调解')
+  .replace(/證據/g,'证据').replace(/記錄/g,'记录').replace(/赔償|賠償/g,'赔偿').replace(/補償/g,'补偿')
+  .replace(/試用/g,'试用').replace(/轉正/g,'转正').replace(/週末/g,'周末')
+  .replace(/面試/g,'面试').replace(/入職/g,'入职').replace(/雙休/g,'双休')
+  .replace(/社會保險|社会保险/g,'社保').replace(/強積金|\bmpf\b/g,'强积金');
+}
+function forumQuery(text){
+ return [...new Set(forumTerms(text.slice(0,100)).trim().split(/\s+/u).filter(Boolean))];
+}
+function searchDiscussion(p,words,matches){
+ if(!words.length)return true;
+ if(!p.editor&&p.state!=='visible')return false;
+ const base=forumTerms([p.subject,p.situation,p.steps,p.outcome,p.tip,topics[p.topic],...(p.angles||[])].join(' '));
+ const remaining=words.filter(word=>!base.includes(word));
+ if(!remaining.length)return true;
+ // A topic and one of its replies can together satisfy a query. Require one
+ // reply to contain the remaining terms, not a mix of unrelated comments.
+ const found=replies(p.id).find(r=>{
+  if(r.state!=='visible')return false;
+  const body=forumTerms(r.situation);
+  return remaining.every(word=>body.includes(word));
+ });
+ if(found)matches.set(p.id,found.id);
+ return !!found;
+}
+function showSearchReply(id,reply){
+ threadModes.set(id,'all');opened.add(id);render();
+ const item=el('reply'+reply);
+ if(item){
+  item.tabIndex=-1;item.focus({preventScroll:true});item.scrollIntoView({block:'center'});
+ }
+}
+function searchSummary(words,n){
+ const node=el('forumSearchNote');
+ node.hidden=privatePage()||page==='notes'||!words.length;
+ node.replaceChildren();
+ if(node.hidden)return;
+ const info=document.createElement('span'),clear=document.createElement('button');
+ info.textContent=n+tr(' 条匹配 · 仅查已加载的公开帖子和回复',' 則符合 · 只搜尋已載入的公開帖文及回覆',' matches · Loaded public posts and replies only');
+ clear.type='button';clear.textContent=tr('清空搜索','清除搜尋','Clear search');
+ clear.onclick=()=>{el('search').value='';render();el('search').focus()};
+ node.append(info,clear);
+}
 function render(){
  const nav={hot:tr('看讨论','看討論','Feed'),saved:tr('我的收藏','我的收藏','Saved'),mine:tr('我的发布','我的發佈','Posts'),wallet:tr('我的积分','我的積分','Points')};
  const links=Object.entries(nav).map(([k,v])=>`<button class="${page===k?'on':''}" aria-current="${page===k?'page':'false'}" onclick="${k==='wallet'?'walletPage()':"openPage('"+k+"')"}">${icon(k)}${v}</button>`).join('');
  el('rail').innerHTML=links+'<button class="primary" onclick="writePost()">'+icon('create')+tr('发起讨论','發起討論','New post')+'</button>';
  el('bottom').innerHTML=links;
  shelfHeader(nav);
+ searchSummary([],0);
  const cards=starters(),rows=posts.filter(x=>!x.parent);
  let list=[...rows,cards[5],cards[3],cards[0],cards[6],cards[4],cards[7],cards[1],cards[8],cards[2]];
  el('lensBar').hidden=privatePage()||page==='notes'||page==='cases';
@@ -293,8 +351,8 @@ function render(){
  el('topics').hidden=page==='notes';
  if(page==='cases')list=cards.filter(x=>x.link);
  if(page==='latest')list.sort((a,b)=>last(b)-last(a));
- const query=el('search').value.toLowerCase().trim();
- const match=p=>(selected==='all'||p.topic===selected)&&[p.subject,p.situation,p.steps,p.outcome,p.tip,topics[p.topic],...(p.angles||[]),...replies(p.id).map(r=>r.situation)].join(' ').toLowerCase().includes(query);
+ const query=forumQuery(el('search').value),found=new Map();
+ const match=p=>(selected==='all'||p.topic===selected)&&searchDiscussion(p,query,found);
  const empty='<div class="blank">'+tr('这里还没有相关帖子。可以发个问题，邀请大家分享做法。','這裏還未有相關帖子。歡迎提問。','Nothing here yet. Start a discussion.')+'</div>';
  if(page==='notes'){
   const items=reads(),offset=Math.floor(Date.now()/21600000)%items.length;
@@ -303,7 +361,8 @@ function render(){
  const hits=list.filter(match);
  if(!el('lensBar').hidden)renderLenses(hits);
  const visible=el('lensBar').hidden?hits:hits.filter(p=>inLens(p,lens));
- el('feed').innerHTML=(!loaded||unavailable?statusLine():'')+(visible.map(postView).join('')||empty);
+ searchSummary(query,visible.length);
+ el('feed').innerHTML=(!loaded||unavailable?statusLine():'')+(visible.map(p=>postView(p,found.get(p.id))).join('')||empty);
 }
 function replies(id){return posts.filter(x=>x.parent===id)}
 function myPending(id,thread){
@@ -317,7 +376,7 @@ function attachment(p){
  const unlocked=!p.price||mine.some(x=>x.id===p.id)||wallet.unlocked?.includes(p.id);
  return `<button class="link" onclick="readFile('${p.id}',${unlocked?0:p.price})">${tr('查看资料','查看資料','Read attachment')} · ${p.size} ${tr('字','字','chars')}${unlocked?'':' · '+p.price+tr(' 体验积分',' 體驗積分',' trial points')}</button>`;
 }
-function postView(p){
+function postView(p,replyHit){
  const id=p.id,t=p.topic,thread=replies(id),expanded=opened.has(id);
  const pending=myPending(id,thread),total=replyCount(id);
  const name=p.editor?(p.link?tr('案例研读','案例研讀','Case notes'):tr('小湾提问','小灣提問','Open question')):tr('湾友 ','灣友 ','Peer ')+safe(p.author);
@@ -327,6 +386,7 @@ function postView(p){
  <div><div class="intro"><b>${name}</b><small>${desc}</small>${linkControl(id)}${flagButton(p)}</div>
  <h2>${safe(p.subject||tr('我的回复','我的回覆','My reply'))}</h2><p>${safe(p.situation)}</p>
  ${anglesHTML(p,thread)}
+ ${replyHit&&isId(replyHit)?`<button class="threadFlag" onclick="showSearchReply('${id}','${replyHit}')">${tr('查看匹配的回复','查看符合的回覆','View matching reply')} →</button>`:''}
  <span class="tag"># ${topics[t]}</span>
  ${p.steps||p.outcome?`<details ${expanded||page==='cases'?'open':''}><summary>${tr('经过与结果','經過與結果','Steps and outcome')}</summary>
  ${info(tr('怎么处理','怎樣處理','What happened next'),p.steps)}${info(tr('最后怎样了','結果如何','Outcome'),p.outcome)}${info(tr('值得借鉴','值得參考','Takeaway'),p.tip)}
@@ -444,8 +504,71 @@ function writePost(parent='',t=selected,editing=null){
  }
  const val=k=>el(k)?.value.trim()||'';
  const read=()=>({parent,topic:parent?t:val('topic'),subject:val('subject'),situation:val('situation'),steps:val('steps'),outcome:val('outcome'),material:val('material'),price:Number(val('price'))});
+ const local=document.createElement('section');
+ local.id='postCheck';local.hidden=true;local.tabIndex=-1;
+ local.setAttribute('aria-live','polite');
+ const fieldNames={
+  subject:tr('标题','標題','Title'),situation:tr('正文','正文','Message'),
+  steps:tr('已试办法','已試方法','What I tried'),outcome:tr('进展','進展','Outcome'),
+  material:tr('资料正文','資料內容','Resource')
+ };
+ const checkBtn=document.createElement('button');
+ checkBtn.type='button';checkBtn.id='checkDraft';
+ checkBtn.textContent=tr('本机检查草稿','本機檢查草稿','Check draft on device');
+ checkBtn.setAttribute('aria-controls','postCheck');
+ form.querySelector('.draftActions').prepend(checkBtn);
+ form.after(local);
+ const resultFor=data=>window.reviewForumPost(data,lang);
+ function showCheck(data,result,displayText=false){
+  const level=result.decision;
+  local.hidden=false;local.dataset.level=level;
+  const title={
+   block:tr('请先修改标记内容','請先修改標記內容','Edit the marked sections first'),
+   review:tr('建议补充背景，提交后人工审核','建議補充背景，提交後人工審核','Add context for a human moderator'),
+   clear:tr('未发现常见风险','未發現常見風險','No common risks detected')
+  }[level];
+  local.innerHTML='<strong>'+title+'</strong><small>'+
+    tr('本机检查，未上传。结果仅供参考。','本機檢查，未上傳。結果只供參考。','Checked on this device. Nothing uploaded. This is a preliminary check.')+
+    '</small><ul>'+result.suggestions.map(x=>'<li>'+safe(x)+'</li>').join('')+'</ul>';
+  if(result.fields.length){
+   const buttons=document.createElement('div');buttons.className='checkFields';
+   for(const key of result.fields){
+    const node=el(key);if(!node)continue;
+    const button=document.createElement('button');button.type='button';
+    button.textContent=tr('编辑','編輯','Edit')+' · '+fieldNames[key];
+    button.onclick=()=>{
+     const details=node.closest('details');if(details)details.open=true;
+     node.focus({preventScroll:true});node.scrollIntoView({block:'center'});
+    };
+    buttons.append(button);
+   }
+   local.append(buttons);
+  }
+  if(displayText&&level!=='block'){
+   const part=document.createElement('div');part.className='localText';
+   for(const key of Object.keys(fieldNames)){
+    if(!data[key])continue;
+    const heading=document.createElement('b'),text=document.createElement('p');
+    heading.textContent=fieldNames[key];text.textContent=data[key];part.append(heading,text);
+   }
+   local.append(part);
+  }
+  if(displayText||level==='block'){
+   preview.hidden=true;preview.replaceChildren();
+   local.focus({preventScroll:true});local.scrollIntoView({block:'nearest'});
+  }
+ }
+ checkBtn.onclick=()=>{
+  const data=read();
+  if(!Object.keys(fieldNames).some(key=>data[key])){
+   notice(tr('请先填写草稿。','請先填寫草稿。','Write a draft first.'));return;
+  }
+  showCheck(data,resultFor(data),true);
+ };
  el('saveDraft').onclick=()=>{
   const data=read();
+  const result=resultFor(data);
+  if(result.decision==='block')return showCheck(data,result);
   if(![data.subject,data.situation,data.steps,data.outcome,data.material].some(Boolean)){
    notice(tr('先写点内容再保存吧','請先輸入內容','Write something first'));return;
   }
@@ -456,15 +579,23 @@ function writePost(parent='',t=selected,editing=null){
  };
  const sendButton=form.querySelector('[type=submit]'),quick=()=>!!parent&&!val('material')&&!Number(val('price'));
  form.oninput=()=>{
+  local.hidden=true;local.replaceChildren();
   preview.hidden=true;preview.replaceChildren();
   el('quickNotice').hidden=!quick();el('draftHint').hidden=quick();
-  sendButton.textContent=quick()?tr('发送评论','發送回覆','Send reply'):tr('预览','預覽','Preview');
+  sendButton.textContent=quick()?tr('发送评论','發送回覆','Send reply'):tr('提交前预览','提交前預覽','Preview for submission');
  };
  form.oninput();
  if(parent)el('situation').focus();
  let busy=false;
  const send=async(obj,btn)=>{
   if(busy)return;
+  const current=read();
+  if(Object.keys(current).some(key=>obj[key]!==current[key])||obj.original!==el('original').checked){
+   form.oninput();notice(tr('草稿已更改，请重新预览。','草稿已更改，請重新預覽。','Draft changed. Preview it again.'));return;
+  }
+  const result=resultFor(current);
+  if(result.decision==='block')return showCheck(current,result);
+  if(result.decision==='review')obj.semantic=false;
   busy=true;const label=btn.textContent;
   const controls=[...form.querySelectorAll('textarea,input,button,select'),btn].filter(c=>!c.disabled);
   controls.forEach(c=>c.disabled=true);btn.textContent=tr('发送中…','發送中…','Sending…');
@@ -498,18 +629,21 @@ function writePost(parent='',t=selected,editing=null){
  form.onsubmit=async e=>{
   e.preventDefault();
   const obj={...read(),original:el('original').checked,consent:true};
+  const result=resultFor(obj);
+  if(result.decision==='block')return showCheck(obj,result);
   if(quick()){
    if([...obj.situation].length<2){notice(tr('评论至少 2 个字','回覆至少 2 個字','Write at least 2 characters'));return}
-   return send({...obj,instant:true,semantic:!!el('allowAI')?.checked},sendButton);
+   obj.instant=true;
+   if(result.decision==='clear')return send({...obj,semantic:!!el('allowAI')?.checked},sendButton);
   }
-  if(!enabled||unavailable){await refresh();if(!form.isConnected)return}
-  if(obj.situation.length<6||!parent&&obj.subject.length<3){notice(tr('标题至少 3 字，正文至少 6 字','標題至少 3 字，內容至少 6 字','Title ≥ 3, body ≥ 6 characters'));return}
+  if(!obj.instant&&(obj.situation.length<6||!parent&&obj.subject.length<3)){notice(tr('标题至少 3 字，正文至少 6 字','標題至少 3 字，內容至少 6 字','Title ≥ 3, body ≥ 6 characters'));return}
   if((obj.material||obj.price)&&(!obj.original||obj.material.length<30)){notice(tr('请检查资料字数和原创声明','請檢查字數和原創聲明','Check resource length and rights'));return}
+  showCheck(obj,result);
   preview.hidden=false;
   preview.innerHTML='<b>'+safe(obj.subject||tr('回复','回覆','Reply'))+'</b><p>'+safe([obj.situation,obj.steps,obj.outcome].filter(Boolean).join('\n\n'))+'</p>'+
     (obj.material?'<small>TXT · '+obj.material.length+' / '+obj.price+tr(' 体验积分',' 體驗積分',' trial points')+'</small>':'')+
     (enabled?'<label><input id="consent" type="checkbox"> '+tr('我已去除身份信息，同意审核后公开。','已刪除身份資料，同意審核後公開。','I removed identifiers and consent to publication after review.')+'</label><button class="primary" id="submit" disabled>'+tr('提交审核','提交審核','Submit for review')+'</button>':'<p class="warn">'+tr('暂未开放投稿，可点「存草稿」稍后继续。内容未上传。','投稿暫未開放，請先儲存草稿。內容未上傳。','Posting is closed. Save a draft to continue later. Nothing was sent.')+'</p>');
-  preview.scrollIntoView({block:'nearest'});if(!enabled)return;
+  local.focus({preventScroll:true});local.scrollIntoView({block:'nearest'});if(!enabled)return;
   el('consent').onchange=e=>el('submit').disabled=!e.target.checked;
   el('submit').onclick=e=>send(obj,e.target);
  };
@@ -582,7 +716,8 @@ function setup(){
  el('ask').innerHTML=icon('more')+' '+tr('发个问题','發個問題','Ask a question');
  el('return').textContent=tr('回到小湾 ↗','回到小灣 ↗','App ↗');
  el('person').innerHTML=icon('wallet')+' '+tr('签到','簽到','Points');
- el('search').placeholder=tr('搜索话题或经历','搜尋話題或經歷','Search stories');
+ el('search').placeholder=tr('本机搜索 · 空格分隔多词','本機搜尋 · 以空格分隔多詞','Search here · Separate words with spaces');
+ el('search').setAttribute('aria-label',el('search').placeholder);
  page=pageName();
  el('shelfSearch').oninput=render;
  el('search').oninput=()=>{if(page==='notes'){page='hot';history.replaceState(null,'','#hot')}render()};

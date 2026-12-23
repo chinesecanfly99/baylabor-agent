@@ -2,15 +2,14 @@
 import asyncio
 import json
 import re
-from decimal import Decimal, ROUND_HALF_UP
 from typing import Literal
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 
-from . import llm_router
+from . import llm_router, offer_numbers
 from .coach_dialogue import LANG, read_material
 from .privacy_vault import EphemeralPrivacyVault
-from .signing import search_court, HK, PRC, FOREIGN_PAY
+from .signing import search_court, HK, PRC
 
 router=APIRouter(prefix="/api/v3/worker")
 # Each pattern group is one distinct signal. No inference from identity, age or employer prestige.
@@ -57,31 +56,7 @@ def match_signals(source):
 
 
 def numbers(source):
-    # Never derive a shift length from two clock times without breaks, or add unknown bonuses.
-    pay=r"(?:税前月薪|月薪|月工资|月工資|底薪|月給|monthly (?:salary|pay)|base salary)\s*(?:为|為|是|约|約|[：:])?\s*(?:HKD|CNY|RMB|¥|￥|港币|港幣)?\s*(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*([kK万萬]?)(?![\d.,]?\d|[~至到\-])"
-    hrs=r"(?:(?:每[周週]|一[周週]|[周週]工[时時]|weekly hours)\s*(?:实际|實際|工作|平均|约|約|[：:])*\s*(\d{1,3}(?:\.\d+)?)\s*(?:小[时時]|時|时|hours?|h)|(\d{1,3}(?:\.\d+)?)\s*(?:hours?|h)\s*(?:per |a |/)\s*week)"
-    amounts=set()
-    for m in re.finditer(pay,source,re.I):
-        if (len(m[1])>16 or re.match(r"\s*元?\s*(?:[-~至到—–～]|以上|左右|起|以下|to\s*\d|and up)",source[m.end():],re.I)
-            or re.search(r"试用期|試用期|probation|最高|上限|税后|稅後|综合|綜合|up to|after tax|net\s*$",source[max(0,m.start()-14):m.start()],re.I)):
-            continue
-        scale={"k":1000,"万":10000,"萬":10000}.get(m[2].lower(),1)
-        amounts.add(Decimal(m[1].replace(",",""))*scale)
-    hours={Decimal(m[1] or m[2]) for m in re.finditer(hrs,source,re.I)
-           if len(m[1] or m[2])<9 and not re.search(r"[\d.]\s*[-~至到—–～]\s*$",source[:m.start()])}
-    base=amounts.pop() if len(amounts)==1 else None
-    week=hours.pop() if len(hours)==1 else None
-    if base is not None and not 100<=base<=10_000_000:
-        base=None
-    if week is not None and not 0<week<=168:
-        week=None
-    hk = bool(re.search(r"港元|港币|港幣|HKD|HK\$",source,re.I))
-    cn = bool(re.search(r"人民币|人民幣|CNY|RMB|[¥￥]",source,re.I))
-    currency="HKD" if hk else "CNY" if cn or "元" in source else ""
-    if (hk and cn) or FOREIGN_PAY.search(source):
-        currency, base="",None
-    rate=(base*12/(week*52)).quantize(Decimal(".01"),rounding=ROUND_HALF_UP) if base and week else None
-    return dict(base=base,hours=week,currency=currency,rate=rate)
+    return offer_numbers.extract(source)
 
 
 SCENARIOS = {
@@ -271,7 +246,7 @@ async def career(mode: Literal["resume","offer"]=Form("resume"),text:str=Form(""
     if mode=="offer":
         items=[extract_offer(s) for s in clean]
         priorities=dict(focus=focus,cv_signals=[k for k in cv_tracks.split(",") if k in TRACKS])
-        preview=dict(kind=mode,items=items,partial=clipped,advice=None,refs=await offer_references(clean,False))
+        preview=dict(kind=mode,items=items,comparison=offer_numbers.compare(items),partial=clipped,advice=None,refs=await offer_references(clean,False))
         priorities["references"]=[{"title":x["title"],"point":x["point"]} for x in preview["refs"]]
 
         async def finish_offer():

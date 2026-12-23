@@ -10,7 +10,7 @@ from typing import Literal
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import llm_router, operations as ops, personal_ai
+from . import llm_router, operations as ops, personal_ai, forum_safety
 from .opinions import career_reply
 from .privacy_vault import EphemeralPrivacyVault
 
@@ -76,15 +76,16 @@ def normalized(text):
                    if unicodedata.category(c) != "Cf").casefold()
 
 
-def check_privacy(text):
+def check_privacy(text, screening=None):
+    result = screening or forum_safety.review_post(text)
+    if any(code in forum_safety.PRIVATE for code in result["categories"]):
+        raise HTTPException(422, "private")
+    # Keep the independent vault as a second check for private values and instructions.
     clean = normalized(text)
-    compact = re.sub(r"\s+", "", clean)
     vault = EphemeralPrivacyVault()
     vault.sanitize_and_mask(text)
     vault.sanitize_and_mask(clean)
-    if (any(vault.counters.values()) or any(ord(c)<32 and c not in "\n\r\t" for c in text)
-            or re.search(r"https?://|www\.|@|[<>]|(?:\d[().+_·\-]*){7}|有限公司|身份证|身份證|微信号|微信號|電話號碼|加微信|wechatid|address:|sk-[\w.-]{12,}|(?:vx|微信|qq|电话|電話|手机|手機)[:：]?\w*[a-z0-9]{5,}", compact)
-            or re.search(r"[a-z0-9-]{1,63}\.(?:com|cn|net|org|io|app|top|xyz)(?![a-z])", clean)):
+    if any(vault.counters.values()):
         raise HTTPException(422, "private")
     return bool(vault.injection_hits)
 
@@ -182,7 +183,12 @@ def classify(text, budget):
         ops.feature.reset(token)
 
 
-def assess(story, injection, settings):
+def assess(story, injection, settings, screening=None):
+    result = screening or forum_safety.review_post(story.model_dump())
+    if result["decision"] == "block":
+        return "hidden", "risk", "rules"
+    if result["decision"] == "review":
+        return "pending", "context", "rules"
     text = normalized(story.situation)
     compact = re.sub(r"\s+", "", text)
     if story.material:

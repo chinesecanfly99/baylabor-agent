@@ -61,6 +61,9 @@ details p{padding:3px 0}details b{color:var(--copy);font-weight:600}
 .thread{border-left:2px solid var(--border);padding:0 0 0 12px}
 .reply{padding:12px 0;border-top:1px solid var(--line);font-size:14px}
 #search{width:100%;border:0;background:var(--control);padding:11px 15px;border-radius:18px;outline-color:var(--focus);margin:0 0 12px}
+#forumSearchNote:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 18px;font-size:13px;color:var(--copy);line-height:1.5}
+#forumSearchNote button{flex:none;color:var(--link);font-size:13px;min-height:40px;padding:5px 10px;background:var(--tint)}
+.reply:focus{outline:2px solid var(--focus);outline-offset:3px}
 dialog{width:min(540px,95vw);border:0;padding:21px;border-radius:23px;color:var(--ink);max-height:90dvh;box-shadow:0 22px 110px #1a356735;overflow:auto}
 dialog::backdrop{background:#122f3c54;backdrop-filter:blur(5px)}
 dialog h2{font-size:20px}dialog p,.row{margin:12px 0;font-size:14px}
@@ -164,8 +167,28 @@ dialog details{margin:14px 0}dialog a{display:block;margin:10px 0}
 .replyTo{font-size:14px;color:var(--copy);border-left:3px solid #c5d6f8;padding:2px 10px;margin:8px 0 16px;overflow-wrap:anywhere}
 #draft textarea{line-height:1.6;padding:12px;color:var(--ink)}
 #draft textarea:focus{outline:2px solid var(--focus);outline-offset:1px}
+#modal:has(#draft){scroll-padding-block:76px 14px}
+#modal:has(#draft)>.row{position:sticky;top:-21px;z-index:1;margin:-21px -21px 14px;padding:11px 17px 11px 21px;background:white;border-bottom:1px solid var(--border)}
+#modal:has(#draft)>.row h2{margin:0;max-width:calc(100% - 52px)}
+#modal:has(#draft)>.row button{border-radius:50%;width:40px;height:40px;background:var(--control)}
 #quickNotice{background:var(--tint);color:var(--copy);padding:10px 12px;border-radius:12px;margin-top:10px}
 #draft .draftActions{margin-top:12px}
+#draft #checkDraft{flex:1 0 100%;border:1px solid var(--border);background:var(--tint);color:var(--link);font-weight:600}
+#postCheck{background:#eef8f5;color:#135447;border:1px solid #c4e7db;border-radius:15px;padding:14px;margin:12px 0;font-size:14px;line-height:1.6;overflow-wrap:anywhere}
+#postCheck>strong{display:block;font-size:15px}
+#postCheck:focus{outline:none}
+#postCheck:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+#postCheck[data-level=review]{background:#fff8ed;color:#774311;border-color:#f2d5a9}
+#postCheck[data-level=block]{background:#fff4f2;color:#862f26;border-color:#f0c1ba}
+#postCheck small{display:block;color:inherit;margin:4px 0}
+#postCheck ul{padding-left:1.3em;margin:8px 0}
+#postCheck ul:last-child{margin-bottom:0}
+#postCheck .checkFields{display:flex;flex-wrap:wrap;gap:6px}
+#postCheck .checkFields button{min-height:40px;padding:7px 11px;border:1px solid currentColor;background:white;color:inherit;border-radius:10px}
+#postCheck .localText{background:white;border-radius:11px;padding:12px;margin-top:10px;color:var(--ink)}
+#postCheck .localText p{margin:4px 0 10px;white-space:pre-wrap}
+#postCheck .localText p:last-child{margin-bottom:0}
+@media(max-width:480px){#draft .draftActions button{min-height:44px;flex:1 1 auto}#draft .draftActions button[type=submit]{flex:1 0 100%}}
 #quickNotice label{font-size:13px;margin:6px 0}
 #quickNotice small{color:var(--copy)}
 button.flag{display:inline-flex;background:transparent;font-size:12px;color:var(--soft);padding:6px 8px;min-height:32px;border:0}
@@ -210,10 +233,10 @@ button.flagOption{display:block;text-align:left;margin:8px 0;width:100%;backgrou
 <path d="M187 18l6 14 15 5-15 6-6 15-6-15-14-6 14-5Z" fill="#ffb858"/><circle cx="33" cy="107" r="6" fill="#ffc66a"/>
 </svg><h1 id="headline"></h1><p id="dek"></p><button id="ask" class="primary" onclick="writePost()"></button>
 </div>
-<nav id="tabs"></nav><div id="topics"></div><div id="lensBar" hidden></div><div id="feed"></div>
+<nav id="tabs"></nav><div id="topics"></div><div id="forumSearchNote" role="status" hidden></div><div id="lensBar" hidden></div><div id="feed"></div>
 <button id="earlier" hidden onclick="earlierPosts()"></button>
 </main>
-<aside><input id="search" type="search"><section id="tools"></section><section id="headlines"></section><section id="sponsor" hidden></section></aside>
+<aside><input id="search" type="search" maxlength="100" autocomplete="off"><section id="tools"></section><section id="headlines"></section><section id="sponsor" hidden></section></aside>
 </div><nav id="bottom"></nav><dialog id="modal"><div class="row"><h2 id="modalTitle"></h2><button onclick="modal.close()" aria-label="Close">✕</button></div><div id="panel"></div><p class="warn" id="message" role="status"></p></dialog><div id="status" role="status"></div>
 <script>__LIBRARY__
 __FORUM__</script>

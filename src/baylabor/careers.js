@@ -102,6 +102,7 @@ function drawJobs(d){
  if(!viewing){summary.textContent=busy?tr('正在看材料…','正在閱讀…','Reading…'):d.jobError||'';return}
  const notice=report.partial?tr('只分析了提取到的前 12,000 字。','只分析首 12,000 字。','Only the first 12,000 characters were used.'):'';
  summary.innerHTML='<div class="reportNav"><button '+(pending?'disabled':'')+' onclick="editJob()">← '+tr('换一份','換一份','Back')+'</button><span>'+(pending?tr('基础核对已完成 · AI 正在分析…','基本核對完成 · AI 分析中…','Initial results · AI is reviewing…'):report.example?tr('示例分析','例子分析','Example'):report.engine==='live'?tr('小湾 · AI 分析','小灣 · AI 分析','AI analysis'):report.engine==='fallback'?tr('AI 未返回可核实的分析 · 已用基础核对','AI 未有可核實分析 · 基本核對','AI unavailable · Basic review'):tr('小湾 · 基础核对','小灣 · 基本核對','Basic review'))+'</span></div><small>'+notice+'</small>'+(offer?offerInsights(report,d):resumeInsights(report))+jobPortals(d)+forumLink('career',tr('去论坛聊选岗','到論壇聊選職','Discuss career choices'));
+ if(offer)bindTravel(report);
 }
 function editJob(){const d=activePractice();if(d.jobBusy)return;d[d.jobMode==='offer'?'jobOffer':'jobResume']=null;drawJobs(d);window.scrollTo(0,0)}
 function switchJobs(){
@@ -180,7 +181,7 @@ function offerInsights(r,d){
  const ai=r.advice;
  const insight=ai?'<section class="aiReview"><h3>'+esc(ai.verdict)+'</h3><p>'+esc(ai.tradeoff)+'</p><div class="askLine">'+esc(ai.question)+'</div><button id="aiPractice">'+tr('拿这句去演练','拿這句練習','Practise this question')+'</button><details><summary>'+tr('原文依据','原文依據','Evidence')+'</summary>'+ai.evidence.map((x,i)=>'<p>'+('AB'[i])+' · '+esc(x)+'</p>').join('')+'</details></section>':'';
  const refs=(r.refs||[]).map(x=>'<a rel="noreferrer" target="_blank" href="'+esc(x.url)+'">'+esc(x.title)+' ↗</a>').join('');
- return insight+choiceReason(r,d)+jobScenarios(r,d)+intro+'<h3 class="consider">'+tr('还有哪些差异？','還有哪些差異？','Beyond the numbers')+'</h3>'+rows.map(([k,title,q])=>{
+ return insight+choiceReason(r,d)+jobScenarios(r,d)+intro+jobComparison(r)+'<h3 class="consider">'+tr('还有哪些差异？','還有哪些差異？','Beyond the numbers')+'</h3>'+rows.map(([k,title,q])=>{
   const notes=r.items.map((item,i)=>{
    let v=item[k];
    if(k==='rate')v=item.rate?[item.currency+' '+item.rate+' / h · '+item.base+' × 12 ÷ ('+item.hours+' × 52)']:[tr('需要明确月薪和每周工时','需要月薪和每週工時','Need monthly salary and weekly hours')];
@@ -217,3 +218,63 @@ byId('jobResult').onclick=e=>{
   beginDrill({topic,job:true,excerpts:refs,sample:r.example},null,byId('scenarioAsk').textContent);
  }
 };
+
+// Commute time is a personal assumption. It never leaves the current pane.
+function jobComparison(report){
+ const t=tr,items=report.items,comparison=report.comparison;
+ const line=(title,value)=>'<div style="display:flex;flex-wrap:wrap;gap:5px 14px;justify-content:space-between"><span>'+esc(title)+'</span><strong>'+esc(value)+'</strong></div>';
+ const fmt=n=>Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+ const proof=items.map((item,i)=>{
+  const c=new Set(item.checks||[]),s=[];
+  if(c.has('currency'))s.push(t('币种混用或暂不支持，请分开核实。','幣別混用或未支援，請分開核實。','Mixed or unsupported currency. Check each component.'));
+  else if(c.has('salary_conflict'))s.push(t('存在多个月薪金额，请确认最新书面版本。','月薪數額不一，請確認最新書面版本。','Conflicting salaries. Confirm the current written terms.'));
+  else if(!item.base)s.push(t('请确认转正后税前固定月薪，排除提成和区间报价。','請確認轉正後稅前固定月薪，不計提成和範圍報價。','Confirm fixed gross monthly pay after probation, excluding variable pay.'));
+  if(!item.hours)s.push(t('请确认每周固定工时，不能用范围或上下班时间推算。','請確認每週固定工時，不能按範圍或上下班時間推算。','Confirm fixed weekly hours. Ranges and clock times are insufficient.'));
+  if(item.base&&item.hours&&!item.currency)s.push(t('未标明币种，暂不比较金额。','未標明幣別，暫不比較金額。','Currency missing. No ranking.'));
+  const locations=[['pay_lines',t('月薪','月薪','Pay')],['week_lines',t('周工时','週工時','Hours')]].map(([k,name])=>item[k]?.length?name+' L'+item[k].join(', L'):'').filter(Boolean);
+  return '<div style="margin:7px 0;line-height:1.55"><b>'+('AB'[i])+'</b>　'+esc(s.join(' ')||t('已找到固定月薪和周工时。','已找到固定月薪和週工時。','Fixed pay and weekly hours found.'))+
+  (locations.length?'<small style="display:block">'+esc(t('材料行号','資料行號','Source lines')+' · '+locations.join(' / '))+'</small>':'')+'</div>';
+ }).join('');
+ let html='<div class="deskCard" id="offerProof" style="padding:15px;margin:14px 0;overflow-wrap:anywhere"><h3>'+t('报价依据与待核条件','報價依據與待核條件','Terms to verify')+'</h3>'+proof;
+ if(!comparison){
+  if(items.length===2&&items.every(x=>x.currency)&&items[0].currency!==items[1].currency)
+   html+='<p>'+t('两份报价币种不同，仅比较时间。','兩份報價幣別不同，只比較時間。','Different currencies. Only working time is comparable.')+'</p>';
+  return html+'</div>';
+ }
+ const c=comparison,u=esc(c.currency)+' ',delta=Number(c.annual_delta);
+ const who=delta>0?'A':'B';
+ html+='<div style="border-top:1px solid #94a9af70;margin-top:12px;padding-top:12px"><h3>'+t('多花的时间值多少？','多花的時間值多少？','What does the extra time earn?')+'</h3>'+
+ line(t('按 12 个月折算的固定工资差','按 12 個月折算的固定薪金差','Annual fixed pay difference'),(delta?who+' +':'')+u+fmt(Math.abs(delta)))+
+ (c.extra_hour?line(t('多工作 1 小时换来的固定收入','多工作 1 小時換來的固定收入','Additional income per extra hour'),u+fmt(c.extra_hour)):'')+
+ '<small style="display:block;margin-top:6px">'+t('按 52 周估算，不含奖金、税费和休假调整。','按 52 週估算，不含花紅、稅費和休假調整。','52 weeks, before bonuses, tax or leave adjustments.')+'</small></div>'+
+ '<div id="payScenario" style="background:rgba(0,128,116,.065);padding:14px;border-radius:12px;margin-top:12px"><b>'+t('算上通勤，哪份更划算？','算上通勤，哪份更划算？','Include your commute')+'</b>'+
+ '<p style="margin:5px 0 10px;font-size:.92em">'+t('填写每周往返总小时数，只在当前页面试算。','填寫每週往返總小時，只在此頁試算。','Enter total weekly travel hours. This estimate stays on this page.')+'</p>'+
+ '<div style="display:flex;gap:10px;flex-wrap:wrap">'+items.map((x,i)=>'<label style="flex:1 1 88px;min-width:0;font-weight:600">'+('AB'[i])+' · '+t('小时 / 周','小時 / 週','h/week')+'<input aria-label="'+('AB'[i])+' '+t('每周通勤时间','每週通勤時間','weekly travel hours')+'" type="number" min="0" max="168" step="0.01" value="0" inputmode="decimal" style="border:1px solid #9bb2bb;border-radius:7px;padding:7px;font:inherit;width:100%;box-sizing:border-box" id="weeklyTravel'+i+'"></label>').join('')+'</div>'+
+ '<div id="travelResult" style="margin-top:11px" aria-live="polite"></div><small>'+t('月薪 × 12 ÷ [52 × (周工时 + 周通勤)]。仅供择业比较。','月薪 × 12 ÷ [52 × (週工時 + 週通勤)]。僅供擇業比較。','Monthly pay × 12 ÷ [52 × (work + travel hours)]. For comparing offers only.')+'</small></div>';
+ return html+'</div>';
+}
+function bindTravel(report){
+ const box=byId('travelResult');
+ if(!box||!report.comparison)return;
+ const fields=[byId('weeklyTravel0'),byId('weeklyTravel1')];
+ const update=()=>{
+  const times=fields.map((e,i)=>Number(report.items[i].hours)+e.valueAsNumber);
+  if(fields.some((e,i)=>!e.checkValidity()||!Number.isFinite(times[i])||times[i]>168)){
+   box.textContent=tr('请填写非负数，工作与通勤每周合计不能超过 168 小时。','請輸入非負數，工作與通勤每週合計不可超過 168 小時。','Enter nonnegative hours. Work plus travel cannot exceed 168 h/week.');return;
+  }
+  const curr=report.comparison.currency;
+  const base=report.items.map(v=>BigInt(Math.round(Number(v.base)*100)));
+  const total=times.map(h=>BigInt(Math.round(h*100)));
+  const cents=base.map((v,i)=>Number((v*1200n+26n*total[i])/(52n*total[i])));
+  const high=cents[0]>=cents[1]?0:1,low=1-high;
+  const aim=Number((base[high]*total[low]+total[high]-1n)/total[high])/100;
+  box.replaceChildren();
+  const vals=document.createElement('strong');
+  vals.textContent='A  '+curr+' '+(cents[0]/100).toFixed(2)+' / h　·　B  '+curr+' '+(cents[1]/100).toFixed(2)+' / h';
+  const hint=document.createElement('p');hint.style.margin='6px 0';
+  hint.textContent=cents[0]===cents[1]?tr('计入通勤后，两份报价每小时收入相同（精确到分）。','計入通勤後，兩份報價每小時收入相同（精確到分）。','Equal return per hour to the nearest cent.'):
+   tr('若 '+('AB'[low])+' 要追平 '+('AB'[high])+' 的每小时收入，固定月薪至少需 '+curr+' '+aim.toFixed(2)+'。','若 '+('AB'[low])+' 要追平 '+('AB'[high])+' 的每小時收入，固定月薪至少需 '+curr+' '+aim.toFixed(2)+'。',('AB'[low])+' needs at least '+curr+' '+aim.toFixed(2)+' per month to match '+('AB'[high])+' per hour.');
+  box.append(vals,hint);
+ };
+ fields.forEach(e=>e.addEventListener('input',update));update();
+}

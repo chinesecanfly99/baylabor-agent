@@ -10,14 +10,46 @@ from datetime import date, datetime, timezone
 from typing import Literal
 
 import httpx
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from pydantic import BaseModel, Field
 
 from . import llm_router
 from .coach_dialogue import LANG, read_material
 from .privacy_vault import EphemeralPrivacyVault
+from .signing_review import _redact, review
 
 router = APIRouter(prefix="/api/v3/worker/signing")
+
+
+@router.post("/review")
+async def review_draft(request: Request):
+    """Read two bounded texts without saving them or selecting an external provider."""
+    if request.headers.get("sec-fetch-site", "same-origin") not in ("same-origin", "none"):
+        raise HTTPException(403, "same_origin")
+    if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/json":
+        raise HTTPException(415, "json_required")
+    raw = bytearray()
+    async for chunk in request.stream():
+        if len(raw) + len(chunk) > 180000:
+            raise HTTPException(413, "too_large")
+        raw.extend(chunk)
+
+    def fields(pairs):
+        result = dict(pairs)
+        if len(result) != len(pairs):
+            raise ValueError("duplicate keys")
+        return result
+
+    try:
+        data = json.loads(raw.decode("utf-8"), object_pairs_hook=fields)
+        if (not isinstance(data, dict) or "after" not in data
+                or set(data) - {"after", "before", "kind", "region", "lang"}):
+            raise ValueError("invalid fields")
+        return await asyncio.to_thread(review, **data)
+    except (ValueError, TypeError, RecursionError):
+        raise HTTPException(422, "invalid_materials") from None
+
+
 # The issue must be anchored in the submitted text. No synthetic clause numbers.
 PATTERNS = {
     "mobility": r"调岗|調崗|調職|调职|调动|調動|调派|調派|外派|调任|工作地[点點].{0,28}(?:全国|全國|各地|指定|调整|調整|安排|变更|變更)|(?:調整|调整|变更|變更).{0,15}(?:岗位|崗位|工作地)|relocat|transfer (?:you|the employee)|any location",
@@ -64,18 +96,26 @@ def scan(source: str, region: str):
         for sentence in re.split(r"(?<=[。！？；;])|(?<=\.)\s+", row):
             if not sentence.strip():
                 continue
+            redacted = None
             for key, pat in PATTERNS.items():
                 match = re.search(pat, sentence, re.I)
                 if not match:
                     continue
+                # Mask whole clauses before excerpting, so a clipped phone or
+                # account label cannot leave a fragment outside the detector.
+                if redacted is None:
+                    redacted = _redact(sentence, vault)
+                match = re.search(pat, redacted, re.I)
+                if not match:
+                    continue
                 lo = max(0, match.start()-62)
                 hi = match.end()+100
-                part = sentence[lo:hi].strip()
+                part = redacted[lo:hi].strip()
                 priority = bool(RISK.search(part))
                 if key in hits and (hits[key]["priority"] or not priority):
                     continue
                 hits[key] = dict(topic=key, line=n, priority=priority,
-                                 quote=("…" if lo else "")+vault.sanitize_and_mask(part)+("…" if hi<len(sentence) else ""))
+                                 quote=("…" if lo else "")+part+("…" if hi<len(redacted) else ""))
     fields = {"pay": PAY, "place": re.compile(r"工作地|工作城市|工作地址|workplace|place of work|work location", re.I),
               "hours": re.compile(r"工时|工時|工作时间|工作時間|working hours|hours of work",re.I)}
     return dict(region=scope, region_inferred=region=="UNSET" and scope in ("HK","PRC"),
@@ -92,15 +132,19 @@ async def check(text: str = Form("", max_length=12000), region: Literal["PRC","H
         source, kind, clipped = await asyncio.to_thread(
             read_material, file.filename, await file.read(5*1024*1024+1), lang)
     else:
-        source, kind, clipped = text.strip(), "text", False
-        if len(source)<4:
+        source, kind, clipped = text, "text", False
+        if len(source.strip())<4:
             raise HTTPException(422, "unreadable")
-    preview = dict(**scan(source,region),kind=kind,partial=clipped)
+    detail = await asyncio.to_thread(review, source, region=region, lang=lang)
+    preview = dict(**scan(source,region),kind=kind,partial=clipped,follow_up=detail["follow_up"])
+    for item in detail["items"]:
+        if item["state"] in ("unclear", "conflict"):
+            preview["follow_up"].append({key: item[key] for key in ("topic","title","question","action")})
     if not use_live_llm or preview["region"]=="conflict":
         return preview
     vault = EphemeralPrivacyVault()
     # Limit disclosure to matched clauses, or a short excerpt if the rules found nothing.
-    clauses = [item["quote"] for item in preview["items"][:5]] or [vault.sanitize_and_mask(source[:500])]
+    clauses = [item["quote"] for item in preview["items"][:5]] or [_redact(source,vault)[:500]]
     async def finish():
         brief = await explain(clauses,lang,vault)
         return dict(preview,brief=brief,engine="live" if brief else "fallback")

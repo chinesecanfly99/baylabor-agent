@@ -131,3 +131,19 @@ body:has(#coachCall[open]){overflow:hidden}
 #coachCall #studio #micCoach:disabled{opacity:.55}
 @media(max-width:365px){#coachCall #studio .callButtons button{padding:10px;font-size:14px}}
 @media(max-height:565px){#coachCall #studio{padding-top:50px;padding-bottom:8px}#coachCall #studio #avatar{height:25dvh}#coachCall .speechStatus{margin:8px auto}}
+
+#practiceStarts,#practiceSafeguards{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:0}
+#practiceStarts[hidden],#practiceScope[hidden],#practiceFresh[hidden]{display:none}
+#practice #practiceStarts button,#practice #practiceFresh{font-size:13px;padding:8px 14px;min-height:42px}
+#practiceSafeguards{justify-content:space-between;margin:8px 0;color:var(--copy);font-size:13px}
+#practiceSafeguards label{display:flex;gap:7px;align-items:center;min-height:40px;cursor:pointer}
+#practiceSafeguards input{width:17px;height:17px;margin:0;flex:none;accent-color:var(--teal)}
+#practiceScope{margin:0 0 12px;color:var(--muted);font-size:13px;line-height:1.5}
+#practice .turnActions button{min-height:42px;min-width:42px;padding:8px 10px;font-size:13px;color:var(--teal)}
+#practice .turnActions details{flex:1 1 160px;min-width:0;max-width:100%}
+#practice .turnActions details[open]{flex-basis:100%;background:var(--control);border-radius:12px;padding:0 13px 9px;box-sizing:border-box}
+#practice .turnActions summary{padding:10px 0;min-height:22px}
+#practice .turnActions p,#practice .practiceReply{margin:0 0 6px;font-size:14px;line-height:1.65;overflow-wrap:anywhere}
+#practice .turnActions strong,#practice .practiceReply strong{color:var(--teal);margin-right:5px}
+#view-tools #coachFeed:has(details[open]){max-height:min(68dvh,560px)}
+@media(max-width:540px){#practice .turnActions details{flex-basis:100%}#practice #practiceStarts button{padding:8px 10px}#practiceSafeguards{gap:2px}}

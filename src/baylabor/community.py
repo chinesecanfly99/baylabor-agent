@@ -11,7 +11,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import operations as ops, accounts, moderation as mod, forum_backup
+from . import operations as ops, accounts, moderation as mod, forum_backup, forum_safety
 
 router = APIRouter()
 EDITORIAL_IDS = {f"{i:024x}" for i in range(1,10)}
@@ -187,7 +187,8 @@ def submit(req: Request, story: Story):
     text="\n".join([story.subject,story.situation,story.steps,story.outcome,story.material])
     if not any(c.isalnum() for c in story.situation):
         raise HTTPException(422,"incomplete")
-    injection=mod.check_privacy(text)
+    screening=forum_safety.review_post(story.model_dump())
+    injection=mod.check_privacy(text,screening)
     fp=mod.fingerprint(story)
 
     def validate(db):
@@ -201,7 +202,7 @@ def submit(req: Request, story: Story):
     with ops.ledger() as db:
         settings=validate(db)
     # No database lock during inference. Moderators can pause or mute during a call.
-    state,reason,method=mod.assess(story,injection,settings)
+    state,reason,method=mod.assess(story,injection,settings,screening)
     with ops.ledger(True) as db:
         if validate(db)!=settings or (method!="rules" and not mod.ready()):
             state,reason,method="pending","manual","rules"
@@ -506,10 +507,11 @@ def material(uid:str,req:Request,response:Response):
 def community_page(req:Request):
     def asset(name):
         return Path(__file__).with_name(name).read_text(encoding="utf-8")
+    safety=asset("forum_safety.js").replace("__FORUM_RULES__",forum_safety.browser_config())
     page=(asset("community.html")
           .replace("__PALETTE_CSS__",asset("palette.css"))
           .replace("__LIBRARY__",asset("library.js"))
-          .replace("__FORUM__",asset("discussion.js")+"\n"+asset("forum.js")))
+          .replace("__FORUM__",asset("discussion.js")+"\n"+safety+"\n"+asset("forum.js")))
     space=(accounts.account(req) or "guest")[:16]
     page=page.replace("<body>",'<body data-space="'+html_escape(space,quote=True)+'">',1)
     return HTMLResponse(page,headers={"Referrer-Policy":"no-referrer","Cache-Control":"no-store",

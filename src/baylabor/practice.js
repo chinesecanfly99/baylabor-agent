@@ -15,6 +15,25 @@ const voiceIcons={
 };
 const glyph=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" aria-hidden="true"><path d="'+voiceIcons[k]+'"/></svg>';
 const activePractice=()=>localDossiers[activeDossierId];
+const privatePractice=d=>!!d.practicePrivate||d.coachTurns.slice(d.drillFrom||0).some(turn=>turn.protected||turn.rulesOnly);
+function rehearsalIdeas(){
+ return [
+  [tr('面试经历','面試經歷','Interview'),tr('面试官想听我主导过的项目，我只参与过一部分，怎么回答？','面試官想聽我主導過的項目，我只參與過一部分，怎樣回答？','The interviewer asks about a project I led. I contributed only part of it. How should I answer?')],
+  [tr('谈薪','談薪','Pay range'),tr('HR 问我现薪和最低要求，怎么把话题带回岗位预算？','HR 問我現薪及最低要求，怎樣把話題帶回職位預算？','HR wants my current pay and minimum. How can I ask about the budget instead?')],
+  [tr('加班凭据','加班憑據','Overtime'),tr('加班记录和考勤对不上，应该先问什么？','加班記錄與考勤不一致，應先問甚麼？','The overtime and attendance records disagree. What should I ask first?')],
+  [tr('离职协议','離職協議','Exit terms'),tr('对方催我签离职协议，补偿和付款日还没写清楚，怎么回？','對方催我簽離職協議，補償及付款日期仍未寫清楚，怎樣回應？','I am asked to sign an exit agreement before the payment terms are clear. What can I say?')]
+ ];
+}
+function rehearseLine(line){
+ const d=activePractice(),input=byId('coachInput');
+ if(!line||d.coachBusy||d.reviewBusy||phone)return;
+ if(input.value.trim()&&input.value!==line){
+  notePractice(tr('输入框有草稿，请先处理草稿。','輸入框有草稿，請先處理草稿。','Finish your current draft first.'));
+  input.focus();return;
+ }
+ input.value=line;notePractice(tr('可以先改成自己的说法，再发送。','可先改成自己的說法，再傳送。','Edit it in your own words before sending.'));
+ continuePractice();
+}
 const inPractice=()=>!document.hidden&&!drawerShown()&&byId('view-tools').classList.contains('show')&&!byId('practice').hidden;
 const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
 let voiceOn=true,phone=null,voiceEpoch=0,player=null,audioSeq=0,playingLine=null,speechTimer=null;
@@ -60,10 +79,19 @@ function repaintVoice(){
  byId('removeMaterial').disabled=!!busy;
  byId('hrRole').disabled=byId('adviceRole').disabled=!!busy;
  byId('coachAssist').disabled=!!busy;
+ const locked=privatePractice(d),priorPrivate=d.coachTurns.slice(d.drillFrom||0).some(turn=>turn.protected||turn.rulesOnly);
+ byId('practicePrivate').checked=locked;
+ byId('practicePrivate').disabled=!!busy||!!phone||priorPrivate;
+ byId('practiceFresh').hidden=!count||!!d.drill;
+ byId('practiceFresh').disabled=!!busy||!!phone;
+ byId('practiceStarts').hidden=!!count||!!d.drill||!!phone||!!busy;
+ byId('practiceScope').hidden=!locked;
+ text('practiceScope',tr('文字和材料仍由本站处理。本段练习停用生成模型，语音识别设置另计。','文字及文件仍由本站處理。本段練習停用生成模型，語音辨識設定另計。','The site still processes text and files. This practice skips the generative model. Speech recognition has separate settings.'));
  const talk=d.practiceRole==='hr';
  byId('hrRole').setAttribute('aria-pressed',String(talk));
  byId('adviceRole').setAttribute('aria-pressed',String(!talk));
  byId('coachModeBadge').textContent=d.coachTurns.at(-1)?.mode==='verify'?tr('先核对资料','先核對資料','Check records'):
+  locked?tr('规则练习','規則練習','Rules only'):
   d.optIn&&hasProvider&&!d.drill?.sample&&!d.isSampleDemo?
   (phone?.last?.mode==='fallback'?tr('AI 未返回 · 基础演练','AI 未回覆 · 基礎演練','AI unavailable · guided'):tr('AI 辅助','AI 輔助','AI on')):tr('基础演练','基礎演練','Guided practice');
 }
@@ -177,6 +205,10 @@ function stageLabels(){
  text('coachSwitch',tr('谈判演练','談判演練','Rehearse'));
  text('adviceRole',tr('教我回应','教我回應','Coach me'));
  text('hrRole',tr('模拟 HR','模擬 HR','Play HR'));
+ text('practicePrivateLabel',tr('只用本站规则，停用生成模型','只用本站規則，停用生成模型','Use site rules only, skip the generative model'));
+ text('practiceFresh',tr('另开一段练习','另開一段練習','Start a new practice'));
+ byId('practiceStarts').setAttribute('aria-label',tr('选一个练习示例','選一個練習例子','Choose a practice example'));
+ byId('practiceStarts').innerHTML=rehearsalIdeas().map(([label],i)=>'<button type="button" data-example="'+i+'">'+esc(label)+'</button>').join('');
  text('voiceLabel',tr('声音','聲音','Voice'));
  text('rateLabel',tr('语速','語速','Speed'));
  updateRecognitionChoice();
@@ -250,20 +282,22 @@ function renderCoachFeed(d){
   const say=spoken?x.speech:hr?obj.question:obj.say;
   const more=hr?tr('参考回应','參考回應','Suggested reply'):tr('模拟追问','模擬追問','Possible HR response');
   return `<article class="coachTurn">
-   <div class="myLine">${file}${esc(x.user)}</div>${excerpt}
+   <div class="myLine">${file}${x.protected?tr('原话已隐藏','原話已隱藏','Original hidden')+' · ':''}${esc(x.user)}</div>${excerpt}
    <div class="bayLine"><small>${esc(tag)} · ${esc(modeName(x.mode))}</small>
    <p class="hr-q">${esc(say)}</p>
+   ${hr||spoken?'<p class="practiceReply"><strong>'+tr('参考回应','參考回應','Suggested reply')+'</strong> '+esc(obj.say)+'</p>':''}
    <div class="turnActions">
      <button data-voice-index="${i}" aria-label="${tr('播放','播放','Play')}">${glyph('play')}</button>
-     <button data-copy-index="${i}" aria-label="${tr('复制','複製','Copy')}">${glyph('copy')}</button>
+     <button type="button" data-copy-index="${i}">${glyph('copy')}${tr('复制回应','複製回應','Copy reply')}</button>
+     <button type="button" data-retry-index="${i}">${tr('改写重练','改寫再練','Edit & retry')}</button>
      <details><summary>${tr('表达与材料建议','表達與文件建議','Tips & evidence')}</summary>
-       ${spoken&&!hr?'<p>'+tr('可以这样说','可以這樣講','Try saying')+' · '+esc(obj.say)+'</p>':''}
-       <p>${esc(obj.tip)}</p><p>${tr('可准备','可準備','Bring')} · ${esc(obj.evidence)}</p>
-       <p>${more} · ${esc(hr?obj.say:obj.question)}</p>
+       <p>${esc(obj.tip)}</p><p><strong>${tr('可准备','可準備','Bring')}</strong> ${esc(obj.evidence)}</p>
+       ${obj.plan_b?'<p><strong>'+tr('备选行动','備選行動','Alternative')+'</strong> '+esc(obj.plan_b)+'</p>':''}
+       ${hr?'':'<p>'+more+' · '+esc(obj.question)+'</p>'}
      </details>
    </div></div></article>`;
  });
- if(d.pendingCoach)entries.push('<div class="myLine">'+esc([d.pendingCoach.file,d.pendingCoach.message].filter(Boolean).join(' · '))+'</div>');
+ if(d.pendingCoach)entries.push('<div class="myLine">'+tr('正在处理本轮内容…','正在處理本輪內容…','Processing this turn…')+'</div>');
  feed.innerHTML=entries.join('');feed.scrollTop=feed.scrollHeight;
  updateCoachHint(d);drawMaterial(d);renderReview(d);repaintVoice();
  const restore=byId('restoreLine');
@@ -279,7 +313,7 @@ function restoreCoachLine(){
  input.value=next;d.failedLine=null;byId('restoreLine').hidden=true;input.focus();
 }
 function practicePayload(d){
- return {dossier_id:d.dossier_id,role:d.practiceRole||'coach',use_live_llm:!!(hasProvider&&d.optIn&&!d.drill?.sample),ui_lang:currentLang,
+ return {dossier_id:d.dossier_id,role:d.practiceRole||'coach',use_live_llm:!!(hasProvider&&d.optIn&&!d.drill?.sample&&!privatePractice(d)),ui_lang:currentLang,
  drill:d.drill?.payload||null,
  history:d.coachTurns.slice(d.drillFrom||0).slice(-12).map(t=>({user:t.user.slice(0,800),coach:t.speech.slice(0,450),material:(t.preview||'').slice(0,480)}))};
 }
@@ -315,7 +349,7 @@ async function sendCoachTurn(transcript){
   const data=await workerResult('coach/turn',{method:'POST',body:form},file?35000:22000);
   if(!data.speech)throw Error();
   if(!sameRun(d,run))return;
-  item={...data,user:message,fileName:file?.name||'',role:request.role};
+  item={...data,user:data.protected?(data.context||''):message,fileName:data.protected?'':file?.name||'',role:request.role,rulesOnly:privatePractice(d)};
   d.coachTurns.push(item);d.review=null;
   if(file)d.coachFile=null;
  }catch(error){
@@ -360,7 +394,7 @@ function renderReview(d){
   <button onclick="copyReview()">${tr('复制复盘','複製重溫','Copy review')}</button>
   <button onclick="exportReview()">${tr('下载谈判准备表','下載談判準備表','Download prep sheet')}</button>
   <button onclick="continuePractice()">${tr('再练一句','再練一句','Practice again')}</button>
-  ${hasProvider&&r.mode!=='live'&&r.mode!=='verify'&&!d.isSampleDemo&&!d.drill?.sample?'<button onclick="aiReview()">'+tr('AI 深入复盘','AI 深入重溫','AI review')+'</button>':''}</div>`;
+  ${hasProvider&&!privatePractice(d)&&!r.protected&&r.mode!=='live'&&r.mode!=='verify'&&!d.isSampleDemo&&!d.drill?.sample?'<button onclick="aiReview()">'+tr('AI 深入复盘','AI 深入重溫','AI review')+'</button>':''}</div>`;
  if(d.drill&&r.mode!=='verify')out.insertAdjacentHTML('beforeend',drillRecap(d,r));
 }
 function exportReview(){
@@ -410,6 +444,20 @@ function initStudio(){
  byId('offerTitle').closest('section').hidden=true;
  synth?.addEventListener?.('voiceschanged',populateVoices);
  initMicControls();
+ byId('practiceStarts').onclick=e=>{
+  const b=e.target.closest('button[data-example]');
+  if(b)rehearseLine(rehearsalIdeas()[+b.dataset.example]?.[1]);
+ };
+ byId('practicePrivate').onchange=e=>{
+  const d=activePractice();d.practicePrivate=e.target.checked;renderReview(d);repaintVoice();
+ };
+ byId('practiceFresh').onclick=()=>{
+  const d=activePractice();if(d.coachBusy||d.reviewBusy||phone||d.drill)return;
+  stopCall();d.drillFrom=d.coachTurns.length;d.review=null;d.practiceRun=(d.practiceRun||0)+1;
+  renderCoachFeed(d);
+  notePractice(tr('新练习不会带入前面的对话。','新練習不會帶入之前的對話。','The new practice will exclude earlier turns.'));
+  byId('coachInput').focus();
+ };
  byId('restoreLine').onclick=restoreCoachLine;
  byId('coachFile').onchange=e=>{const file=e.target.files[0];e.target.value='';if(file)setMaterial(file)};
  byId('coachInput').onkeydown=e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&!e.isComposing){e.preventDefault();sendCoachTurn()}};
@@ -424,7 +472,8 @@ function initStudio(){
   const b=e.target.closest('button');if(!b)return;
   const d=activePractice();
   if(b.hasAttribute('data-voice-index'))speakReply(d.coachTurns[+b.dataset.voiceIndex],true);
-  if(b.hasAttribute('data-copy-index'))copyPlainText(d.coachTurns[+b.dataset.copyIndex].speech);
+  if(b.hasAttribute('data-copy-index'))copyPlainText(d.coachTurns[+b.dataset.copyIndex].content.say);
+  if(b.hasAttribute('data-retry-index'))rehearseLine(d.coachTurns[+b.dataset.retryIndex].content.say);
  };
  document.addEventListener('click',e=>{if(!e.target.closest('#voicePrefs'))byId('voicePrefs').open=false});
  document.addEventListener('visibilitychange',()=>{
