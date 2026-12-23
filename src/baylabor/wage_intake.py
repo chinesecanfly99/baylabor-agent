@@ -139,6 +139,26 @@ def _receipt(note, text, paid, previous):
         note.pending, note.candidate = "receipt", ""
 
 
+def _explicit_pay_place(text, region, city):
+    """For a single calculation only, require a direct statement of location."""
+    if not city and region != "HK":
+        return False
+    if re.search(
+        r"跨[境区區]|派[驻駐遣]|外派|出差|[远遠]程|[两兩]地|[异異]地|境外|澳[门門]|[台臺][湾灣]|"
+        r"不在|并非|並非|不是|[曾原]在|以前|上次|假[设設]|如果|\b(?:not|formerly|remote|seconded|if)\b",
+        text, re.I,
+    ):
+        return False
+    place = re.escape(city) + "市?" if city else "香港"
+    english = kb.CITIES[city] if city else "hong ?kong"
+    return bool(re.search(
+        rf"(?:我(?:目前|现在|現在)?在|(?:工作地[点點]?|上班地[点點]?)(?:是|在|[为為]|[:：])?)"
+        rf"\s*{place}(?=工作|上班|任[职職]|[，。、,\s；;]|$)|"
+        rf"\bi (?:work|am based) in {english}\b",
+        text.translate(kb.TRAD), re.I,
+    ))
+
+
 def intake(req, text, ctx):
     hr_update = (
         ctx.wage_note
@@ -152,7 +172,7 @@ def intake(req, text, ctx):
         and not re.search(r"合同|合約|offer|contract", text, re.IGNORECASE)
     )
     if (
-        req.jurisdiction not in ("PRC", "HK")
+        req.jurisdiction not in ("PRC", "HK", "UNSET")
         or req.file_text
         or (ctx.docs and not hr_update)
         or req.use_sample
@@ -167,9 +187,15 @@ def intake(req, text, ctx):
         )
     ):
         return
-    region, city = req.jurisdiction, req.city or ""
-    if kb.places(text, region, city) != (region, city) or (
-        city and city not in kb.CITIES
+    selected = req.jurisdiction, req.city or ""
+    region, city = kb.places(text, *selected)
+    if region not in ("PRC", "HK") or (req.city and req.city != city):
+        return
+    one_off = (region, city) != selected
+    if one_off and (
+        ctx.wage_note or ctx.region not in ("", "UNSET", region)
+        or not _explicit_pay_place(text, region, city)
+        or not re.search(r"差[额額]|pay gap", text, re.I)
     ):
         return
     old = ctx.wage_note
@@ -321,6 +347,11 @@ def intake(req, text, ctx):
         note.same = False
     elif _SAME.search(text):
         note.same = True
+    if one_off and (
+        note.requested != "review" or note.pending
+        or not all((note.year, note.month, note.due, note.paid, note.same))
+    ):
+        return
     if hr_update and not (note.pending or edited or duplicate):
         return
     if note.pending:
