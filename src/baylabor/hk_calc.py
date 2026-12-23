@@ -9,7 +9,7 @@
    - Aggregate HKD 390,000 ceiling: any excess over HKD 390,000 is deducted from the
      POST-transition portion FIRST (exact Labour Department statutory rule!).
 2. Continuous Contract '468' Rule (Effective 18 Jan 2026 — Cap. 57 First Schedule):
-   - On/after 2026-01-18: >=4 weeks AND (>=17 hrs every week OR >=68 aggregate hrs in any 4-week window).
+   - On/after 2026-01-18: test each week. A short week can use only the preceding three weeks.
    - Before 2026-01-18: legacy '418' rule (>=18 hrs every week for 4 consecutive weeks).
 3. Statutory Minimum Wage (Cap. 608):
    - Effective 2025-05-01: HKD 42.1/hr (record cap HKD 17,200/mo)
@@ -143,6 +143,7 @@ def evaluate_continuous_contract(
 
     week_checks: list[dict[str, Any]] = []
     missing_questions: list[str] = []
+    missing_week_offsets: set[int] = set()
     has_fail = False
     has_unknown = False
 
@@ -159,8 +160,10 @@ def evaluate_continuous_contract(
             })
         elif idx >= 3:
             # Week has 3 immediately preceding weeks with the same employer -> rolling 68h rule applies!
-            rolling_sum = round(sum(full_series[idx - 3 : idx + 1]), 2)
-            if rolling_sum >= w4_min:
+            from decimal import Decimal
+            exact = sum(Decimal(str(v)) for v in full_series[idx - 3 : idx + 1])
+            rolling_sum = float(exact)
+            if exact >= Decimal(str(w4_min)):
                 week_checks.append({
                     "week_index": wk_no,
                     "hours": hrs,
@@ -185,17 +188,30 @@ def evaluate_continuous_contract(
                 "rolling_4w_sum": None,
             })
         else:
-            # Only "recent 4 weeks" given without knowing whether this is a new hire or what the prior 3 weeks were!
+            # Only contiguous leading weeks may be absent. Never request an
+            # already known week or use a later week to fill an earlier gap.
+            from decimal import Decimal
+            known = sum(Decimal(str(v)) for v in full_series[:idx+1])
+            if is_new_employment is False and known >= Decimal(str(w4_min)):
+                week_checks.append({"week_index": wk_no, "hours": hrs,
+                                    "result": "PASS_ROLLING_68H_LOWER_BOUND",
+                                    "rolling_4w_sum": None, "known_minimum": float(known)})
+                continue
             has_unknown = True
+            offsets = list(range(offset - 3, -eval_start))
+            missing_week_offsets.update(offsets)
             week_checks.append({
-                "week_index": wk_no,
-                "hours": hrs,
-                "result": "NEEDS_PRIOR_3W_HISTORY",
-                "rolling_4w_sum": None,
+                "week_index": wk_no, "hours": hrs, "result": "NEEDS_PRIOR_3W_HISTORY",
+                "rolling_4w_sum": None, "missing_week_offsets": offsets,
             })
-            missing_questions.append(
-                f"第 {wk_no} 周工时为 {hrs:g} 小时（低于 17 小时），请确认是否属新入职首三周，或补充该周紧接前三周在同一雇主处的工时（以核对滚动 68 小时门槛）。"
-            )
+
+    if missing_week_offsets:
+        count = len(missing_week_offsets)
+        reference = "现有最早记录" if eval_start else "最近四周"
+        employment = "您是否新入职，如此前已在岗，" if is_new_employment is None else ""
+        missing_questions.append(
+            f"{employment}紧接{reference}之前的{count}周，您在同一雇主处每周分别工作了多少小时？"
+        )
 
     if not reckonable_absences_included:
         has_unknown = True
@@ -214,7 +230,7 @@ def evaluate_continuous_contract(
         is_cont = None
         status = "needs_history_followup"
         reason = (
-            f"仅提供最近 4 周工时 {recent4}（合计 {total4}h），其中前 3 周存在低于 17 小时的周次且缺少此前 3 周历史（或未确认是否属新入职首四周及应计缺勤），"
+            f"仅提供最近 4 周工时 {recent4}（合计 {total4}h），其中前 3 周存在低于 17 小时的周次且缺少部分前序工时（或未确认是否属新入职首四周及应计缺勤），"
             "依劳工处「468」逐周规则须补充前序工时后方可下最终结论。"
         )
     else:
@@ -236,6 +252,7 @@ def evaluate_continuous_contract(
         "week_by_week": week_checks,
         "detail": reason,
         "benefit_eligibility_note": BENEFIT_SEPARATION_NOTE,
+        "missing_week_offsets": sorted(missing_week_offsets),
         "missing_history_questions": missing_questions,
         "statute_code": "cap57:sched1_468",
     }
@@ -267,10 +284,16 @@ def evaluate_smw(
 
     # Mode 1: Full statutory wage-period verification
     if total_hours_worked is not None and total_hours_worked > 0 and reckonable_wages_hkd is not None and non_working_pay_excluded:
-        avg_hr = round(reckonable_wages_hkd / total_hours_worked, 2)
-        compliant: bool | None = avg_hr >= rate
-        shortfall = round(max(0.0, rate - avg_hr), 2)
-        total_arrears = round(max(0.0, rate * total_hours_worked - reckonable_wages_hkd), 2)
+        # Only round display values. Assess compliance on the entire wage period.
+        from decimal import Decimal, ROUND_HALF_UP
+        hours = Decimal(str(total_hours_worked))
+        paid = Decimal(str(reckonable_wages_hkd))
+        minimum = Decimal(str(rate)) * hours
+        gap = max(Decimal("0"), minimum - paid)
+        avg_hr = float((paid / hours).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+        compliant: bool | None = paid >= minimum
+        shortfall = float(gap / hours)
+        total_arrears = float(gap.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
         return {
             "applicable_smw_hkd": rate,
             "effective_date": active["effective_date"],
@@ -286,7 +309,7 @@ def evaluate_smw(
             "missing_requirements": [],
             "detail": (
                 f"已按工资期总工时（{total_hours_worked:g}h）与剔除非工作时数款项后的可计工资（HKD {reckonable_wages_hkd:,.2f}）核定："
-                f"平均时薪 HKD {avg_hr:.2f} {'≥' if compliant else '<'} 法定最低工资 HKD {rate:.2f}。"
+                f"本期最低工资总额 HKD {minimum:,f}，按未舍入总额核对，{'达标' if compliant else '未达标'}。"
             ),
             "statute_code": "cap608:smw",
         }
@@ -341,6 +364,76 @@ def evaluate_smw(
             f"仅凭单一标称时薪/月薪不能作出 Cap.608 最终合规判定（当前生效标准 HKD {rate:.2f}/小时）。"
         ),
         "statute_code": "cap608:smw",
+    }
+
+
+def evaluate_smw_segments(
+    segments: list[tuple[date, float | None]],
+    reckonable_wages_hkd: float | None,
+    *,
+    non_working_pay_excluded: bool = False,
+) -> dict[str, Any]:
+    """Check a single wage period split into dated work segments (Cap. 608).
+
+    Each date identifies the hours worked under that day's rate. The caller
+    must split hours at every rate change. Never sum deficits across segments.
+    """
+    from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+
+    def number(raw: Any) -> Decimal:
+        try:
+            value = Decimal(str(raw))
+        except InvalidOperation as exc:
+            raise ValueError("invalid hours or wages") from exc
+        if not value.is_finite() or not 0 <= value <= 10_000_000:
+            raise ValueError("invalid hours or wages")
+        return value
+
+    if not segments:
+        raise ValueError("missing dated segments")
+    tiers = sorted(get_hk_params()["smw_schedule"], key=lambda t: t["effective_date"])
+    minimum = Decimal(0)
+    hours_total = Decimal(0)
+    missing: list[str] = []
+    lines = []
+    for day, raw_hours in segments:
+        if type(day) is not date:
+            raise ValueError("expected a work date")
+        tier = next((t for t in reversed(tiers) if t["effective_date"] <= day.isoformat()), None)
+        if not tier:
+            raise ValueError("rate unavailable for work date")
+        rate = number(tier["hourly_rate_hkd"])
+        hours = number(raw_hours) if raw_hours is not None else None
+        amount = None
+        if hours is None:
+            missing.append(f"请补充 {day.isoformat()} 所属分段的工作时数。")
+        else:
+            hours_total += hours
+            amount = rate * hours
+            minimum += amount
+        lines.append({"work_date": day.isoformat(), "effective_date": tier["effective_date"],
+                      "hours": hours, "rate_hkd": rate, "minimum_hkd": amount})
+    if not missing and hours_total == 0:
+        missing.append("请核实该工资期的工作时数。")
+    total = None if missing else minimum
+    paid = None if reckonable_wages_hkd is None else number(reckonable_wages_hkd)
+    if paid is None:
+        missing.append("请补充该工资期内的可计工资总额。")
+    if not non_working_pay_excluded:
+        missing.append("请确认是否已剔除非工作时间款项。")
+    gap = None
+    if not missing and paid is not None:
+        gap = max(Decimal(0), minimum - paid)
+    return {
+        "statute_code": "cap608:smw",
+        "segments": lines,
+        "minimum_hkd": total,
+        "missing_requirements": missing,
+        "compliant": None if gap is None else gap == 0,
+        "estimated_period_shortfall_hkd": (
+            None if gap is None else gap.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        ),
+        "source_url": "https://www.labour.gov.hk/eng/erb/smw_cal/smw_cal.html",
     }
 
 

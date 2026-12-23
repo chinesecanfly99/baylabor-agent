@@ -4,11 +4,61 @@ Nothing here promotes extracted text into a payroll input or authorises a write.
 The caller has finished all MCP calls and localisation before attaching this.
 """
 
+import re
 from collections import Counter
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 
 from . import policy_review
-from .pay_mentions import pay_mentions, pay_period
+from .case_evidence import COMPARABLE
+from .case_evidence import locate as _locate
+
+_ROW_MONTH = re.compile(
+    r"^[ \t　]*(?P<month>[2２][0０]\d{2}年\d{1,2}月)[ \t　]*"
+    r"(?=[应應实實][发發])"
+)
+_MONTH_PREFIX = "工资月份："
+_ROW_SEPARATORS = " \t　,，;；|｜"
+
+
+def _pay_row(item, region):
+    """Accept a bare year/month only on a complete, single-line payroll row."""
+    text = item.excerpt
+    header = _ROW_MONTH.match(text)
+    if not header or len(text.splitlines()) != 1:
+        return False
+    cursor = header.end()
+    found = False
+    for observation, source, _ in _locate([item], region):
+        if observation.label not in {"应发", "实发"}:
+            return False
+        between = text[cursor : source["start"]].strip(_ROW_SEPARATORS)
+        if between and (not found or between != header["month"]):
+            return False
+        cursor = source["end"]
+        found = True
+    # Free text such as a print date, memo or later transaction disqualifies
+    # the inference. An explicit reversal stays subject to the usual veto.
+    return found and text[cursor:].strip() in {"", "已冲销", "已沖銷"}
+
+
+def locate(evidence, region):
+    """Preserve the original source coordinates and cross-file conflict checks."""
+    prepared = []
+    prefixed = set()
+    for index, item in enumerate(evidence, 1):
+        if _pay_row(item, region):
+            prefixed.add(index)
+            item = SimpleNamespace(name=item.name, excerpt=_MONTH_PREFIX + item.excerpt)
+        prepared.append(item)
+    for observation, source, reason in _locate(prepared, region):
+        if source["file"] in prefixed:
+            source["start"] -= len(_MONTH_PREFIX)
+            source["end"] -= len(_MONTH_PREFIX)
+            source["period_quote"] = source["period_quote"].removeprefix(
+                _MONTH_PREFIX
+            ).lstrip(" \t　")
+        yield observation, source, reason
 
 LIMIT = 120
 FIELDS = {
@@ -35,6 +85,23 @@ STATUSES = {
     "same": ("数字相符，口径待核", "數字相符，口徑待核", "Figures match, check basis"),
     "different": ("与手填金额不同", "與輸入金額不同", "Differs from worksheet"),
     "no_currency": ("原文未列币种", "原文未列幣別", "Currency not specified"),
+}
+REASONS = {
+    "mixed_currency": (
+        "同月出现多种币种，请分开核对",
+        "同月出現多種幣別，請分開核對",
+        "Multiple currencies in this pay month. Review separately.",
+    ),
+    "ambiguous_amount": (
+        "金额归属不清，请核对分项及笔数",
+        "金額歸屬不清，請核對分項及筆數",
+        "Check which amounts belong to each field or payment.",
+    ),
+    "unconfirmed": (
+        "请核实款项状态及是否为当月金额",
+        "請核實款項狀態及是否為當月金額",
+        "Verify payment status and whether this is a monthly figure.",
+    ),
 }
 ACTIONS = {
     "evidence": (
@@ -76,46 +143,47 @@ ACTIONS = {
 
 
 def trace(p):
+    """Return review entries and counts. Offsets slice the supplied extract
+    as excerpt[start:end]. The first line and the first file are numbered 1.
+    """
     language = ("zh-CN", "zh-HK", "en").index(p.lang)
     currency = "HKD" if p.region == "HK" else "CNY"
     wages = {w.period: w for w in p.wages}
     entries = []
     counts = Counter()
-    for i, item in enumerate(p.evidence, 1):
-        period, basis = pay_period(item)
-        explicit = basis == "原文工资月"
-        for obs in pay_mentions(item.excerpt, p.region):
-            row = wages.get(period)
-            value = None
-            if obs.currency != currency:
-                state = "other_currency"
-            elif obs.label not in {"实发", "应发", "到账"}:
-                state = "terms"
-            elif not explicit:
-                state = "unclear"
-            elif not obs.explicit_currency:
-                state = "no_currency"
-            elif row is None:
-                state = "no_row"
-            else:
-                value = row.due if obs.label == "应发" else row.paid
-                state = "same" if value == obs.value else "different"
-            counts[state] += 1
-            if len(entries) < LIMIT:
-                entries.append(
-                    {
-                        "file": i,
-                        "line": obs.line,
-                        "name": item.name,
-                        "quote": obs.quote,
-                        "field": FIELDS[obs.label][language],
-                        "period": period if explicit else "",
-                        "currency": obs.currency if obs.explicit_currency else "",
-                        "worksheet": f"{value:,.2f}" if value is not None else "",
-                        "status": state,
-                        "label": STATUSES[state][language],
-                    }
-                )
+    for obs, source, reason in locate(p.evidence, p.region):
+        row = wages.get(source["period"])
+        value = None
+        if obs.currency != currency:
+            state = "other_currency"
+        elif obs.label not in COMPARABLE:
+            state = "terms"
+        elif not source["period"]:
+            state = "unclear"
+        elif not obs.explicit_currency:
+            state = "no_currency"
+        elif reason:
+            state = "unclear"
+        elif row is None:
+            state = "no_row"
+        else:
+            value = row.due if obs.label == "应发" else row.paid
+            state = "same" if value == obs.value else "different"
+        if state != "unclear" or not source["period"]:
+            reason = ""
+        counts[state] += 1
+        if len(entries) < LIMIT:
+            entries.append(
+                {
+                    **source,
+                    "field": FIELDS[obs.label][language],
+                    "currency": obs.currency if obs.explicit_currency else "",
+                    "worksheet": f"{value:,.2f}" if value is not None else "",
+                    "status": state,
+                    "reason": reason,
+                    "label": REASONS.get(reason, STATUSES[state])[language],
+                }
+            )
     return entries, counts
 
 
@@ -143,6 +211,7 @@ def attach(p, result):
         or counts["no_row"]
         or counts["different"]
         or excerpts < len(p.evidence)
+        or (excerpts and p.wages and not total)
         or total > LIMIT
     ):
         action = "evidence"
@@ -201,9 +270,11 @@ def attach(p, result):
             "文件及行號|檔案|工資月|項目|原文摘錄|幣別|輸入金額|待核狀態",
             "File and line|File name|Pay month|Field|Original extract|Currency|Worksheet input|Review status",
         ).split("|")
+        headers.append(tr("工资月出处", "工資月出處", "Pay month source"))
         rows = [headers]
         for e in entries:
             pos = f"#{e['file']} L{e['line']}"
+            ref = f"L{e['period_line']} {e['period_quote']}" if e["period"] else ""
             rows.append(
                 [
                     pos,
@@ -214,6 +285,7 @@ def attach(p, result):
                     e["currency"],
                     e["worksheet"],
                     e["label"],
+                    ref,
                 ]
             )
             lines.append(

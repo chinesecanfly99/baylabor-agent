@@ -9,6 +9,7 @@ Design rules (BL-V3-01):
 """
 from __future__ import annotations
 
+import json
 import time
 from typing import Any
 
@@ -112,11 +113,14 @@ def run_worker_negotiation_coach(
             "HARD RULES: NEVER invent a fixed percentage walkaway floor, NEVER guess employer psychology, NEVER guarantee win rates, "
             "and NEVER coach fabricating evidence. Base your question directly on the employee's last reply and missing evidence."
         )
-        ctx_summary = (
-            f"jurisdiction={juris}, status={dep.get('overall_status', 'unknown')}, "
-            f"unknown_facts={unknowns[:3]}, history_turns={len(history)}"
-        )
-        usr_p = f"<context>{ctx_summary}</context>\n" + vault.wrap_untrusted(masked_reply[:1200])
+        context = vault.sanitize_payload({
+            "jurisdiction": juris, "status": dep.get("overall_status", "unknown"),
+            "unknown_facts": unknowns[:3], "history_turns": len(history), "reply": masked_reply,
+        })
+        masked_reply = context.pop("reply")
+        pii_cnt = sum(vault.counters.values())
+        usr_p = vault.wrap_untrusted(json.dumps(context, ensure_ascii=False), "case_context")
+        usr_p += "\n" + vault.wrap_untrusted(masked_reply[:1200])
         cand_obj, mode = call_chat_json(sys_p, usr_p, tier="flagship", timeout=15)
         if (mode == "live" and isinstance(cand_obj, dict)
                 and all(isinstance(cand_obj.get(k), str) and 0 < len(cand_obj[k]) < 600
@@ -126,7 +130,9 @@ def run_worker_negotiation_coach(
             check_txt = f"{cand_obj['hr_challenge']}\n{cand_obj['communication_draft']}"
             check_txt += " " + " ".join(cand_obj.get("phrasing_tips", []))
             _, gv = evaluate_guardrails(check_txt, vault=vault, allow_rewrite_budget=0)
-            if gv.passed and not vault.contains_raw_pii(check_txt) and not any(c.isdigit() or c in "%$¥￥<>" for c in check_txt):
+            if (gv.passed and not vault.contains_raw_pii(check_txt)
+                    and vault.sanitize_and_mask(check_txt) == check_txt
+                    and not any(c.isdigit() or c in "%$¥￥<>" for c in check_txt)):
                 live_payload = cand_obj
                 coach_mode = "live_llm_rehearsal"
 

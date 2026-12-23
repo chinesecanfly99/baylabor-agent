@@ -1,7 +1,7 @@
 """Personal model IDs shared by the static build and the live request allowlist.
 
-Keep this module dependency-free. Only list chat models with non-thinking JSON
-output, so a short rehearsal can use the same model as an extended report.
+Keep this module dependency-free. Model visibility does not imply account
+access or JSON support. Each selected model must pass the connection check.
 """
 
 # Verified 2026-12-18. The two official routes move with DeepSeek releases.
@@ -20,10 +20,24 @@ _HOSTED = (
     "kimi-k3.1-pro", "kimi-k3", "glm-5.2", "glm-5.1",
 )
 
+# Case-sensitive IDs from SCNet.AI's pay-as-you-go /models endpoint.
+_SCNET = (
+    "Qwen3.8-Flash", "Qwen3.8-Max", "Qwen3.7-Max", "Qwen3.7-Plus",
+    "DeepSeek-V4.1-Flash-1017", "DeepSeek-V4-Pro-0813",
+    "Kimi-K3.1-Pro", "Kimi-K3",
+    "GLM-5.4", "GLM-5.3-Flash", "GLM-5.3", "GLM-5.2", "GLM-5.1",
+)
+
 # Fixed destinations independent of operator configuration and user input.
 CATALOG = {
     "deepseek": ("https://api.deepseek.com", tuple(DEEPSEEK_VERSIONS)),
+    "scnet": ("https://api.scnet.ai/api/llm/v1", _SCNET),
     "qianwen": ("https://maas.qianwenaiapi.com/compatible-mode/v1", _QWEN + _HOSTED),
     "qwen": ("https://dashscope.aliyuncs.com/compatible-mode/v1",
              _QWEN + ("qwen-flash", "qwen-plus") + _HOSTED),
 }
+
+
+def is_subscription_key(key: str) -> bool:
+    """Token Plan and legacy Coding Plan keys cannot be used for API automation."""
+    return key.startswith(("sk-tp-", "sk-sp-"))

@@ -122,8 +122,8 @@
       "code": "Cap. 57 First Schedule (468 Rule, Effective 2026-01-18)",
       "title_zh": "《2025年僱傭（修訂）條例》連續性合約「468」新規",
       "title_en": "Employment (Amendment) Ordinance 2025 — Continuous Contract '468' Rule (Effective 18 Jan 2026)",
-      "summary_zh": "自2026年1月18日起，取代舊「418」規定：連續受僱於同一僱主4星期或以上，且每星期工時不少於17小時，或連續4星期累計工時達68小時或以上，即屬連續性合約。",
-      "summary_en": "Effective 18 January 2026, replacing '418': continuous employment for >=4 weeks meeting either >=17 hours/week OR >=68 aggregate hours over a 4-week rolling window qualifies as a continuous contract.",
+      "summary_zh": "自2026年1月18日起，連續受僱於同一僱主至少4星期，逐星期核對工時。新入職首3星期每星期均須至少17小時。其後某星期不足17小時，可合計該星期及緊接之前3星期的工時，達68小時即符合該星期的要求。不可將往後的工時倒補之前的星期。",
+      "summary_en": "From 18 January 2026, check each week of at least four weeks with the same employer. Each of the first three weeks of a new job must reach 17 hours. A later week below 17 hours qualifies if that week and the preceding three total at least 68 hours. Future hours do not count.",
       "effective_date": "2026-01-18",
       "source_url": "https://www.labour.gov.hk/eng/news/EAO2025.htm"
     },

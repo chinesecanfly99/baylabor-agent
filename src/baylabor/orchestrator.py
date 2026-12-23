@@ -705,17 +705,24 @@ def handle_rehearsal_turn(req: RehearsalTurnRequest) -> RehearsalTurnResponse:
     t0 = time.perf_counter()
     trace_id = f"reh-{uuid.uuid4().hex[:10]}"
     vault = EphemeralPrivacyVault()
-    masked_ctx = vault.sanitize_and_mask(req.case_context)
-    masked_msg = vault.sanitize_and_mask(req.user_message)
-    masked_hist = [{"role": h.get("role", "user"), "content": vault.sanitize_and_mask(h.get("content", ""))} for h in req.history]
+    # A label in one turn can identify an otherwise bare name in another.
+    # Never forward arbitrary client text as a model role.
+    masked = vault.sanitize_payload({
+        "context": req.case_context,
+        "message": req.user_message,
+        "history": [
+            {"role": "assistant" if h.get("role") == "assistant" else "user", "content": h.get("content", "")}
+            for h in req.history
+        ],
+    })
 
     res = run_adversarial_rehearsal_turn(
         role=req.role,
         jurisdiction=req.jurisdiction,
         lang=req.lang,
-        masked_context_xml=vault.wrap_untrusted(masked_ctx, "case_context"),
-        masked_user_msg_xml=vault.wrap_untrusted(masked_msg, "user_turn"),
-        history=masked_hist,
+        masked_context_xml=vault.wrap_untrusted(masked["context"], "case_context"),
+        masked_user_msg_xml=vault.wrap_untrusted(masked["message"], "user_turn"),
+        history=masked["history"],
         turn_index=req.turn_index,
     )
     checked_reply, g_verdict = evaluate_guardrails(res["challenge_reply"], vault=vault)

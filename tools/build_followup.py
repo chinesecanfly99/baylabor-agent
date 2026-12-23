@@ -18,6 +18,8 @@ def assemble(target: Path):
         "package-lock.json",
         "functions/follow.mjs",
         "functions/daily.mjs",
+        "functions/vault.mjs",
+        "lib/vault.mjs",
         "lib/jobs.mjs",
         "lib/brief.mjs",
     ):

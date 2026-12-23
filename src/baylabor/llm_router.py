@@ -19,6 +19,7 @@ from dotenv import load_dotenv
 
 import httpx
 from . import operations as ops, personal_ai
+from .model_catalog import is_subscription_key
 from .platform_settings import get_runtime_llm_credentials
 
 load_dotenv()
@@ -33,7 +34,7 @@ def resolve_llm_config(tier: str = "flagship") -> dict[str, str] | None:
         key = os.getenv("DEEPSEEK_API_KEY", "").strip()
         return {"provider": "deepseek", "base_url": personal_ai.CATALOG["deepseek"][0],
                 "model": "deepseek-flash" if tier == "fast" else "deepseek-v4-pro",
-                "api_key": key} if key else None
+                "api_key": key} if key and not is_subscription_key(key) else None
     if personal_ai.current.get() is not None:
         cfg = personal_ai.config()
         if cfg and agent_role.get()=="execution":
@@ -53,10 +54,27 @@ def resolve_llm_config(tier: str = "flagship") -> dict[str, str] | None:
 _transport = httpx.HTTPTransport(retries=0, trust_env=False, limits=httpx.Limits(
     max_connections=40, max_keepalive_connections=12, keepalive_expiry=45))
 
+# SCNet distinguishes model access, team spending limits and free quota from
+# an insufficient account balance. Do not expose provider response bodies.
+_SCNET_ERRORS = {
+    422: "model", 430: "model_access", 431: "forbidden", 432: "auth",
+    433: "team_limit", 434: "free_limit",
+}
+_SCNET_SWITCHABLE = ("Qwen3", "DeepSeek-V4")
+
+
+def _scnet_options(payload):
+    # SCNet exposes its own thinking switch for both of these hosted families.
+    # Do not forward DeepSeek's native thinking object or Kimi sampling flags.
+    if payload["model"].startswith(_SCNET_SWITCHABLE):
+        payload["enable_thinking"] = False
+    else:
+        payload.pop("temperature", None)
+
 
 def _personal_post(cfg, payload, timeout):
     custom = cfg.get("custom", False)
-    if not personal_ai.valid_selection(cfg["provider"], cfg["model"], custom):
+    if is_subscription_key(cfg["api_key"]) or not personal_ai.valid_selection(cfg["provider"], cfg["model"], custom):
         return None, "invalid"
     origin = personal_ai.CATALOG[cfg["provider"]][0]
     if cfg["base_url"] != origin:
@@ -73,6 +91,8 @@ def _personal_post(cfg, payload, timeout):
     elif cfg["provider"] == "deepseek":
         # Keep verification, voice and ordinary consultations fast even with analysis enabled.
         payload["thinking"] = {"type": "enabled" if payload.get("reasoning_effort") else "disabled"}
+    elif cfg["provider"] == "scnet":
+        _scnet_options(payload)
     else:
         payload["enable_thinking"] = False
         # Kimi K3 accepts only the provider default. Use defaults on hosted models.
@@ -85,6 +105,8 @@ def _personal_post(cfg, payload, timeout):
         response = _transport.handle_request(request)
         try:
             if response.status_code != 200:
+                if cfg["provider"] == "scnet" and response.status_code in _SCNET_ERRORS:
+                    return None, _SCNET_ERRORS[response.status_code]
                 return None, {401:"auth",403:"forbidden",402:"balance",404:"model",400:"model",
                               429:"limited"}.get(response.status_code,"unavailable")
             body=bytearray()
@@ -128,14 +150,17 @@ def verify_personal(cfg):
         return reason
     started, status, usage = time.monotonic(), "unavailable", {}
     try:
+        needs_room = cfg.get("custom") or (
+            cfg["provider"] == "scnet" and not cfg["model"].startswith(_SCNET_SWITCHABLE))
         raw,status = _personal_post(cfg,{"messages":[{"role":"user","content":
             'Return exactly the JSON object {"ready":true} and no other text.'}],
-            "max_tokens":512 if cfg.get("custom") else 48},6)
+            "max_tokens":512 if needs_room else 48},6)
         if raw is not None:
             status = "invalid_json"
             if isinstance(raw.get("usage"),dict):
                 usage=raw["usage"]
-            if json.loads(raw["choices"][0]["message"]["content"]) == {"ready": True}:
+            reply = _chat_object(raw)
+            if isinstance(reply, dict) and len(reply) == 1 and reply.get("ready") is True:
                 status="ok"
     except (KeyError,TypeError,IndexError,ValueError,RecursionError):
         status="invalid_json"
@@ -145,6 +170,16 @@ def verify_personal(cfg):
         except (OSError,sqlite3.Error):
             pass
     return status
+
+
+def _chat_object(raw):
+    """Parse only the final answer. Some hosted models wrap JSON in Markdown."""
+    content = str(raw["choices"][0]["message"]["content"]).strip()
+    if content.startswith("```") and content.endswith("```"):
+        content = content[3:-3].strip()
+        if content[:4].lower() == "json":
+            content = content[4:].strip()
+    return json.loads(content)
 
 
 def call_chat_json(system_prompt: str, user_payload: str, tier: str = "flagship", timeout: int = 20) -> tuple[dict[str, Any] | None, str]:
@@ -181,7 +216,10 @@ def call_chat_json(system_prompt: str, user_payload: str, tier: str = "flagship"
         official_planner = (ops.feature.get() == "worker_agent" and cfg["provider"] == "deepseek"
                             and cfg["base_url"] == personal_ai.CATALOG["deepseek"][0]
                             and personal_ai.valid_selection("deepseek", cfg["model"]))
-        if cfg.get("personal") or ops.feature.get() == "moderation" or official_planner:
+        official_scnet = (cfg["provider"] == "scnet" and cfg["base_url"] == personal_ai.CATALOG["scnet"][0])
+        if official_scnet:
+            cfg["custom"] = not personal_ai.valid_selection("scnet", cfg["model"])
+        if cfg.get("personal") or ops.feature.get() == "moderation" or official_planner or official_scnet:
             if ops.feature.get() == "moderation":
                 payload["max_tokens"] = 40
             if ops.feature.get()=="coach":
@@ -196,6 +234,10 @@ def call_chat_json(system_prompt: str, user_payload: str, tier: str = "flagship"
         else:
             if cfg["provider"] == "deepseek":
                 payload["thinking"] = {"type": "disabled"}
+            if cfg["provider"] == "scnet":
+                _scnet_options(payload)
+                if "json" not in system_prompt.lower():
+                    payload["messages"][0]["content"] += " Return a JSON object."
             if "dashscope" in cfg["base_url"]:
                 if not any(x in cfg["model"].lower() for x in ("thinking", "qwq")):
                     payload["enable_thinking"] = False
@@ -211,10 +253,7 @@ def call_chat_json(system_prompt: str, user_payload: str, tier: str = "flagship"
                 raw = json.loads(resp.read(256_000))
         if isinstance(raw.get("usage"), dict):
             usage = raw["usage"]
-        content = str(raw["choices"][0]["message"]["content"]).strip()
-        if content.startswith("```"):
-            content = content.strip("`").removeprefix("json").strip()
-        obj = json.loads(content)
+        obj = _chat_object(raw)
         if not isinstance(obj, dict):
             return None, result
         result = "ok"
@@ -223,7 +262,7 @@ def call_chat_json(system_prompt: str, user_payload: str, tier: str = "flagship"
         result = f"http_{exc.code}"
     except TimeoutError:
         result = "timeout"
-    except (ValueError, TypeError, IndexError, KeyError, AttributeError, OSError):
+    except (ValueError, TypeError, IndexError, KeyError, AttributeError, OSError, RecursionError):
         pass
     finally:
         try:

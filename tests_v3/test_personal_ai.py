@@ -207,6 +207,7 @@ def test_catalog_verification_and_inference(rig, provider, model):
     assert c.post(W+"coach/turn",headers=headers,data=req).json()["mode"] == "live"
     assert len(calls) == 2
     origins = {"deepseek":"https://api.deepseek.com",
+               "scnet":"https://api.scnet.ai/api/llm/v1",
                "qianwen":"https://maas.qianwenaiapi.com/compatible-mode/v1",
                "qwen":"https://dashscope.aliyuncs.com/compatible-mode/v1"}
     for _, url, body in calls:
@@ -215,6 +216,8 @@ def test_catalog_verification_and_inference(rig, provider, model):
         assert "json" in body["messages"][0]["content"].lower()
         if provider == "deepseek":
             assert body["thinking"] == {"type":"disabled"} and "enable_thinking" not in body
+        elif provider == "scnet" and model.startswith(("GLM-", "Kimi-")):
+            assert not set(body).intersection({"enable_thinking", "thinking", "temperature"})
         else:
             assert body["enable_thinking"] is False and "thinking" not in body
         if model.startswith("kimi-"):
@@ -253,7 +256,7 @@ def test_alias_and_snapshot_are_not_interchangeable(rig):
     assert not calls
 
 
-@pytest.mark.parametrize("provider", ["deepseek", "qianwen", "qwen"])
+@pytest.mark.parametrize("provider", ["deepseek", "scnet", "qianwen", "qwen"])
 def test_custom_model_is_verified_then_bound_to_provider(rig, provider):
     c, calls, _ = rig
     # Exercise the maximum field lengths together, including the namespace slash.

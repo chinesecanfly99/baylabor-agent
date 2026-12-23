@@ -73,6 +73,121 @@ class Speech(BaseModel):
     ticket: str = Field(max_length=64)
 
 
+def _local_ocr(raw, lang):
+    with Image.open(io.BytesIO(raw), formats=("PNG", "JPEG")) as src:
+        if src.width * src.height > 16_000_000:
+            raise ValueError("image size")
+        src.thumbnail((1900, 2400))
+        raster = ImageOps.exif_transpose(src).convert("L")
+        buf = io.BytesIO()
+        ImageOps.autocontrast(raster).save(buf, "PNG")
+    langs = {"zh-HK": "chi_tra+eng+chi_sim", "zh-CN": "chi_sim+eng+chi_tra",
+             "en": "eng+chi_sim+chi_tra"}[lang]
+    try:
+        proc = subprocess.run(["tesseract", "stdin", "stdout", "-l", langs, "--psm", "6"],
+                              input=buf.getvalue(), stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL, check=True, timeout=9,
+                              env={**os.environ, "OMP_THREAD_LIMIT": "1"})
+    except FileNotFoundError:
+        if os.name != "nt":
+            raise
+        # The command is constant. User content only travels through the binary pipe.
+        ps = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+        script = Path(__file__).with_name("windows_ocr.ps1").read_text(encoding="utf-8")
+        proc = subprocess.run([str(ps), "-NoProfile", "-NonInteractive", "-Command", script],
+                              input=buf.getvalue(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                              timeout=9, check=True, creationflags=subprocess.CREATE_NO_WINDOW,
+                              env={**os.environ, "BAY_OCR_LANGUAGE":lang})
+    result = proc.stdout.decode("utf-8", errors="replace")
+    result = re.sub(r"(?<=[\u3400-\u9fff]) +(?=[\u3400-\u9fff])", "", result)
+    return result
+
+
+def _check_scan_drawing(page, stream, name):
+    """Accept only a single visible, full-page image, without overlays or clipping."""
+    if ("/Annots" in page or page.rotation or list(page.cropbox) != list(page.mediabox)
+            or list(page.mediabox)[:2] != [0, 0] or stream is None):
+        raise ValueError("ambiguous scan geometry")
+    full = [float(page.mediabox.width), 0., 0., float(page.mediabox.height), 0., 0.]
+    if min(full[0], full[3]) <= 0:
+        raise ValueError("invalid page size")
+    # ContentStream is a dict and can be falsey even when it contains drawing ops.
+    # Check the active transform at Do, not a transform restored by an earlier Q.
+    stack = []
+    scaled = drawn = in_text = False
+    for args, op in stream.operations:
+        if op == b"BT" and not in_text:
+            in_text = True
+        elif op == b"ET" and in_text:
+            in_text = False
+        elif in_text:
+            if op not in (b"Tf", b"TL"):
+                raise ValueError("unsupported scan text")
+        elif op == b"q":
+            stack.append(scaled)
+        elif op == b"Q" and stack:
+            scaled = stack.pop()
+        elif op == b"cm":
+            matrix = list(map(float, args))
+            if matrix == [1., 0., 0., 1., 0., 0.]:
+                continue
+            if scaled or matrix != full:
+                raise ValueError("unsupported scan transform")
+            scaled = True
+        elif op == b"Do" and not drawn and scaled and list(args) == [name]:
+            drawn = True
+        else:
+            raise ValueError("unsupported scan layers")
+    if stack or in_text or not drawn:
+        raise ValueError("incomplete scan drawing")
+
+
+def _read_pdf_pages(reader, lang):
+    """Preflight image-only pages before local OCR. Never infer missing scan text."""
+    pages = []
+    scans = []
+    pixels = 0
+    for page in reader.pages:
+        text = page.extract_text() or ""
+        pages.append(text)
+        if text.strip():
+            continue
+        resources = page.get("/Resources")
+        objects = resources.get_object().get("/XObject") if resources is not None else None
+        stream = page.get_contents()
+        if objects is None:
+            if stream is not None and any(op in (b"Do", b"INLINE IMAGE") for _, op in stream.operations):
+                raise ValueError("unsupported embedded scan")
+            continue
+        objects = objects.get_object()
+        if len(objects) != 1 or len(scans) >= 4:
+            raise ValueError("complex scan needs review")
+        name, ref = next(iter(objects.items()))
+        obj = ref.get_object()
+        if obj.get("/Subtype") != "/Image" or any(
+            key in obj for key in ("/Mask", "/SMask", "/ImageMask", "/SMaskInData", "/OC", "/Alternates")
+        ):
+            raise ValueError("masked or layered scan")
+        w, h = int(obj["/Width"]), int(obj["/Height"])
+        pixels += w * h
+        if min(w, h) < 80 or w * h > 16_000_000 or pixels > 24_000_000:
+            raise ValueError("scan exceeds local limits")
+        _check_scan_drawing(page, stream, name)
+        scans.append((len(pages) - 1, page, w, h))
+
+    for index, page, w, h in scans:
+        with page.images[0].image as bitmap:
+            if bitmap.size != (w, h) or bitmap.mode not in ("L", "RGB"):
+                raise ValueError("unexpected scan bitmap")
+            memory = io.BytesIO()
+            bitmap.save(memory, "PNG")
+        text = _local_ocr(memory.getvalue(), lang)
+        if not text.strip():
+            raise ValueError("empty OCR")
+        pages[index] = text
+    return "\n".join(pages), bool(scans)
+
+
 def read_material(name, raw, lang):
     if not raw or len(raw) > _LIMIT:
         raise HTTPException(413 if raw else 422, "upload_size")
@@ -84,32 +199,7 @@ def read_material(name, raw, lang):
     try:
         image = ext in {".png", ".jpg", ".jpeg"}
         if image:
-            with Image.open(io.BytesIO(raw), formats=("PNG", "JPEG")) as src:
-                if src.width * src.height > 16_000_000:
-                    raise ValueError("image size")
-                src.thumbnail((1900, 2400))
-                raster = ImageOps.exif_transpose(src).convert("L")
-                buf = io.BytesIO()
-                ImageOps.autocontrast(raster).save(buf, "PNG")
-            langs = {"zh-HK": "chi_tra+eng+chi_sim", "zh-CN": "chi_sim+eng+chi_tra",
-                     "en": "eng+chi_sim+chi_tra"}[lang]
-            try:
-                proc = subprocess.run(["tesseract", "stdin", "stdout", "-l", langs, "--psm", "6"],
-                                      input=buf.getvalue(), stdout=subprocess.PIPE,
-                                      stderr=subprocess.DEVNULL, check=True, timeout=9,
-                                      env={**os.environ, "OMP_THREAD_LIMIT": "1"})
-            except FileNotFoundError:
-                if os.name != "nt":
-                    raise
-                # The command is constant. User content only travels through the binary pipe.
-                ps = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
-                script = Path(__file__).with_name("windows_ocr.ps1").read_text(encoding="utf-8")
-                proc = subprocess.run([str(ps), "-NoProfile", "-NonInteractive", "-Command", script],
-                                      input=buf.getvalue(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                                      timeout=9, check=True, creationflags=subprocess.CREATE_NO_WINDOW,
-                                      env={**os.environ, "BAY_OCR_LANGUAGE":lang})
-            result = proc.stdout.decode("utf-8", errors="replace")
-            result = re.sub(r"(?<=[\u3400-\u9fff]) +(?=[\u3400-\u9fff])", "", result)
+            result = _local_ocr(raw, lang)
         else:
             if ext == ".docx":
                 with zipfile.ZipFile(io.BytesIO(raw)) as z:
@@ -120,7 +210,7 @@ def read_material(name, raw, lang):
                 reader = PdfReader(io.BytesIO(raw))
                 if len(reader.pages) > 40:
                     raise ValueError("page limit")
-                result = "\n".join(page.extract_text() or "" for page in reader.pages)
+                result, image = _read_pdf_pages(reader, lang)
             else:
                 result = parse_uploaded_file_bytes("material" + ext, raw)
         result = "\n".join(" ".join(row.split()) for row in result.splitlines()).strip()

@@ -147,7 +147,7 @@ def main():
         def tab(key):
             p.click("#deskOther summary")
             target = '[data-desk="' + key + '"]'
-            assert p.locator(".deskTabs button").count() == 15
+            assert p.locator(".deskTabs button[data-desk]").count() == 15 and p.locator("#deskPayReview").count() == 1
             p.click(target)
             assert p.evaluate(
                 "document.querySelector('#taskDesk').scrollWidth<=document.querySelector('#taskDesk').clientWidth+2"
@@ -187,7 +187,7 @@ def main():
                 }"""), control
             p.click("#toolbox")
             p.get_by_role("heading",name="全部工具").wait_for()
-            assert p.locator(".deskTabs button").count()==15
+            assert p.locator(".deskTabs button[data-desk]").count()==15 and p.locator("#deskPayReview").count()==1
             p.click("#deskClose")
             screen("home")
             p.click("#bayDesk")
@@ -484,7 +484,7 @@ def main():
             screen("plan")
             p.click("#deskOther summary")
             assert p.locator(".deskTabs section").count() == 3
-            assert p.locator(".deskTabs button").count() == 15
+            assert p.locator(".deskTabs button[data-desk]").count() == 15 and p.locator("#deskPayReview").count() == 1
             assert not p.is_visible("#deskPlan")
             p.get_by_role("heading",name="全部工具").wait_for()
             p.locator("#deskProject").evaluate("b=>{if(b.getBoundingClientRect().bottom>innerHeight)throw Error('toolbox clipped')}")
@@ -572,7 +572,7 @@ def main():
             from zipfile import ZipFile
 
             p.click("#deskOther summary")
-            assert p.locator(".deskTabs button").count() == 15
+            assert p.locator(".deskTabs button[data-desk]").count() == 15 and p.locator("#deskPayReview").count() == 1
             p.get_by_role("heading", name="全部工具").wait_for()
             p.wait_for_timeout(250)
             screen("more")

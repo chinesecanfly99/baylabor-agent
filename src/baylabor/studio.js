@@ -268,6 +268,12 @@ const studio=(()=>{
   const topic=w.months?'pay':w.topics.includes('dismissal')||w.topics.includes('severance')?'exit':
     /offer|招聘/i.test(w.goal)?'offer':w.topics.includes('wages')?'pay':'contract';
   continuity.mount(tools,snapshot,seal,restore,topic);
+  if(onEdgeSite){
+   const backup=document.createElement('button');backup.type='button';backup.id='pjCloud';
+   backup.textContent=t('云端加密备份与恢复','Encrypted cloud backups');
+   backup.onclick=()=>{password.value='';window.workspaceCloud({snapshot,current,restore})};
+   byId('pjSave').parentElement.append(backup);
+  }
  }
  function correspondence(tools,w,review){
   const {s,t,select,button}=tools,area=byId('pjCorrespondence'),rows=review.correspondence;
@@ -866,5 +872,5 @@ const studio=(()=>{
   tools.refreshOutline=outline;
   decisions(tools,w);outline();show(tools,w,fields);checkpoint(tools,w,fields,recent);
  }
- return {draw,items,editor,fileGroups,segments,bindTabs,topResult,glyph};
+ return {draw,items,editor,fileGroups,segments,bindTabs,topResult,glyph,seal};
 })();

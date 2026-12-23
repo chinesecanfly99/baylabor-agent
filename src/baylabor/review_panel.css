@@ -1,0 +1,148 @@
+/* Scoped to the pay-review dialog. Respect the shared blue actions and jade checks. */
+#payReviewPanel{
+  --pr-line:var(--divider,#e5e9f0);--pr-ink:var(--navy,#112342);
+  --pr-blue:var(--action,#245bdc);--pr-green:var(--success,#08705c);
+  --pr-soft:var(--muted,#4e5c70);--pr-bg:var(--bg,#f6f8fc);
+  position:fixed;inset:0;margin:auto;padding:0;border:0;border-radius:24px;
+  width:min(1016px,96vw);height:min(850px,94dvh);max-width:100vw;max-height:100dvh;
+  box-shadow:0 28px 100px #10284a38;color:var(--ink,#1c293c);
+  background:var(--pr-bg);overflow:hidden;font:inherit;font-size:14px;line-height:1.5;
+  overflow-wrap:anywhere;text-align:start;isolation:isolate;
+}
+#payReviewPanel[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+#payReviewPanel::backdrop{background:rgba(15,35,66,.4);backdrop-filter:blur(5px)}
+body:has(#payReviewPanel[open]){overflow:hidden}
+#payReviewPanel *{box-sizing:border-box;min-width:0}
+#payReviewPanel .pr-head{background:var(--hero-bg,linear-gradient(130deg,#edf6ff,#fafcff));padding:15px 26px 0;border-bottom:1px solid var(--pr-line)}
+#payReviewPanel :is(h2,h3,p,ul,dl,dd,blockquote){margin:0}
+#payReviewPanel h2,#payReviewPanel h3,#payReviewPanel summary{color:var(--pr-ink);letter-spacing:-.015em;font-weight:700}
+#payReviewPanel h2{display:flex;align-items:center;gap:10px;font-size:21px}
+#payReviewPanel h3,#payReviewPanel summary{font-size:16px;line-height:1.45}
+#payReviewPanel .pr-icon{width:18px;height:18px;display:block;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#payReviewPanel h2 .pr-icon{width:32px;height:32px;padding:5px;background:var(--success-soft,#e2f6ef);color:var(--pr-green);border-radius:10px}
+#payReviewPanel .pr-between,#payReviewPanel .pr-tools,#payReviewPanel .pr-footer{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+#payReviewPanel .pr-btn{
+  border:1px solid transparent;box-shadow:none;margin:0;display:inline-flex;align-items:center;
+  justify-content:center;gap:6px;max-width:100%;min-height:40px;padding:8px 13px;line-height:1.35;
+  border-radius:12px;background:var(--control,#f3f5f9);color:var(--pr-ink);font-family:inherit;
+  font-size:14px;font-weight:600;cursor:pointer;white-space:normal;transition:background .15s;
+}
+#payReviewPanel .pr-btn:enabled:hover{background:var(--selected,#e6eeff);color:var(--link,#224fbd)}
+#payReviewPanel .pr-btn:disabled{opacity:.52;cursor:default}
+#payReviewPanel .pr-icon-only{width:42px;height:42px;padding:0;flex:none;background:transparent;border-radius:50%}
+#payReviewPanel .pr-icon-only span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#payReviewPanel .pr-head .pr-icon-only{background:#ffffffc9}
+#payReviewPanel nav{display:flex;gap:15px;margin-top:8px}
+#payReviewPanel .pr-tab{font-size:15px;border:0;position:relative;border-radius:10px 10px 0 0;padding:10px 8px 13px;color:var(--pr-soft);background:transparent}
+#payReviewPanel .pr-tab[aria-pressed="true"]{color:var(--pr-blue)}
+#payReviewPanel .pr-tab[aria-pressed="true"]::after{content:"";position:absolute;left:6px;right:6px;bottom:0;height:3px;background:currentColor;border-radius:8px 8px 0 0}
+#payReviewPanel .pr-body{padding:18px 25px 24px;overflow:auto;overscroll-behavior:contain;scroll-padding:16px;outline:none}
+#payReviewPanel .pr-tools{margin-bottom:14px;justify-content:flex-start;gap:7px}
+#payReviewPanel .pr-tools .pr-btn{background:#fff;border-color:var(--pr-line)}
+#payReviewPanel .pr-tools .pr-link,#payReviewPanel .pr-add{background:var(--tint,#f0f5ff);color:var(--link,#224fbd);border-color:#dae6ff}
+#payReviewPanel .pr-subtle{margin-left:auto;color:var(--pr-soft)}
+#payReviewPanel .pr-link{color:var(--link,#224fbd);background:transparent;padding:5px 8px}
+#payReviewPanel .pr-split{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(0,1fr);align-items:start;gap:16px}
+#payReviewPanel .pr-stack{display:grid;gap:14px}
+#payReviewPanel .pr-card{padding:18px 20px;border:1px solid var(--pr-line);box-shadow:0 2px 4px rgba(26,54,94,.025);border-radius:18px;background:white}
+#payReviewPanel .pr-help,#payReviewPanel .pr-list{color:var(--pr-soft);font-size:13px;line-height:1.6;margin-top:7px}
+#payReviewPanel .pr-list{padding-left:18px}
+#payReviewPanel .pr-list li+li{margin-top:9px}
+#payReviewPanel .pr-list li::marker{color:var(--pr-green)}
+#payReviewPanel .pr-callout{display:flex;align-items:flex-start;gap:9px;font-size:13px;background:#eaf6f3;color:#145f52;border-radius:14px;padding:13px 14px}
+#payReviewPanel .pr-callout svg{margin-top:1px}
+#payReviewPanel .pr-line,#payReviewPanel .pr-region,#payReviewPanel .pr-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:end}
+#payReviewPanel .pr-wage{grid-template-columns:minmax(0,1.28fr) 1fr 1fr 42px}
+#payReviewPanel .pr-event{grid-template-columns:1.2fr 1fr 1fr 1.1fr 42px}
+#payReviewPanel .pr-line,#payReviewPanel .pr-evidence{border-top:1px solid var(--pr-line);padding:13px 0;margin-top:12px}
+#payReviewPanel .pr-line+.pr-line{margin-top:0}
+#payReviewPanel .pr-more summary{cursor:pointer}
+#payReviewPanel .pr-add{margin-top:10px}
+#payReviewPanel .pr-line+.pr-add{margin-top:1px}
+#payReviewPanel .pr-field{display:grid;gap:6px;margin-top:12px;color:var(--copy,#374355);font-size:13px;font-weight:600}
+#payReviewPanel .pr-line .pr-field{margin:0}
+#payReviewPanel .pr-field :is(input,select,textarea){
+  box-sizing:border-box;padding:10px 9px;border-radius:10px;width:100%;max-width:100%;margin:0;
+  font:inherit;font-weight:400;line-height:1.35;font-size:15px;font-variant-numeric:tabular-nums;
+  color:var(--pr-ink);background:#fbfcff;border:1px solid #cfdaea;min-height:44px;
+}
+#payReviewPanel .pr-field input[type=month],#payReviewPanel .pr-field input[type=date]{-webkit-appearance:none;display:block}
+#payReviewPanel .pr-field textarea{resize:vertical;min-height:85px}
+#payReviewPanel .pr-field :is(input,textarea,select):focus{outline:2px solid var(--focus,#577ce1);outline-offset:1px;background:white}
+#payReviewPanel .pr-field [aria-invalid=true]{border-color:#be123c;background:#fff4f5}
+#payReviewPanel .pr-focus{border-radius:12px;background:#fff7ec;box-shadow:0 0 0 4px #fff7ec}
+#payReviewPanel .pr-remove{color:#7b5562;align-self:end}
+#payReviewPanel .pr-remove:enabled:hover{background:#fff1f2;color:#be123c}
+#payReviewPanel .pr-shares{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:9px}
+#payReviewPanel .pr-check{display:flex;gap:9px;align-items:center;cursor:pointer;min-height:39px;color:var(--copy,#374355);margin:0;font-size:14px}
+#payReviewPanel .pr-check input{flex:none;width:19px;height:19px;margin:0;accent-color:var(--pr-blue)}
+#payReviewPanel .pr-bottom{padding:12px 25px max(13px,env(safe-area-inset-bottom));background:white;border-top:1px solid var(--pr-line)}
+#payReviewPanel .pr-footer .pr-check{flex:1}
+#payReviewPanel .pr-main{margin-left:auto;min-width:150px;background:var(--pr-blue);box-shadow:var(--cta-shadow);color:white;padding:11px 18px;min-height:46px;font-size:15px}
+#payReviewPanel .pr-main:enabled:hover{color:white;background:var(--action-hover,#1846b6)}
+#payReviewPanel #prNote:not(:empty){padding:8px 10px;background:var(--success-soft,#e2f6ef);color:var(--pr-green);border-radius:9px;margin-bottom:8px}
+#payReviewPanel #prNote.pr-error:not(:empty){color:#9f1239;background:#fff1f2}
+#payReviewPanel .pr-totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0 16px}
+#payReviewPanel .pr-total{display:grid;align-content:center;gap:5px;background:white;border:1px solid var(--pr-line);color:var(--pr-soft);padding:14px 18px;border-radius:16px;font-weight:500;font-size:13px}
+#payReviewPanel .pr-total strong{color:var(--pr-ink);font-size:clamp(19px,2.2vw,26px);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+#payReviewPanel .pr-primary-value{background:linear-gradient(120deg,#174f68,#08735e);color:#e3f7f0;border-color:transparent}
+#payReviewPanel .pr-primary-value strong{color:white}
+#payReviewPanel .pr-month{margin-top:14px;padding:14px 15px 8px;border-radius:14px;border:1px solid var(--pr-line);border-left:4px solid #60a799;font-variant-numeric:tabular-nums}
+#payReviewPanel .pr-month.pr-short{border-left-color:#da8429}
+#payReviewPanel .pr-month.pr-over{border-left-color:#8572ce}
+#payReviewPanel .pr-bar{display:grid;align-items:center;grid-template-columns:minmax(55px,auto) minmax(0,1fr) minmax(89px,auto);gap:10px;margin-top:7px;color:var(--pr-soft);font-size:13px}
+#payReviewPanel .pr-bar i{display:block;background:#edf1f7;border-radius:8px;overflow:hidden;height:10px}
+#payReviewPanel .pr-bar b{display:block;min-height:100%;border-radius:inherit;background:#9cb3ed}
+#payReviewPanel .pr-bar b.pr-paid{background:#168c79}
+#payReviewPanel .pr-bar strong{text-align:right;color:var(--pr-ink)}
+#payReviewPanel .pr-badge,#payReviewPanel .pr-tag{padding:5px 9px;border-radius:8px;background:var(--success-soft,#e2f6ef);color:var(--pr-green);font-size:13px;font-weight:600}
+#payReviewPanel .pr-tag,#payReviewPanel .pr-short .pr-badge{color:#92400e;background:#fff3df}
+#payReviewPanel .pr-over .pr-badge{color:#64409c;background:#f1edff}
+#payReviewPanel .pr-warning{display:flex;justify-content:flex-start;color:#964e11;background:#fff7ed;margin-top:8px}
+#payReviewPanel .pr-files{padding:0;list-style:none}
+#payReviewPanel .pr-files li{display:flex;gap:6px;margin-top:10px;align-items:center}
+#payReviewPanel .pr-files svg{color:var(--pr-green)}
+#payReviewPanel dl>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;border-bottom:1px solid var(--pr-line);padding:10px 0}
+#payReviewPanel dd{font-weight:650;font-variant-numeric:tabular-nums}
+#payReviewPanel blockquote{margin:12px 0;background:#f3f7ff;border-left:3px solid #7196e6;padding:12px;white-space:pre-line}
+#payReviewPanel .pr-source{display:inline-block;margin-top:12px;color:var(--link,#224fbd)}
+@media(max-width:860px){
+  #payReviewPanel .pr-split{grid-template-columns:minmax(0,1fr)}
+  #payReviewPanel .pr-event{grid-template-columns:1.2fr 1fr 1fr 1fr 42px}
+}
+@media(max-width:625px){
+  #payReviewPanel{width:100vw;height:100dvh;max-height:100dvh;border-radius:0}
+  #payReviewPanel .pr-head{padding:max(10px,env(safe-area-inset-top)) 14px 0}
+  #payReviewPanel h2{font-size:19px}
+  #payReviewPanel nav{gap:4px;margin-top:3px}
+  #payReviewPanel .pr-tab{font-size:14px;flex:1;padding:9px 3px 12px}
+  #payReviewPanel .pr-body{padding:12px 12px 20px}
+  #payReviewPanel .pr-tools{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
+  #payReviewPanel .pr-tools .pr-btn{padding:8px 6px;min-height:42px;font-size:13px}
+  #payReviewPanel .pr-tools .pr-subtle{margin-left:0}
+  #payReviewPanel .pr-tools .pr-tag{text-align:center}
+  #payReviewPanel .pr-card{padding:15px 14px;border-radius:15px}
+  #payReviewPanel .pr-stack,#payReviewPanel .pr-split{gap:11px}
+  #payReviewPanel .pr-field :is(input,textarea,select){font-size:16px;padding:10px 8px}
+  #payReviewPanel .pr-region{grid-template-columns:minmax(0,1fr)}
+  #payReviewPanel .pr-region .pr-field+.pr-field{margin-top:0}
+  #payReviewPanel .pr-line{grid-template-columns:repeat(2,minmax(0,1fr));position:relative}
+  #payReviewPanel .pr-wage .pr-field:first-child{grid-column:1/-1;margin-right:48px}
+  #payReviewPanel .pr-wage .pr-remove{position:absolute;right:0;top:40px}
+  #payReviewPanel .pr-event .pr-remove{grid-column:1/-1;width:auto;height:38px;border-radius:9px;justify-self:end;padding:4px 6px}
+  #payReviewPanel .pr-event .pr-remove span{position:static;width:auto;height:auto;clip-path:none}
+  #payReviewPanel .pr-bottom{padding:9px 14px max(11px,env(safe-area-inset-bottom))}
+  #payReviewPanel .pr-footer{gap:6px}
+  #payReviewPanel .pr-footer .pr-check{flex-basis:100%;font-size:13px}
+  #payReviewPanel .pr-main{width:100%;min-height:45px}
+  #payReviewPanel .pr-totals{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  #payReviewPanel .pr-total{padding:12px}
+  #payReviewPanel .pr-primary-value{grid-column:1/-1}
+  #payReviewPanel .pr-primary-value strong{font-size:25px}
+  #payReviewPanel .pr-month{padding:12px 10px 7px}
+  #payReviewPanel .pr-bar{grid-template-columns:58px minmax(0,1fr) 86px;gap:6px;font-size:12px}
+}
+@media(max-width:360px){
+  #payReviewPanel .pr-pair{grid-template-columns:minmax(0,1fr)}
+  #payReviewPanel .pr-main{font-size:14px}
+}

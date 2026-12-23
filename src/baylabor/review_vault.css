@@ -1,0 +1,23 @@
+#reviewFiles{position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(520px,calc(100vw - 24px));max-width:100%;max-height:90vh;max-height:90dvh;overflow:auto;overscroll-behavior:contain;background:var(--paper,#fff);color:var(--ink,#142d45);border:1px solid var(--divider,#d3dfeb);border-radius:22px;padding:clamp(17px,4vw,28px);box-shadow:0 24px 92px #0b283338;line-height:1.55}
+#reviewFiles::backdrop{background:#031b3059}
+#reviewFiles *{box-sizing:border-box;min-width:0;overflow-wrap:anywhere}
+#reviewFiles [hidden]{display:none!important}
+#reviewFiles header,#reviewFiles .rvActions,#reviewFiles .rvSwitch{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+#reviewFiles header{justify-content:space-between;box-shadow:none;background:none;padding:0;position:static;border:0}
+#reviewFiles h2{font-size:1.16rem;letter-spacing:0;margin:0;flex:1}
+#reviewFiles p,#reviewFiles small{display:block;font-size:.89rem;margin:10px 0;color:var(--muted,#516378)}
+#reviewFiles button,#reviewFiles input,#reviewFiles select,#reviewFiles textarea{font:inherit;max-width:100%}
+#reviewFiles button{cursor:pointer;min-height:42px;border:1px solid var(--divider,#d7e0ea);border-radius:12px;background:var(--control,#edf5fb);color:inherit;padding:8px 13px;font-size:.9rem}
+#reviewFiles button:disabled{opacity:.55;cursor:wait}
+#reviewFiles button.rvGo,#reviewFiles button[aria-pressed=true]{background:#095b78;color:#fff;border-color:#095b78}
+#reviewFiles button.rvDanger{color:#b33425;background:#fff3ef}
+#reviewFiles label{display:block;font-size:.93rem;font-weight:600;margin:13px 0}
+#reviewFiles input,#reviewFiles textarea{display:block;width:100%;border:1px solid var(--divider,#c1d1dd);border-radius:12px;padding:10px;margin-top:6px;background:var(--control,#f7fafc);font-size:16px;font-weight:400;color:inherit}
+#reviewFiles textarea{resize:vertical}
+#reviewFiles .rvActions{margin:14px 0 0}
+#reviewFiles .rvSwitch button{flex:1}
+#reviewFiles .rvNote{color:var(--link,#115c77);font-size:.92rem}
+#reviewFiles .rvNote:empty{display:none}
+#reviewFiles .rvNote[data-error=true]{color:#af422c}
+#reviewFiles :focus-visible{outline:3px solid #338dbe;outline-offset:2px}
+#deskPayReview i svg{width:21px;height:21px}

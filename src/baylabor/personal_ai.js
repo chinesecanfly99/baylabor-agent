@@ -5,6 +5,7 @@ const personalAI=(()=>{
  const {models,versions}=__PERSONAL_MODELS__;
  const think=$('pkThink'),custom=$('pkCustom'),manual=()=>model.value==='__custom__';
  const help={qianwen:'https://platform.qianwenai.com/docs/api-reference/preparation/api-key',
+  scnet:'https://www.scnet.ai/ac/openapi/doc/2.0/zh/moduleapi/tutorial/apikeymgt.html',
   qwen:'https://help.aliyun.com/zh/model-studio/get-api-key',deepseek:'https://platform.deepseek.com/api_keys'};
  const opts={cache:'no-store',credentials:'same-origin',redirect:'error',referrerPolicy:'no-referrer'};
  const scope=()=>({'X-BayLabor-Space':spaceTag});
@@ -38,6 +39,7 @@ const personalAI=(()=>{
   text('pkId',manual()?'':id);
   text('pkRoute',manual()?tr('仅填模型 ID。需支持对话和 JSON 回复。','只填模型 ID。須支援對話和 JSON 回覆。','Enter only the model ID. Requires chat and JSON replies.'):
    direct?tr('跟随官方更新','跟隨官方更新','Tracks official releases'):
+   provider.value==='scnet'?tr('使用 SCNet.AI 通用按量密钥，模型权限以验证结果为准。','使用 SCNet.AI 通用按量密鑰，模型權限以驗證結果為準。','Use a SCNet.AI pay-as-you-go key. Testing confirms model access.'):
    provider.value==='qwen'?tr('使用百炼北京地域密钥','使用百煉北京地域密鑰','Bailian · Beijing key'):
    tr('使用千问 AI 平台密钥','使用千問 AI 平台密鑰','Qianwen platform key'));
   text('pkVersion',tr('版本说明 ↗','版本說明 ↗','Versions ↗'));
@@ -46,7 +48,7 @@ const personalAI=(()=>{
   erase();say('');think.checked=false;custom.value='';
   const groups=new Map();
   for(const id of models[provider.value]){
-   const family=id.startsWith('qwen')?'Qwen':id.startsWith('deepseek')?'DeepSeek':id.startsWith('kimi')?'Kimi':'GLM';
+   const family=/^qwen/i.test(id)?'Qwen':/^deepseek/i.test(id)?'DeepSeek':/^kimi/i.test(id)?'Kimi':'GLM';
    if(!groups.has(family)){
     const group=document.createElement('optgroup');group.label=family;groups.set(family,group);
    }
@@ -88,6 +90,7 @@ const personalAI=(()=>{
   if($('pkExecutor').options.length)$('pkExecutor').options[0].textContent=tr('沿用交互模型','沿用互動模型','Same as conversation');
   text('pkExecutorNote',tr('同一平台共用密钥。每步只请求对应模型，未授权的工具不会执行。','同平台共用密鑰。每步只請求對應模型，未授權的工具不會執行。','One provider and key. Each step calls only its assigned model. Tools still require permission.'));
   provider.querySelector('[value=qianwen]').textContent=tr('千问 AI','千問 AI','Qianwen');
+  provider.querySelector('[value=scnet]').textContent=tr('海光 SCNet.AI','海光 SCNet.AI','SCNet.AI');
   provider.querySelector('[value=qwen]').textContent=tr('阿里云百炼','阿里雲百煉','Bailian');
   modelDetails();
   text('pkThinkLabel',tr('复杂分析时开启思考','複雜分析時開啟思考','Reason through complex decisions'));
@@ -127,6 +130,9 @@ const personalAI=(()=>{
   if(['user_limit','site_limit','network_limit','limited','busy'].includes(code))return tr('已达到调用上限或请求过快，请稍后再试。','已達上限或請求過快，請稍後再試。','Call limit reached. Please try later.');
   if(['invalid','auth','forbidden','model','scope'].includes(code))return tr('未通过验证，请核对密钥来源、模型权限及浏览器 Cookie 设置。','驗證失敗，請核對密鑰來源、模型權限與 Cookie 設定。','Check the key, provider, model access and cookies.');
   if(code==='balance')return tr('模型账户额度不足。','模型帳戶額度不足。','Insufficient provider credit.');
+  if(code==='model_access')return tr('SCNet.AI 账号尚未获准调用所选模型。请换用已开通的模型。','SCNet.AI 帳戶尚未獲准呼叫所選模型。請改用已開通的模型。','Your SCNet.AI account lacks access to this model. Choose an authorized model.');
+  if(code==='team_limit')return tr('已达到 SCNet.AI 团队设置的消费上限。请联系团队管理员。','已達到 SCNet.AI 團隊設定的消費上限。請聯絡團隊管理員。','SCNet.AI team spending limit reached. Contact your team administrator.');
+  if(code==='free_limit')return tr('SCNet.AI 免费额度已用完或过期。请在控制台核对额度及付费设置。','SCNet.AI 免費額度已用完或過期。請在控制台核對額度及付費設定。','SCNet.AI free quota is depleted or expired. Check quota and billing settings in the console.');
   if(code==='disabled')return tr('服务已暂停 AI 调用。','服務已暫停 AI 呼叫。','AI calls are paused.');
   return tr('没有收到有效回复。请检查网络或更换模型后重试。','未收到有效回覆。請檢查網絡或更換模型。','No valid response. Check your connection or try another model.');
  }
@@ -137,6 +143,10 @@ const personalAI=(()=>{
   if(manual()&&(!/^[A-Za-z0-9][A-Za-z0-9._:-]*(?:\/[A-Za-z0-9][A-Za-z0-9._:-]*)?$/.test(choice)||choice.length>96||choice.includes('..')||/(^|\/)sk-/i.test(choice))){
    reveal(false);custom.focus();
    return say(tr('请填写有效的模型 ID，不要粘贴网址或密钥。','請填寫有效的模型 ID，請勿貼上網址或密鑰。','Enter a valid model ID, not a URL or key.'));
+  }
+  if(/^sk-(tp|sp)-/.test(field.value.trim())){
+   erase();field.focus();
+   return say(tr('套餐密钥无法在这里使用。请改用通用按量 API Key。','套餐密鑰無法在此使用。請改用通用按量 API Key。','Use a pay-as-you-go API key. Subscription keys are unsupported.'));
   }
   if(!/^sk-[A-Za-z0-9._~-]{15,220}$/.test(field.value.trim())){reveal(false);field.focus();return say(failure('invalid'))}
   if(!$('pkConsent').checked){reveal(false);$('pkConsent').focus();return say(tr('请先确认测试与费用说明。','請先確認測試與收費說明。','Confirm testing and billing first.'))}

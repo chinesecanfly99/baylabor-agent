@@ -87,7 +87,7 @@ from . import admin, accounts, personal_ai
 from .agent import run_agent
 from .action_desk import router as desk_router
 from .desk_jobs import router as jobs_router
-from . import deliverable_mcp, referral, service_api
+from . import deliverable_mcp, referral, review_api, service_api
 from .desk_research import router as research_router
 from .desk_mail import router as mail_router
 from .case_kit import build_kit
@@ -153,6 +153,7 @@ app.include_router(community_router)
 app.include_router(career_router)
 app.include_router(desk_router)
 app.include_router(service_api.router)
+app.include_router(review_api.router)
 app.include_router(referral.router)
 app.include_router(jobs_router)
 
@@ -237,7 +238,8 @@ from fastapi.exception_handlers import request_validation_exception_handler
 
 @app.exception_handler(RequestValidationError)
 async def private_validation_error(request: Request, exc: RequestValidationError):
-    if request.url.path.startswith(("/api/v3/worker/desk/", "/api/v2/mcp/", "/api/v3/worker/consult")):
+    if request.url.path.startswith(("/api/v3/worker/desk/", "/api/v3/worker/review/",
+                                    "/api/v2/mcp/", "/api/v3/worker/consult")):
         return JSONResponse(status_code=422, content={"detail":"invalid_input"})
     return await request_validation_exception_handler(request, exc)
 

@@ -21,19 +21,20 @@ from datetime import datetime, timezone
 from threading import Lock
 from typing import Any
 
+from .model_catalog import CATALOG, is_subscription_key
 from .privacy_vault import EphemeralPrivacyVault
 
 
 PROVIDER_PRESETS: dict[str, dict[str, str]] = {
     "scnet": {
-        "label": "海光 SCNet.AI MaaS（赛事 USD 300 算力券默认推荐）",
-        "base_url": "https://api.scnet.ai/api/llm/v1",
+        "label": "海光 SCNet.AI（按量付费）",
+        "base_url": CATALOG["scnet"][0],
         "flagship_model": "Qwen3.8-Max",
         "fast_model": "Qwen3.8-Flash",
     },
     "deepseek": {
         "label": "DeepSeek 官方 API",
-        "base_url": "https://api.deepseek.com",
+        "base_url": CATALOG["deepseek"][0],
         "flagship_model": "deepseek-v4-pro",
         "fast_model": "deepseek-flash",
     },
@@ -113,6 +114,8 @@ def get_runtime_llm_credentials(tier: str = "flagship") -> dict[str, str] | None
         )
 
     if rt_key or (rt_provider == "ollama_private" and rt_base):
+        if is_subscription_key(rt_key):
+            return None
         resolved_provider = rt_provider
         resolved_base = (rt_base or preset["base_url"]).rstrip("/")
         resolved_model = rt_model
@@ -129,35 +132,41 @@ def get_runtime_llm_credentials(tier: str = "flagship") -> dict[str, str] | None
             "model": resolved_model,
         }
 
-    # Fallback to environment variables (.env / Render Environment) with smart provider auto-detection
-    # A dedicated setting keeps this provider independent of Bailian / SCNet routing.
-    qw_key=(os.environ.get("QIANWEN_API_KEY") or "").strip()
+    # Keep auto-detection by default. An explicit selection must never spend another key.
+    selected = os.getenv("BAYLABOR_LLM_PROVIDER", "").strip().lower()
+    auto = selected in ("", "auto")
+
+    def provider_key(provider, variable):
+        return os.getenv(variable, "").strip() if auto or selected == provider else ""
+
+    qw_key = provider_key("qianwen", "QIANWEN_API_KEY")
     if qw_key:
-        if qw_key.startswith("sk-sp-"):
+        if is_subscription_key(qw_key):
             return None
         preset=PROVIDER_PRESETS["qianwen"]
         name="fast" if tier=="fast" else "flagship"
         model=(os.environ.get("QIANWEN_"+name.upper()+"_MODEL") or "").strip() or preset[name+"_model"]
         return {"provider":"qianwen","source":"env","api_key":qw_key,"base_url":preset["base_url"],"model":model}
-    scnet_key = (os.environ.get("SCNET_API_KEY") or "").strip()
-    dash_key = (os.environ.get("DASHSCOPE_API_KEY") or "").strip()
-    ds_key = (os.environ.get("DEEPSEEK_API_KEY") or "").strip()
-    arb_key = (os.environ.get("ARB_LLM_API_KEY") or "").strip()
-    oa_key = (os.environ.get("OPENAI_API_KEY") or "").strip()
+    scnet_key = provider_key("scnet", "SCNET_API_KEY")
+    dash_key = provider_key("qwen", "DASHSCOPE_API_KEY")
+    ds_key = provider_key("deepseek", "DEEPSEEK_API_KEY")
+    arb_key = provider_key("env", "ARB_LLM_API_KEY")
+    oa_key = provider_key("openai", "OPENAI_API_KEY")
 
     env_key = scnet_key or dash_key or ds_key or arb_key or oa_key
-    if not env_key:
+    if not env_key or is_subscription_key(env_key):
         return None
 
-    is_dashscope = (
-        (not scnet_key and bool(dash_key))
-        or env_key.startswith("sk-ws-")
-        or "dashscope" in (os.environ.get("SCNET_BASE_URL") or "").lower()
-    )
+    # Legacy installations used SCNET_* for Bailian. Do not let a leftover
+    # SCNET_BASE_URL divert a DeepSeek key to a different provider.
+    scnet_base = os.getenv("SCNET_BASE_URL", "").strip()
+    legacy_dash = bool(scnet_key) and (scnet_key.startswith("sk-ws-") or "dashscope" in scnet_base.lower())
+    if legacy_dash and not auto:
+        return None
 
-    if is_dashscope:
+    if legacy_dash or (not scnet_key and dash_key):
         env_provider = "qwen"
-        raw_base = (os.environ.get("DASHSCOPE_BASE_URL") or os.environ.get("SCNET_BASE_URL") or "").strip()
+        raw_base = os.getenv("DASHSCOPE_BASE_URL", "").strip() or (scnet_base if legacy_dash else "")
         if not raw_base or "scnet" in raw_base.lower():
             raw_base = PROVIDER_PRESETS["qwen"]["base_url"]
         env_base = raw_base.rstrip("/")
@@ -168,20 +177,15 @@ def get_runtime_llm_credentials(tier: str = "flagship") -> dict[str, str] | None
         if not raw_fast or raw_fast in ("Qwen2.5-7B-Instruct", "deepseek-chat"):
             raw_fast = PROVIDER_PRESETS["qwen"]["fast_model"]
         env_model = raw_fast if tier == "fast" else raw_flag
-    elif scnet_key:
-        env_provider = "scnet"
-        env_base = (os.environ.get("SCNET_BASE_URL") or PROVIDER_PRESETS["scnet"]["base_url"]).rstrip("/")
-        env_model = (
-            (os.environ.get("BAYLABOR_FAST_MODEL") or os.environ.get("SCNET_FAST_MODEL") or PROVIDER_PRESETS["scnet"]["fast_model"])
-            if tier == "fast"
-            else (os.environ.get("BAYLABOR_FLAGSHIP_MODEL") or os.environ.get("SCNET_FLAGSHIP_MODEL") or PROVIDER_PRESETS["scnet"]["flagship_model"])
-        )
-    elif ds_key:
-        env_provider = "deepseek"
-        env_base = (os.environ.get("DEEPSEEK_BASE_URL") or PROVIDER_PRESETS["deepseek"]["base_url"]).rstrip("/")
-        # Never reuse the Blueprint's SCNet model IDs for another provider.
-        env_model = (os.environ.get("DEEPSEEK_FAST_MODEL" if tier == "fast" else "DEEPSEEK_FLAGSHIP_MODEL")
-                     or PROVIDER_PRESETS["deepseek"]["fast_model" if tier == "fast" else "flagship_model"])
+    elif scnet_key or ds_key:
+        env_provider = "scnet" if scnet_key else "deepseek"
+        preset = PROVIDER_PRESETS[env_provider]
+        prefix = env_provider.upper()
+        slot = "fast_model" if tier == "fast" else "flagship_model"
+        env_base = (os.getenv(f"{prefix}_BASE_URL", "").strip() or preset["base_url"]).rstrip("/")
+        # The legacy site-wide model settings contain SCNet-specific IDs.
+        legacy = os.getenv(f"BAYLABOR_{slot.upper()}", "").strip() if scnet_key else ""
+        env_model = os.getenv(f"{prefix}_{slot.upper()}", "").strip() or legacy or preset[slot]
     elif oa_key and not arb_key:
         env_provider = "openai"
         env_base = (os.environ.get("OPENAI_BASE_URL") or PROVIDER_PRESETS["openai"]["base_url"]).rstrip("/")
@@ -215,9 +219,16 @@ def update_llm_gateway_config(
     fast_model: str | None = None,
     enabled: bool = True,
 ) -> dict[str, Any]:
-    preset = PROVIDER_PRESETS.get(provider, PROVIDER_PRESETS["scnet"])
+    if provider not in PROVIDER_PRESETS:
+        raise ValueError("Unknown LLM provider")
+    preset = PROVIDER_PRESETS[provider]
     with _LOCK:
-        _LLM_RUNTIME["provider"] = provider if provider in PROVIDER_PRESETS else "scnet"
+        if provider != _LLM_RUNTIME["provider"]:
+            _LLM_RUNTIME.update(provider=provider, base_url="", api_key="", flagship_model="",
+                                fast_model="", last_ping=None)
+        elif base_url is not None and (base_url.strip() or preset["base_url"]).rstrip("/") != (
+                _LLM_RUNTIME["base_url"] or preset["base_url"]).rstrip("/"):
+            _LLM_RUNTIME.update(api_key="", last_ping=None)
         _LLM_RUNTIME["enabled"] = bool(enabled)
         if base_url is not None:
             _LLM_RUNTIME["base_url"] = base_url.strip() or preset["base_url"]

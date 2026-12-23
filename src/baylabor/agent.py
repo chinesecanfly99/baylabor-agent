@@ -17,6 +17,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import agent_evidence as evidence
+from .material_request import evidence_instruction
 from . import (
     action_desk,
     wage_intake,
@@ -1095,6 +1096,8 @@ class Mission:
                 if open_chat and fallback=="ask":role="interaction"
                 prompt+=professional.style(role,open_chat)
                 prompt += specialties.instruction(self)
+                if role == "interaction" and self.kind in ("worker", "paycheck", "departure", "sign"):
+                    prompt += evidence_instruction(self.lang)
                 scopes = desk_topics.TOPICS.get(self.region, set())
                 if scopes and self.kind not in ("resume","offers","coach"):
                     prompt += (" For a concrete case, optionally propose research_topics as a JSON array"

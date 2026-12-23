@@ -1,5 +1,6 @@
 // Small stroke icons share a 24-unit grid. Public QR destinations are built offline.
 const marks={
+ payreview:'M4 4v16h16M8 15v-4m5 4V5m5 10V9',
  spark:'M10 3l2.5 6.5L19 12l-6.5 2.5L10 21l-2.5-6.5L1 12l6.5-2.5ZM19 2v6m-3-3h6',
  book:'M3 4h4q4 0 5 3 1-3 5-3h4v15h-4q-4 0-5 2-1-2-5-2H3V4Zm9 3v14',
  sidebar:'M3 7h18M3 17h18',

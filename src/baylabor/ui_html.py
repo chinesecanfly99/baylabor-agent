@@ -220,6 +220,8 @@ __AGENT_CSS__
 __DESK_CSS__
 __PERSONAL_CSS__
 __WORKBENCH_CSS__
+__REVIEW_CSS__
+__VAULT_CSS__
 </style>
 </head>
 <body>
@@ -495,6 +497,7 @@ __SIGNING_HTML__
 
       <section class="card">
         <h2 style="margin:0 0 9px;font-size:16px" id="payResTitle">📊 本月核查结果与跨月走势</h2>
+        <button type="button" class="btn btn-ghost" id="payReviewFromWages" onclick="openPayReview()">跨月工资复核</button>
         <div id="paycheckResultMount"></div>
         <hr style="border:0;border-top:1px solid var(--border);margin:13px 0">
         <h3 style="margin:0 0 7px;font-size:14px" id="payHistTitle">🗓️ 本案卷已归档月份（支持逐月删除）</h3>
@@ -697,7 +700,7 @@ function parkCase(){
   d.draft={fields,pendingFile,conflictChoices,conflictCustomDrafts};
 }
 function activateCase(d, keepDrawer=false){
-  if(!caseIsActive(d)){ byId("taskDesk").close(); stopVoice(); parkCase(); byId("payRecords").open=false;byId("offerDetails").open=false;notePractice(); }
+  if(!caseIsActive(d)){ window.closeAnnual?.(); window.closeReviewFiles?.(); window.clearPayReview?.(); byId("taskDesk").close(); stopVoice(); parkCase(); byId("payRecords").open=false;byId("offerDetails").open=false;notePractice(); }
   activeDossierId=d.dossier_id;
   d.lastVisit=Date.now();
   if(!keepDrawer)setDrawer(false);
@@ -1147,6 +1150,8 @@ function applyUiLang(lang, silent){
   stopVoice();stopSpeaking();
   currentLang = I18N[lang] ? lang : "zh-CN";
   document.documentElement.lang = currentLang;
+  text('payReviewFromWages',tr('跨月工资复核','跨月薪金核對','Multi-month pay review'));
+  text('reviewNavLabel',tr('工资与证据复核','薪金與證據核對','Pay & evidence'));
   document.getElementById("langSel").value = currentLang;
   const dict = I18N[currentLang];
   document.title = dict.docTitle;
@@ -2498,6 +2503,10 @@ __DESK_JS__
 __MAIL_JS__
 __CONNECTION_JS__
 __ACCOUNT_JS__
+__REVIEW_JS__
+__VAULT_JS__
+__ANNUAL_CALC__
+__ANNUAL_VIEW__
 function startWorkspace(){
 renderPublicKnowledgeBody();
 loadLocalTexts();bayAgent.load();
@@ -2521,7 +2530,10 @@ for slot, asset, svg_id in (("__BRAND_SVG__", "brand.svg", "homeShield"),
     svg = (Path(__file__).with_name("web") / asset).read_text(encoding="utf-8")
     CONSOLE_HTML = CONSOLE_HTML.replace(slot, svg.replace("<svg ", f'<svg id="{svg_id}" ', 1))
 
-for slot, filename in (("__PALETTE_CSS__", "palette.css"),
+for slot, filename in (("__REVIEW_CSS__", "review_panel.css"), ("__VAULT_CSS__", "review_vault.css"),
+                       ("__REVIEW_JS__", "review_panel.js"), ("__VAULT_JS__", "review_vault.js"),
+                       ("__ANNUAL_CALC__", "annual_calc.js"), ("__ANNUAL_VIEW__", "annual_view.js"),
+                       ("__PALETTE_CSS__", "palette.css"),
                        ("__PERSONAL_HTML__", "personal_ai.html"), ("__PERSONAL_CSS__", "personal_ai.css"),
                        ("__CROSS_JS__", "promises.js"), ("__CASES_JS__", "case_notes.js"),
                        ("__CROSS_CSS__", "promises.css"), ("__AGENT_CSS__", "agent.css"), ("__AGENT_JS__", "agent.js"),

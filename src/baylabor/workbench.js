@@ -67,6 +67,11 @@ const workbench=(()=>{
     return '<button aria-pressed="'+(k===active)+'" data-desk="'+k+'"><i aria-hidden="true">'+(currentLang==='en'?String(n).padStart(2,'0'):L(icon))+'</i><span>'+names[k]+'<small>'+label(zh,en)+'</small></span></button>';
   }).join('')+'</section>').join('');
   nav.querySelectorAll('button').forEach(b=>b.onclick=()=>select(b.dataset.desk));
+  const review=document.createElement('button');
+  review.type='button';review.id='deskPayReview';
+  review.innerHTML='<i aria-hidden="true">'+stroke('payreview')+'</i><span>'+tr('工资与证据复核','薪金與證據核對','Pay & evidence')+'<small>'+tr('补发、冲销与逐月图表','補發、沖銷與逐月圖表','Adjustments and monthly charts')+'</small></span>';
+  review.onclick=()=>{byId('deskOther').open=false;openPayReview()};
+  nav.querySelector('section')?.prepend(review);
  }
  function related(node,buttons){
   const items=buttons.filter(Boolean);

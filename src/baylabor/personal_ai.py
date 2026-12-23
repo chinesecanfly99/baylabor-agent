@@ -19,7 +19,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
 from . import operations as ops
-from .model_catalog import CATALOG
+from .model_catalog import CATALOG, is_subscription_key
 
 router = APIRouter(prefix="/api/v3/worker/personal", include_in_schema=False)
 ALLOWED = frozenset("/api/v3/worker/" + route for route in (
@@ -144,7 +144,7 @@ def _decode(raw):
             return None
         if not valid_selection(provider, model, custom) or secret in model:
             return None
-        if not re.fullmatch(r"sk-[A-Za-z0-9._~-]{15,220}", secret):
+        if is_subscription_key(secret) or not re.fullmatch(r"sk-[A-Za-z0-9._~-]{15,220}", secret):
             return None
         return challenge, dict(provider=provider, model=model, api_key=secret,
                                base_url=CATALOG[provider][0], personal=True, think=think,

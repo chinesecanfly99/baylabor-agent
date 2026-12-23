@@ -53,9 +53,9 @@ def main():
         def check(k,v):
             passed[k]=bool(v);print(k, bool(v),flush=True)
         check('toolbar_retained', all(p.is_visible('#'+k) for k in ('uiBrand','homeShield','regionSel','langSel','btnLargeFont','newQuick','caseHistoryJump')))
-        check('feature_navigation_in_drawer',p.locator('#panelDossiers .ntab').count()==4 and not p.locator('.topbar .ntab').count())
+        check('feature_navigation_in_drawer',p.locator('#panelDossiers .ntab').count()==5 and p.locator('#panelDossiers #reviewNav').count()==1 and not p.locator('.topbar .ntab').count())
         check('one_career_entry',not p.locator('#tab-career').count() and p.locator('#tab-tools').text_content()=='求职与谈判')
-        check('navigation_icons',p.locator('#panelDossiers .ntab svg').count()==4)
+        check('navigation_icons',p.locator('#panelDossiers .ntab svg').count()==5)
         click('#demoBtnSz')
         a=case()
         check('sz', '30,000' in p.inner_text('#cardsMount'))
