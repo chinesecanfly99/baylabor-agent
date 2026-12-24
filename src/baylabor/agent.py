@@ -1786,16 +1786,17 @@ async def run_agent(req, accept=""):
     stream_type = "application/x-ndjson"
 
     async def progress():
-        from . import grounded_advisor
+        from . import grounded_advisor, offline_grounded
         from .consult_rights import local_reply
 
+        no_unsafe_pay = not re.search(
+            r"(?:帮我|替我|代我|直接)(?:支付|付款|转账|轉帳|发帖|發帖)|post (?:it|this)|pay on my behalf",
+            mission.msg,
+            re.IGNORECASE,
+        )
         if (
             not mission.vault.injection_hits
-            and not re.search(
-                r"(?:帮我|替我|代我|直接)(?:支付|付款|转账|轉帳|发帖|發帖)|post (?:it|this)|pay on my behalf",
-                mission.msg,
-                re.IGNORECASE,
-            )
+            and no_unsafe_pay
             and grounded_advisor.should_activate(
                 req,
                 is_agent=True,
@@ -1806,13 +1807,40 @@ async def run_agent(req, accept=""):
         ):
             yield {"type": "start", "kind": "worker"}
             yield {"type": "planning", "phase": "plan"}
-            grounded = await asyncio.to_thread(
-                grounded_advisor.run_grounded_consultation, req, is_agent=True
+            grounded_task = asyncio.create_task(
+                asyncio.to_thread(grounded_advisor.run_grounded_consultation, req, is_agent=True)
             )
+            # Emit lightweight NDJSON heartbeat frames every 4.5s so reverse proxies
+            # (such as Netlify's 29s proxy idle/TTFB window) never drop long-reasoning live models.
+            while not grounded_task.done():
+                done_set, _ = await asyncio.wait({grounded_task}, timeout=4.5)
+                if not done_set:
+                    yield {"type": "planning", "phase": "review"}
+            grounded = await grounded_task
             if grounded is not None:
                 for ev in grounded["agent_report"]["events"]:
                     yield {"type": "step", "event": public_step(ev)}
                 yield {"type": "result", "data": grounded}
+                return
+
+        if (
+            not mission.vault.injection_hits
+            and no_unsafe_pay
+            and offline_grounded.should_activate_offline(
+                req,
+                is_agent=True,
+                has_wage_plan=bool(mission.wage_plan),
+                intent=mission.intent,
+            )
+        ):
+            off_res = await asyncio.to_thread(
+                offline_grounded.run_offline_grounded_consultation, req, is_agent=True
+            )
+            if off_res is not None:
+                yield {"type": "start", "kind": "worker"}
+                for ev in off_res["agent_report"]["events"]:
+                    yield {"type": "step", "event": public_step(ev)}
+                yield {"type": "result", "data": off_res}
                 return
 
         answer = local_reply(mission)

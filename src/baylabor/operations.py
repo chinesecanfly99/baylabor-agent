@@ -45,7 +45,8 @@ def ledger(write=False):
     db.row_factory = sqlite3.Row
     try:
         with _init:
-            if path not in _ready or not db.execute("PRAGMA user_version").fetchone()[0]:
+            ver = db.execute("PRAGMA user_version").fetchone()[0]
+            if path not in _ready or ver < 2:
                 db.executescript("""
                 CREATE TABLE IF NOT EXISTS config(id INTEGER PRIMARY KEY, provider TEXT, settings TEXT);
                 CREATE TABLE IF NOT EXISTS interest(day INTEGER, kind TEXT, visits INTEGER, PRIMARY KEY(day,kind));
@@ -55,7 +56,12 @@ def ledger(write=False):
                     id INTEGER PRIMARY KEY, stamp INTEGER, actor TEXT, net TEXT, feature TEXT, tier TEXT,
                     provider TEXT, model TEXT, result TEXT, ms INTEGER, input INTEGER, output INTEGER, cost REAL);
                 CREATE INDEX IF NOT EXISTS call_day ON calls(stamp);
-                PRAGMA user_version=1;
+                CREATE TABLE IF NOT EXISTS bandit_arms(
+                    context TEXT NOT NULL, provider TEXT NOT NULL, model TEXT NOT NULL, tier TEXT NOT NULL,
+                    alpha REAL NOT NULL, beta REAL NOT NULL, total_pulls INTEGER NOT NULL,
+                    avg_ms REAL NOT NULL, recent_failures INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+                    PRIMARY KEY(context, provider, model, tier));
+                PRAGMA user_version=2;
                 """)
                 _ready.add(path)
         db.execute("BEGIN IMMEDIATE" if write else "BEGIN")

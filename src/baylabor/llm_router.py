@@ -372,7 +372,16 @@ def call_chat_text(
             if personal_ai.current.get():
                 personal_ai.current.get().status = result
             ops.finish(call_id, cfg, result, started, usage)
-        except (OSError, sqlite3.Error):
+            if result != "ok":
+                from . import bandit_router
+                bandit_router.record_runtime_outcome(
+                    provider=cfg.get("provider", "unknown"),
+                    model="custom" if cfg.get("personal") and cfg.get("custom") else cfg.get("model", "unknown"),
+                    tier=tier,
+                    result_status=result,
+                    latency_ms=round((time.monotonic() - started) * 1000, 1),
+                )
+        except (OSError, sqlite3.Error, ImportError):
             pass
     return None, "deterministic_fallback"
 

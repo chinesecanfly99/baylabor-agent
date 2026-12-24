@@ -1081,6 +1081,7 @@ async def api_v3_worker_consult_with_file(
         "filename": filename,
         "pii_redacted_count": ext["pii_redacted_count"],
         "message": ext["message"],
+        "line_count": (ext.get("evidence_packet") or {}).get("line_count", 0),
     }
     return res
 

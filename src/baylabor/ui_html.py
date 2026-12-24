@@ -1374,7 +1374,7 @@ async function sendWorkerConsult(opts){
 
   const accept=agent?{Accept:"application/x-ndjson"}:{};
   const ctrl=new AbortController();
-  const deadline=setTimeout(()=>ctrl.abort(),75000);
+  const deadline=setTimeout(()=>ctrl.abort(),115000);
   d.busy=true;refreshExperience(d);
   let data = null;
   try {

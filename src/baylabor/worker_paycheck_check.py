@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import calendar
 import copy
+from pathlib import Path
 import re
 from datetime import date
 from typing import Any
@@ -27,6 +28,46 @@ from .worker_archive import get_working_dossier, save_dossier_state
 from .worker_schemas import PaycheckEntryInput
 
 IMAGE_EXTENSIONS = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".heic")
+
+
+def format_extracted_doc_as_packet(
+    filename: str,
+    raw_text: str,
+    *,
+    source_tag: str = "S1",
+    max_lines: int = 80,
+) -> dict[str, Any]:
+    """Convert extracted PDF/DOCX/TXT/OCR text into a PII-masked, line-numbered 【S1】 packet.
+
+    Enables exact `S1 第X行` evidence traceability for downstream neuro-symbolic analysis
+    without ever exposing raw sensitive PII (IDs, phone numbers, bank accounts, addresses).
+    """
+    vault = EphemeralPrivacyVault()
+    masked = vault.sanitize_and_mask(raw_text or "")
+    raw_lines = [ln.strip() for ln in masked.splitlines() if ln.strip()]
+    numbered: list[str] = []
+    for ln in raw_lines:
+        if len(numbered) >= max_lines:
+            break
+        # Split overly long OCR paragraphs at Chinese/English sentence boundaries for cleaner line citations
+        if len(ln) > 180:
+            parts = [p.strip() for p in re.split(r"(?<=[。！？；;])\s*", ln) if p.strip()]
+        else:
+            parts = [ln]
+        for part in parts:
+            if len(numbered) >= max_lines:
+                break
+            numbered.append(f"{source_tag} 第{len(numbered) + 1}行：{part}")
+    safe_name = Path(filename or "document.txt").name if "/" in (filename or "") or "\\" in (filename or "") else (filename or "document.txt")
+    header = f"【{source_tag}】{safe_name}"
+    packet_text = header + ("\n" + "\n".join(numbered) if numbered else "")
+    return {
+        "source_tag": source_tag,
+        "filename": safe_name,
+        "line_count": len(numbered),
+        "pii_redacted_count": sum(vault.counters.values()),
+        "packet_text": packet_text,
+    }
 
 
 def extract_personal_document_honestly(filename: str, content_bytes: bytes) -> dict[str, Any]:
@@ -73,13 +114,15 @@ def extract_personal_document_honestly(filename: str, content_bytes: bytes) -> d
 
     vault = EphemeralPrivacyVault()
     masked = vault.sanitize_and_mask(text)
+    packet = format_extracted_doc_as_packet(filename, text[:20000], source_tag="S1")
     return {
         "extraction_status": "extracted",
         "filename": filename,
         "extracted_text": text[:20000],
         "masked_preview": masked[:300],
         "pii_redacted_count": sum(vault.counters.values()),
-        "message": f"已从《{filename}》提取 {len(text)} 字文字内容（本地脱敏 {sum(vault.counters.values())} 项隐私）。",
+        "evidence_packet": packet,
+        "message": f"已从《{filename}》提取 {len(text)} 字文字内容（本地脱敏 {sum(vault.counters.values())} 项隐私，已编号 {packet['line_count']} 行证据）。",
     }
 
 

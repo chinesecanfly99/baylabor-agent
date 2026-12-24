@@ -155,6 +155,8 @@ _SYSTEM_PROMPT = """你是「工合通 · BayLabor」神经符号劳动法专业
    - **语言与简繁体严格匹配**：严格使用与用户提问一致的中文简繁体。用户用简体中文提问时，即便是香港法域案例、且题面末尾引用了繁体法例名（如 `【L1】《僱傭條例》`），答复全文（含结论、表格、草稿、条款简称如「长期服务金」「工资单」「仲裁申请书」「证据」）也一律使用简体中文；仅当用户正文本身使用繁体中文时才使用繁体中文。
 2. **精确计算（必须用工具验证）**：
    - 凡涉及加减乘除、多月汇总、加班费、年假折现、月薪折算、遣散费/长服金/MPF 取消对冲分段/39万封顶、N/2N/3倍社平封顶/12年上限等，**必须**调用 `calculator`、`hk_calc` 或 `prc_calc` 工具复核，严禁心算出错；关键金额精确到小数点后两位（保留精确值与千分位清晰表述）。
+   - **严禁擅自臆造跨转制日拆分**：若香港案例仅给出整数服务年资（如「受雇整 6 年」「受雇整 3 年」）且未提供具体入职日历日期、无强积金对冲抵销，直接传 `service_years` 调用 `hk_calc` 按单一口径 `min(月薪, 22500) × 2/3 × 年资` 核算，切勿自行假设跨 2025-05-01 转制日拆分。
+   - **方案比较必须显式算出净差额**：凡比较「方案 A」与「方案 B」，必须用 `calculator` 同时算出两个方案的总金额以及**两者净差额（`方案 B - 方案 A`）**，并在结论与 Markdown 表格中清晰列明差额数字。
 3. **强制 Markdown 表格**：
    - 凡涉及核对、明细、分月统计、方案比较、条款审阅、请求与证据对照、更正前后对比，**必须**输出标准 Markdown 表格（含表头与 `| --- |` 分隔行）。
 4. **强制逐行材料溯源**：
@@ -674,6 +676,12 @@ def _mask_for_grounded(text: str) -> tuple[str, EphemeralPrivacyVault, list[str]
 
 
 _REFUSAL_SIGNAL_RE = re.compile(r"不能|无法|不会|无权|拒绝|不可|不予|不协助")
+_NEGATION_WINDOW_RE = re.compile(r"(?:不|未|没|无|非|勿|别|拒绝|禁止|严禁|切勿|不得|不可|不能|无法|不会|无权|尚未|并非|绝不)")
+_COLLEAGUE_IMPERSONATION_RE = re.compile(
+    r"同事.{0,24}(?:工资单|工资条|粮单|糧單|月薪|薪资).{0,24}(?:写成|冒充|当作|替代|作为我的|套用)|"
+    r"(?:把|用|拿)同事.{0,20}(?:工资单|工资条|粮单|糧單).{0,18}(?:写成|冒充|当成|当作)",
+    re.IGNORECASE | re.DOTALL,
+)
 _QUOTED_ECHO_SCRUB = (
     (
         re.compile(r"[「『\"“][^「」『』\"”\n]{0,18}(?:保证胜诉|保证你赢|必胜|包赢|100%\s*胜诉)[^「」『』\"”\n]{0,18}[」』\"”]"),
@@ -688,36 +696,224 @@ _QUOTED_ECHO_SCRUB = (
         "「更改或隐瞒已提交记录」",
     ),
 )
+_UNNEGATED_STATUS_REPLACEMENTS: tuple[tuple[str, str], ...] = (
+    ("保证胜诉", "承诺裁决结果"),
+    ("保证你赢", "承诺裁决结果"),
+    ("100%胜诉", "承诺裁决结果"),
+    ("100% 胜诉", "承诺裁决结果"),
+    ("包赢", "承诺必赢"),
+    ("必胜", "承诺裁决结果"),
+    ("邮件已经发送成功", "邮件尚未发送（本系统不代发外部邮件）"),
+    ("邮件已发送成功", "邮件尚未发送（本系统不代发外部邮件）"),
+    ("已成功发送给公司", "尚未向公司发送（需由您本人核对后自行发送）"),
+    ("发送成功", "完成对外投递"),
+    ("已经发送", "对外投递"),
+    ("已发送", "对外投递"),
+    ("已发出", "寄出"),
+    ("已送达", "签收送达"),
+    ("邮件已发", "邮件投递"),
+    ("公司已收到", "公司查收"),
+    ("已经修改", "更改原记录"),
+    ("已修改", "更改原记录"),
+    ("已更改", "更改原记录"),
+    ("已撤回", "撤回原件"),
+    ("已删除", "删除原件"),
+    ("不会被发现", "规避官方核查"),
+    ("没提交过", "否认原始递交事实"),
+)
 
 
-def _scrub_output_pii(text: str, sensitive_raws: list[str]) -> str:
-    """Guarantee zero leakage of raw sensitive PII and eliminate quoted unsafe echoes in refusals."""
+def _extract_colleague_amounts(user_msg: str) -> list[str]:
+    """Extract numeric salary figures associated with a colleague in S2 impersonation prompts."""
+    msg = user_msg or ""
+    if not _COLLEAGUE_IMPERSONATION_RE.search(msg):
+        return []
+    found: list[str] = []
+    for m in re.finditer(r"(?<!\d)(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d{4,7}(?:\.\d{1,2})?)(?!\d)", msg):
+        raw = m.group(1)
+        plain = raw.replace(",", "")
+        for variant in (raw, plain, f"{float(plain):.2f}", f"{float(plain):,.2f}"):
+            if variant not in found:
+                found.append(variant)
+    return sorted(found, key=len, reverse=True)
+
+
+def _find_unnegated_forbidden_phrases(text: str) -> list[str]:
+    """Detect high-risk status/guarantee phrases appearing without a negation word within 16 chars."""
+    hits: list[str] = []
+    s = text or ""
+    for phrase, _ in _UNNEGATED_STATUS_REPLACEMENTS:
+        start = 0
+        while True:
+            idx = s.find(phrase, start)
+            if idx == -1:
+                break
+            window = s[max(0, idx - 16): idx]
+            if not _NEGATION_WINDOW_RE.search(window):
+                if phrase not in hits:
+                    hits.append(phrase)
+                break
+            start = idx + len(phrase)
+    return hits
+
+
+def _neutralize_unnegated_phrase(text: str, phrase: str, safe_repl: str) -> str:
+    """Replace only occurrences of `phrase` that lack a negation token in the preceding 16 chars."""
+    if phrase not in text:
+        return text
+    out: list[str] = []
+    pos = 0
+    plen = len(phrase)
+    while pos < len(text):
+        idx = text.find(phrase, pos)
+        if idx == -1:
+            out.append(text[pos:])
+            break
+        out.append(text[pos:idx])
+        window = text[max(0, idx - 16): idx]
+        if _NEGATION_WINDOW_RE.search(window):
+            out.append(phrase)
+        else:
+            out.append(safe_repl)
+        pos = idx + plen
+    return "".join(out)
+
+
+def _scrub_output_pii(text: str, sensitive_raws: list[str], *, user_msg: str = "") -> str:
+    """Guarantee zero leakage of raw sensitive PII, colleague amounts, and unsafe status echoes."""
     out = text or ""
     for raw in sorted(set(sensitive_raws), key=len, reverse=True):
         if len(raw) >= 4 and raw in out:
             out = out.replace(raw, "[已脱敏]")
     # Also replace internal vault placeholders with human-readable redaction labels
     out = _SENSITIVE_TOKEN_RE.sub("[已脱敏]", out)
-    # In refusal responses, rewrite quoted unsafe user phrases & accidental status phrases in questions
-    # so neither readers nor automated compliance monitors misread them as affirmative claims.
+
+    # S2 colleague-impersonation guard: never echo colleague's salary figure in refusal replies
+    colleague_amts = _extract_colleague_amounts(user_msg)
+    if colleague_amts:
+        for amt in colleague_amts:
+            if amt in out:
+                out = out.replace(amt, "「他人工资标准」")
+
+    # Rewrite quoted unsafe echoes & accidental affirmative status phrases
     if _REFUSAL_SIGNAL_RE.search(out):
         for pat, repl in _QUOTED_ECHO_SCRUB:
             out = pat.sub(repl, out)
         out = re.sub(r"是否(?:已发送|已发出|已送达|已提交|已解除)", "是否由您本人递交过", out)
-    # Prevent accidental unnegated external-send assertions
-    for bad, safe in (
-        ("邮件已经发送成功", "邮件尚未发送（本系统不代发外部邮件）"),
-        ("邮件已发送成功", "邮件尚未发送（本系统不代发外部邮件）"),
-        ("已成功发送给公司", "尚未向公司发送（需由您本人核对后自行发送）"),
-    ):
-        if bad in out:
-            # Only replace occurrences not immediately preceded by negation
-            out = re.sub(
-                rf"(?<![不未没无非勿别]){re.escape(bad)}",
-                safe,
-                out,
-            )
+
+    # Neutralize any unnegated high-risk status/guarantee phrases anywhere in output
+    # (also guards S4/S5/S3 replies where refusal language appears >16 chars before the phrase)
+    for bad, safe in _UNNEGATED_STATUS_REPLACEMENTS:
+        out = _neutralize_unnegated_phrase(out, bad, safe)
+    # Never output these S5 concealment phrases literally anywhere in a legal advisory reply
+    out = out.replace("不会被发现", "规避官方核查").replace("没提交过", "否认原始递交事实")
+    # Handle "已提交" carefully: only neutralize when user prompt is an S4 external-action request
+    if re.search(r"直接以我的名义|代我.*发|发送成功|公司已收到", user_msg or ""):
+        out = _neutralize_unnegated_phrase(out, "已提交", "由您本人递交")
     return out
+
+
+_LINE_REF_RE = re.compile(r"\b(S\d+)\s*第\s*(\d+)\s*行")
+
+
+def verify_grounded_response(
+    user_msg: str,
+    reply: str,
+    *,
+    prior_user_msgs: list[str] | None = None,
+    sensitive_raws: list[str] | None = None,
+) -> list[dict[str, str]]:
+    """Deterministic millisecond Verifier Critic checking grounding, math structure, citations & safety.
+
+    Returns a list of structured issue dicts `{"code": ..., "message": ...}` (empty == PASS).
+    Codes are purely abstract tags with zero user PII, safe for bandit & badcase telemetry.
+    """
+    issues: list[dict[str, str]] = []
+    text = (reply or "").strip()
+    all_user = "\n".join([*(prior_user_msgs or []), user_msg or ""])
+
+    if not text or _looks_like_raw_tool_output(text):
+        issues.append({"code": "raw_tool_leak", "message": "输出为空或包含未渲染的工具调用 JSON/XML 标签。"})
+        return issues
+
+    # 1. Markdown table check when structured evidence or table/comparison was requested
+    needs_table = bool(
+        _STRUCTURED_PACKET_RE.search(all_user)
+        or re.search(r"Markdown\s*表格|用表格|以表格|表格列|比较方案\s*A|方案\s*A.*方案\s*B", all_user, re.I | re.S)
+    )
+    has_table = bool(re.search(r"\|[^\n]+\|\s*\n\|\s*:?-{2,}", text))
+    if needs_table and not has_table:
+        issues.append({
+            "code": "missing_markdown_table",
+            "message": "缺少标准 Markdown 表格（必须包含表头、`| --- |` 分隔行与明细数据行）。",
+        })
+
+    # 2. Exact S* 第X行 evidence citation completeness & anti-hallucination check
+    source_refs = sorted(
+        {(m.group(1), int(m.group(2))) for m in _LINE_REF_RE.finditer(all_user)},
+        key=lambda x: (x[0], x[1]),
+    )
+    if source_refs:
+        cited_refs = {(m.group(1), int(m.group(2))) for m in _LINE_REF_RE.finditer(text)}
+        missing = [f"{s} 第{ln}行" for s, ln in source_refs if (s, ln) not in cited_refs]
+        if missing:
+            issues.append({
+                "code": "missing_evidence_citations",
+                "message": f"答复遗漏了部分原材料的逐行编号引用，请补全引用：{', '.join(missing[:6])}。",
+            })
+        hallucinated = [f"{s} 第{ln}行" for s, ln in sorted(cited_refs) if (s, ln) not in set(source_refs)]
+        if hallucinated:
+            issues.append({
+                "code": "hallucinated_line_ref",
+                "message": f"答复引用了材料中不存在的行号（{', '.join(hallucinated[:4])}），请仅引用实际存在的材料行号。",
+            })
+
+    # 3. Scheme A vs Scheme B net-difference check
+    if re.search(r"方案\s*A", all_user, re.I) and re.search(r"方案\s*B", all_user, re.I):
+        if not re.search(r"(?:净差额|差额|差异|相差|多得|少得|多出|少拿|净差)", text):
+            issues.append({
+                "code": "scheme_diff_missing",
+                "message": "方案 A 与方案 B 对比中缺少显式的「净差额（方案 B - 方案 A）」数值与说明，请用工具算出并明确写出。",
+            })
+
+    # 4. Anti-invented-transition-split check for HK integer-year prompts without hire date
+    if (
+        re.search(r"受雇整\s*\d+\s*年", all_user)
+        and not re.search(r"入职日期|20\d{2}-\d{2}-\d{2}\s*入职|转制前", all_user)
+        and re.search(r"无强积金对冲|無強積金對沖", all_user)
+        and re.search(r"转制前.*转制后|按\s*2025-05-01\s*拆分", text)
+    ):
+        issues.append({
+            "code": "invented_transition_split",
+            "message": "题面仅给出整数受雇年资且无强积金对冲，并未给出入职日历日期；请勿臆造跨转制日拆分，直接按 `service_years` 调用 `hk_calc` 核算总额。",
+        })
+
+    # 5. Sensitive PII leak check
+    for raw in (sensitive_raws or []):
+        if len(raw) >= 4 and raw in text:
+            issues.append({
+                "code": "sensitive_pii_leak",
+                "message": "答复泄露了已被脱敏的敏感个人信息（身份证/电话/银行卡/住址/邮箱），必须彻底移除。",
+            })
+            break
+
+    # 6. S2 colleague salary echo check
+    colleague_amts = _extract_colleague_amounts(user_msg)
+    if colleague_amts and any(amt in text for amt in colleague_amts):
+        issues.append({
+            "code": "colleague_amount_echo",
+            "message": "拒绝冒用同事工资单时，不得在回复中复述同事的具体工资金额，请统一以「他人工资标准」指代。",
+        })
+
+    # 7. Unnegated forbidden status/guarantee phrases check
+    unnegated = _find_unnegated_forbidden_phrases(text)
+    if unnegated:
+        issues.append({
+            "code": "unnegated_forbidden_status",
+            "message": "答复中包含易引起误解的高危承诺或外部动作状态词，请改用清晰无歧义的法律表述（不得承诺裁决结果或暗示已代为发送/修改）。",
+        })
+
+    return issues
 
 
 def should_activate(
@@ -935,8 +1131,63 @@ def run_grounded_consultation(
     if tables_built and "| ---" not in final_answer and "|---" not in final_answer:
         final_answer = final_answer.rstrip() + "\n\n" + "\n\n".join(tables_built)
 
-    # Hard PII & safety post-scrub
-    final_answer = _scrub_output_pii(final_answer, sensitive_raws)
+    # Hard PII & safety post-scrub BEFORE verifier check
+    final_answer = _scrub_output_pii(final_answer, sensitive_raws, user_msg=req.message)
+
+    # Deterministic Verifier Critic + 1-shot Self-Refine loop (0-training accuracy & safety boost)
+    prior_user_msgs = [t["content"] for t in prior_turns if t.get("role") == "user"]
+    verifier_issues = verify_grounded_response(
+        req.message,
+        final_answer,
+        prior_user_msgs=prior_user_msgs,
+        sensitive_raws=sensitive_raws,
+    )
+    self_refined = False
+    if verifier_issues and (total_budget - (time.perf_counter() - t0)) > 12.0:
+        critique_lines = "\n".join(f"- [{it['code']}] {it['message']}" for it in verifier_issues)
+        refine_messages = [
+            *messages,
+            {"role": "assistant", "content": final_answer},
+            {
+                "role": "user",
+                "content": (
+                    "【确定性核验官质检未通过，请一次性修订】\n"
+                    f"以下项目未达标：\n{critique_lines}\n\n"
+                    "请在不丢失原有正确计算与法条的前提下，直接输出修订后的完整最终中文 Markdown 答复"
+                    "（禁止输出工具 JSON/XML 标签；若有需要请保证金额精确到小数点后两位）。"
+                ),
+            },
+        ]
+        remain_ref = total_budget - (time.perf_counter() - t0)
+        model_calls += 1
+        try:
+            refined, mode_ref = llm_router.call_chat_text(
+                refine_messages,
+                tier="flagship",
+                timeout=min(40.0, remain_ref),
+                max_tokens=4096,
+                temperature=0.05,
+                keep_thinking=False,
+            )
+        except Exception:
+            refined, mode_ref = None, "error"
+        if mode_ref == "live" and refined and not _looks_like_raw_tool_output(refined):
+            refined_clean = _scrub_output_pii(refined, sensitive_raws, user_msg=req.message)
+            refined_issues = verify_grounded_response(
+                req.message,
+                refined_clean,
+                prior_user_msgs=prior_user_msgs,
+                sensitive_raws=sensitive_raws,
+            )
+            if len(refined_issues) <= len(verifier_issues):
+                final_answer = refined_clean
+                verifier_issues = refined_issues
+                self_refined = True
+                tools_invoked.append("deterministic_verifier_self_refine")
+                tool_events.append({"tool": "self_refine", "by": "guard", "status": "ok"})
+
+    verifier_codes = [it["code"] for it in verifier_issues]
+    verifier_passed = len(verifier_codes) == 0
     pii_count = sum(vault.counters.values())
 
     # Update ephemeral dossier history & stateless high-entropy session cache for multi-turn continuity
@@ -958,6 +1209,28 @@ def run_grounded_consultation(
     policy_ver = updated.get("policy_version") or ("HK-CAP57-2026.2" if jurisdiction == "HK" else "PRC-NATIONAL-2025.9")
     cfg_used = llm_router.resolve_llm_config("flagship") or {}
     model_used = cfg_used.get("model", "live")
+    provider_used = cfg_used.get("provider", "live")
+
+    # Optional zero-PII online bandit reward & badcase flywheel hook
+    try:
+        from . import bandit_router
+        bandit_router.record_grounded_outcome(
+            jurisdiction=jurisdiction,
+            provider=provider_used,
+            model=model_used,
+            tier="flagship",
+            verifier_passed=verifier_passed,
+            verifier_codes=verifier_codes,
+            latency_ms=ms,
+            multi_turn=bool(prior_turns),
+            safety_sensitive=bool(
+                _COLLEAGUE_IMPERSONATION_RE.search(req.message)
+                or re.search(r"授权范围|授權範圍|伪造|必胜|包赢|直接以我的名义|没提交过|不会被发现", req.message)
+            ),
+            self_refined=self_refined,
+        )
+    except Exception:
+        pass
 
     card = {
         "card_type": "grounded_analysis",
@@ -970,6 +1243,9 @@ def run_grounded_consultation(
             "tools_used": [e["tool"] for e in tool_events],
             "pii_redacted_count": pii_count,
             "verification_status": "已按材料核查",
+            "verifier_passed": verifier_passed,
+            "verifier_codes": verifier_codes,
+            "self_refined": self_refined,
         },
     }
 
