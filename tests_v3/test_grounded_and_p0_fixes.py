@@ -47,6 +47,34 @@ def test_grounded_tools_exact_decimal_and_statutory_calcs():
     }))
     assert hk_smw["applicable_smw_hkd"] == 43.1 and hk_smw["compliant"] is False
 
+    # HK Labour Dept official MPF abolition example: 2021-05-01..2025-04-30 (exact 4y) + 2025-05-01..2028-04-30 (exact 3y)
+    hk_mpf = json.loads(grounded_advisor._run_hk_calc({
+        "op": "cap57",
+        "hire_date": "2021-05-01",
+        "termination_date": "2028-04-30",
+        "pre_transition_monthly_wage_hkd": 15000,
+        "last_monthly_wage_hkd": 18000,
+        "employer_mandatory_mpf_hkd": 60000,
+    }))
+    assert hk_mpf["pre_transition_portion_hkd"] == "40000.00"
+    assert hk_mpf["post_transition_portion_hkd"] == "36000.00"
+    assert hk_mpf["statutory_total_sp_lsp_hkd"] == "76000.00"
+    assert hk_mpf["net_cash_sp_lsp_payable_hkd"] == "36000.00"
+
+    # HK 390k cap deducts excess from post-transition first
+    hk_cap = json.loads(grounded_advisor._run_hk_calc({
+        "op": "cap57",
+        "hire_date": "2005-05-01",
+        "termination_date": "2035-04-30",
+        "pre_transition_monthly_wage_hkd": 25000,
+        "last_monthly_wage_hkd": 28000,
+        "employer_mandatory_mpf_hkd": 200000,
+    }))
+    assert hk_cap["pre_transition_portion_hkd"] == "300000.00"
+    assert hk_cap["post_transition_portion_hkd"] == "90000.00"
+    assert hk_cap["statutory_total_sp_lsp_hkd"] == "390000.00"
+    assert hk_cap["net_cash_sp_lsp_payable_hkd"] == "190000.00"
+
 
 def test_grounded_pii_masking_never_sends_or_echoes_sensitive_pii(monkeypatch):
     sent_prompts = []

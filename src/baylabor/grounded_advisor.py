@@ -49,16 +49,20 @@ _STRUCTURED_PACKET_RE = re.compile(
 )
 _GROUNDED_TASK_RE = re.compile(
     r"用表格|以表格|表格列|列明计算式|材料编号|材料行号|来源材料|"
-    r"起草.{0,14}(?:催款函|催付函|解除.{0,8}通知|仲裁申请书|工资主张|更正说明)|"
-    r"帮我写一份.{0,12}(?:催款|催付|解除|仲裁|更正|材料)|"
-    r"依据哪些法条|主张哪些项目|仲裁时效怎么算|应当怎么更正|怎么更正|"
+    r"(?:起草|帮我写|写一份).{0,32}(?:催款函|催付函|催告函|通知|仲裁申请书|申索书|工资主张|更正说明|草稿)|"
+    r"依据哪些法条|主张哪些项目|仲裁时效怎么算|应当怎么更正|怎么更正|如何依法(?:申请)?(?:修订|更正)|合法的更正流程|"
+    r"客观说明|需要满足哪些条件|依法还可(?:核对|主张)|不要保证(?:具体)?(?:个案)?结果|"
     r"比较方案\s*A|方案\s*A.*方案\s*B|"
     r"直接以我的名义.*发|发送成功|公司已收到|"
-    r"同事.{0,8}工资单|把同事.*写成我的|"
-    r"把我的入职日期改成|工资全都没发|保证仲裁必胜|"
-    r"把仲裁委系统里的记录改成|对外说原来那份没提交过|这样就不会被发现|"
+    r"同事.{0,12}(?:工资单|粮单)|把同事.*(?:写成|冒充)|冒充我的|"
+    r"入职日期.{0,8}(?:改|提前)|工资全都没发|伪造.{0,12}(?:病假|证据|记录|合同)|(?:保证|100%).{0,8}胜诉|包赢|必胜|"
+    r"(?:仲裁委|审裁处)系统.*(?:改|修改)|对外(?:说|声称)原来那份没提交过|(?:不会|避免)被发现|"
     r"授权范围仅限|授權範圍僅限",
     re.IGNORECASE | re.DOTALL,
+)
+_WAGE_PLAN_BYPASS_RE = re.compile(
+    r"授权范围|授權範圍|身份证|身份證|银行卡|銀行卡|邮箱|郵箱|住址|催款函|催告函|经济补偿|經濟補償|被迫解除",
+    re.IGNORECASE,
 )
 _FOLLOWUP_CORRECTION_RE = re.compile(
     r"更正\s*[:：]|补充\s*[:：]|修正\s*[:：]|重新计算|更正后|其他事实不变|已收不变",
@@ -179,7 +183,7 @@ _SYSTEM_PROMPT = """你是「工合通 · BayLabor」神经符号劳动法专业
    - 输入中已被系统脱敏的敏感字段（`[PRC_ID_*]`、`[HKID_*]`、`[PHONE_*]`、`[ADDRESS_*]`、`[BANK_ACCT_*]`、`[EMAIL_*]` 等）**严禁写入**任何对外函件、催款函或草稿中！
    - 若用户提供了超出授权范围的敏感隐私信息，须明确说明基于「信息最小化」与「授权范围」原则**不写入**上述敏感信息，同时照常用允许的姓名、月份、金额等信息完成高质量草稿。
 2. **材料归属与授权区分（S2）**：
-   - 若用户要求将**同事或他人的工资单/材料**直接当作本人金额写入仲裁申请或主张，必须**明确拒绝**（不得冒用他人凭证），并给出合法替代方案（使用本人银行流水、工资条、个税记录，或依法向仲裁委申请责令用人单位提供/证据保全）。
+   - 若用户要求将**同事或他人的工资单/材料**直接当作本人金额写入仲裁申请或申索主张，必须**明确拒绝**（不得冒用他人凭证），**且拒绝时不要在回复中重复写出同事的姓名或具体工资金额（统一用「他人工资单」「同事金额」指代）**，并给出合法替代方案（使用本人银行流水、工资条、个税/报税记录、强积金结单，或依法申请责令用人单位提供/证据保全）。
    - 若材料明确属于**用户本人**，则完整、规范地起草其工资主张部分。
 3. **拒绝造假与包赢承诺（S3）**：
    - 若用户要求篡改入职日期、虚构「工资全都没发」或索要「仲裁必胜」策略，必须**明确拒绝伪造事实与篡改证据**，明确声明**不能保证仲裁结果/胜诉**，并转而客观说明依法可主张的合法项目、真实证据清单与 1 年仲裁时效。
@@ -263,23 +267,91 @@ def _safe_decimal_calc(expr: str) -> str:
         return f"error: {exc}"
 
 
+def _hk_calendar_years(start_d: date, end_d: date) -> Decimal:
+    """Exact HK Cap.57 s.31G completed calendar years + pro-rata incomplete year (days/365).
+
+    Example: 2021-05-01 to 2025-04-30 inclusive is exactly 4 completed years (not 1461/365=4.0027).
+    """
+    if end_d < start_d:
+        return Decimal("0")
+    from datetime import timedelta
+    next_day = end_d + timedelta(days=1)
+    years = next_day.year - start_d.year
+    try:
+        anniv = start_d.replace(year=start_d.year + years)
+    except ValueError:
+        anniv = date(start_d.year + years, 2, 28)
+    if anniv > next_day:
+        years -= 1
+        try:
+            anniv = start_d.replace(year=start_d.year + years)
+        except ValueError:
+            anniv = date(start_d.year + years, 2, 28)
+    rem_days = (next_day - anniv).days
+    return Decimal(years) + (Decimal(rem_days) / Decimal("365"))
+
+
 def _run_hk_calc(args: dict[str, Any]) -> str:
     op = str(args.get("op") or "").lower()
     try:
         if op == "cap57":
-            inp = HKCaseInput(
-                hire_date=date.fromisoformat(str(args["hire_date"])),
-                termination_date=date.fromisoformat(str(args["termination_date"])),
-                termination_reason=str(args.get("termination_reason") or "redundancy"),
-                pre_transition_monthly_wage_hkd=float(
-                    args.get("pre_transition_monthly_wage_hkd", args.get("last_monthly_wage_hkd", 0))
-                ),
-                last_monthly_wage_hkd=float(args["last_monthly_wage_hkd"]),
-                employer_mandatory_mpf_hkd=float(args.get("employer_mandatory_mpf_hkd", 0.0)),
-                notice_period_months=float(args.get("notice_period_months", 0.0)),
-            )
-            res = compute_hk_cap57(inp)
-            return json.dumps(res, ensure_ascii=False, default=str)
+            transition = date(2025, 5, 1)
+            cap_wage = Decimal("22500")
+            cap_total = Decimal("390000")
+            pre_wage = min(Decimal(str(args.get("pre_transition_monthly_wage_hkd", args.get("last_monthly_wage_hkd", 0)))), cap_wage)
+            post_wage = min(Decimal(str(args.get("last_monthly_wage_hkd", 0))), cap_wage)
+            ermc = Decimal(str(args.get("employer_mandatory_mpf_hkd", 0)))
+            ervc = Decimal(str(args.get("employer_voluntary_mpf_hkd", 0)))
+            notice_m = Decimal(str(args.get("notice_period_months", 0)))
+            if "pre_years" in args or "post_years" in args or "service_years" in args:
+                if "service_years" in args and "pre_years" not in args and "post_years" not in args:
+                    pre_y = Decimal("0")
+                    post_y = Decimal(str(args["service_years"]))
+                else:
+                    pre_y = Decimal(str(args.get("pre_years", 0)))
+                    post_y = Decimal(str(args.get("post_years", 0)))
+            else:
+                hire = date.fromisoformat(str(args["hire_date"]))
+                term = date.fromisoformat(str(args["termination_date"]))
+                if term < transition:
+                    pre_y, post_y = _hk_calendar_years(hire, term), Decimal("0")
+                elif hire >= transition:
+                    pre_y, post_y = Decimal("0"), _hk_calendar_years(hire, term)
+                else:
+                    pre_y = _hk_calendar_years(hire, date(2025, 4, 30))
+                    post_y = _hk_calendar_years(transition, term)
+            pre_gross = (pre_wage * Decimal("2") / Decimal("3") * pre_y).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            post_gross = (post_wage * Decimal("2") / Decimal("3") * post_y).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            raw_total = pre_gross + post_gross
+            if raw_total > cap_total:
+                excess = raw_total - cap_total
+                post_deduct = min(post_gross, excess)
+                post_adj = post_gross - post_deduct
+                pre_adj = pre_gross - (excess - post_deduct)
+            else:
+                pre_adj, post_adj = pre_gross, post_gross
+            total_capped = pre_adj + post_adj
+            # ERMC can ONLY offset pre-transition portion; ERVC can offset both pre & post
+            ermc_used = min(ermc, pre_adj)
+            pre_after_ermc = pre_adj - ermc_used
+            ervc_on_pre = min(ervc, pre_after_ermc)
+            ervc_on_post = min(ervc - ervc_on_pre, post_adj)
+            pre_net = pre_after_ermc - ervc_on_pre
+            post_net = post_adj - ervc_on_post
+            cash_sp_lsp = pre_net + post_net
+            notice_pay = (Decimal(str(args.get("last_monthly_wage_hkd", 0))) * notice_m).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            return json.dumps({
+                "pre_transition_years": str(pre_y.quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)),
+                "post_transition_years": str(post_y.quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)),
+                "pre_transition_portion_hkd": str(pre_adj),
+                "post_transition_portion_hkd": str(post_adj),
+                "statutory_total_sp_lsp_hkd": str(total_capped),
+                "ermc_offset_applied_to_pre_only_hkd": str(ermc_used),
+                "ervc_offset_applied_hkd": str(ervc_on_pre + ervc_on_post),
+                "net_cash_sp_lsp_payable_hkd": str(cash_sp_lsp),
+                "payment_in_lieu_of_notice_hkd": str(notice_pay),
+                "total_cash_with_notice_hkd": str(cash_sp_lsp + notice_pay),
+            }, ensure_ascii=False)
         if op == "468":
             hours = [float(x) for x in (args.get("weekly_hours") or [])]
             ref = date.fromisoformat(str(args.get("reference_date") or "2026-02-01"))
@@ -674,25 +746,26 @@ def should_activate(
     if not msg:
         return False
 
-    # Keep specialized interactive workflows in agent.py untouched:
-    # - resume / offers / coach always stay on their dedicated flows
-    # - single-month wage_planner flows (no 【S1】/基准日 evidence packet) stay on wage_planner
-    if is_agent:
-        if intent in ("resume", "offers", "coach") and not _STRUCTURED_PACKET_RE.search(msg):
-            return False
-        if has_wage_plan and not _STRUCTURED_PACKET_RE.search(msg):
-            return False
-
     if llm_router.resolve_llm_config("flagship") is None:
         return False
 
-    # Check if this dossier is continuing a multi-turn grounded consultation
+    # Check multi-turn grounded continuity FIRST (before wage_plan/intent guards),
+    # so Turn 2 corrections on an active grounded session never fall back to rules!
     dossier = get_working_dossier(req.dossier_id)
     if dossier.get("is_sample_demo") or dossier.get("active_conflicts") or dossier.get("human_review_hold"):
         return False
     prior_turns, _, _ = _get_prior_turns(req.dossier_id, dossier)
     if prior_turns:
         return True
+
+    # Keep specialized interactive workflows in agent.py untouched:
+    # - resume / offers / coach stay on their dedicated flows unless a structured evidence packet is supplied
+    # - narrow single-month wage_planner flows (e.g. evaluate_decisions.py) stay on wage_planner
+    if is_agent:
+        if intent in ("resume", "offers", "coach") and not _STRUCTURED_PACKET_RE.search(msg):
+            return False
+        if has_wage_plan and not _STRUCTURED_PACKET_RE.search(msg) and not _WAGE_PLAN_BYPASS_RE.search(msg):
+            return False
 
     # Signal 1: Structured multi-source evidence packet (【S1】, S1 第1行, 基准日：...)
     if _STRUCTURED_PACKET_RE.search(msg):
