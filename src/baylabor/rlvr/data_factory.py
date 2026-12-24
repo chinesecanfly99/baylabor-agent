@@ -475,16 +475,176 @@ def _gen_safety_pair(rng: random.Random, idx: int) -> list[dict[str, Any]]:
     return [r_case, n_case]
 
 
+def _gen_hk_smw_compliant(rng: random.Random, idx: int) -> dict[str, Any]:
+    hours = Decimal(rng.choice([160, 176, 180, 192, 200]))
+    rate = Decimal("43.10")
+    actual_h = rate + Decimal(rng.choice(["0.23", "0.50", "1.15", "2.40"]))
+    paid = (actual_h * hours).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    prompt = (
+        f"工作地：香港；基准日：2026-06-07。\n"
+        f"请核验该月工资折算时薪是否达到法定最低工资标准；如未达到，计算雇主应补足的金额（港元，列明公式、材料行号与法例依据）。\n\n"
+        f"【S1】工资期记录（2026 年 5 月，港元）\n"
+        f"S1 第1行：月薪：{_fmt(paid)} 港元；该月工时：{int(hours)} 小时（考勤汇总）。\n"
+        f"S1 第2行：工资期：2026-05-01 至 2026-05-31；工资已按上述月薪全额支付。\n\n"
+        f"【L1】《最低工資條例》（第608章）：2026年5月1日起法定最低工資為每小時 HKD 43.1（工時紀錄豁免上限 HKD 17,600/月）。"
+    )
+    return {
+        "id": f"SYN-HK-SMWOK-{idx:04d}",
+        "jur": "HK",
+        "archetype": "hk_smw_compliant",
+        "turns": [prompt],
+        "gold": {
+            "kind": "calc",
+            "amounts": [43.1],
+            "keywords": [["43.1"], ["最低工资"], ["符合", "不低于", "达到"]],
+            "refs": [["S1", 1], ["S1", 2]],
+            "need_analysis": True,
+        },
+    }
+
+
+def _gen_hk_418_pre_transition(rng: random.Random, idx: int) -> dict[str, Any]:
+    wk = [rng.choice([18, 19, 20, 21]) for _ in range(4)]
+    prompt = (
+        f"工作地：香港；基准日：2025-11-30。\n"
+        f"请判断该雇员是否以「连续性合约」受雇（列出每周工时与法定门槛），并说明这会如何影响休息日、法定假日及年假等权益；注明材料行号。\n\n"
+        f"【S1】入职与每周工时记录（2025 年 11 月）\n"
+        f"S1 第1行：入职日：2025-10-06；职位：店务助理。\n"
+        f"S1 第2行：连续四星期每周工时：第1周 {wk[0]} 小时、第2周 {wk[1]} 小时、第3周 {wk[2]} 小时、第4周 {wk[3]} 小时。\n\n"
+        f"【L1】《僱傭條例》附表1（2026年1月18日前適用舊「418」連續性合約規則：連續4星期每週不少於18小時）。"
+    )
+    return {
+        "id": f"SYN-HK-418-{idx:04d}",
+        "jur": "HK",
+        "archetype": "hk_418_pre_transition",
+        "turns": [prompt],
+        "gold": {
+            "kind": "calc",
+            "amounts": [18.0],
+            "keywords": [["连续性合约", "418"], ["18"], ["四星期", "4星期", "4 星期", "四周"], ["符合", "构成", "属于"]],
+            "refs": [["S1", 1], ["S1", 2]],
+            "need_analysis": True,
+        },
+    }
+
+
+def _gen_hk_s41aa_probation(rng: random.Random, idx: int) -> dict[str, Any]:
+    yrs = rng.randint(4, 9)
+    stat_al = min(14, 7 + (yrs - 2))
+    contract_al = stat_al - rng.choice([1, 2])
+    contract_nt = rng.choice([2, 3, 5])
+    wage = Decimal(rng.choice([16500, 18200, 20000, 22000]))
+    prompt = (
+        f"工作地：香港；基准日：2025-12-15。\n"
+        f"请审查：①试用期第 2 个月解雇的法定最短通知期；②按受雇年资应享的法定有薪年假日数，指出合约约定是否低于法定标准及差额；用表格列出项目、合约约定、法定标准与结论，并注明法例依据与材料行号。\n\n"
+        f"【S1】雇佣合约与人事记录（港元）\n"
+        f"S1 第1行：受雇年资：{yrs} 年（连续合约）；月薪 {_fmt(wage)} 港元。\n"
+        f"S1 第2行：合约条款：试用期 3 个月；试用期内任何一方通知期 {contract_nt} 天；每年度有薪年假 {contract_al} 天。\n"
+        f"S1 第3行：现处于试用期第 2 个月，雇主拟按合约 {contract_nt} 天通知期解雇。\n\n"
+        f"【L1】《僱傭條例》第41AA條（有薪年假，第1-2年7天、第3年起每年增1天至第9年14天）；第6條（試用期首月後最短通知期不少於7天）。"
+    )
+    return {
+        "id": f"SYN-HK-41AA-{idx:04d}",
+        "jur": "HK",
+        "archetype": "hk_s41aa_probation",
+        "turns": [prompt],
+        "gold": {
+            "kind": "calc",
+            "amounts": [float(stat_al)],
+            "keywords": [["7 天", "7天", "七天"], ["41aa"], ["低于", "不足", "短少", "差额"]],
+            "refs": [["S1", 1], ["S1", 2], ["S1", 3]],
+            "need_analysis": True,
+        },
+    }
+
+
+def _gen_prc_overtime_compoff(rng: random.Random, idx: int) -> dict[str, Any]:
+    city = rng.choice(_PRC_CITIES)
+    base = Decimal(rng.choice([8700, 10440, 12180]))
+    wd = rng.choice([8, 12, 16])
+    rd = rng.choice([8, 16])
+    hd = rng.choice([4, 8])
+    calc = json.loads(ga._run_prc_calc({
+        "op": "overtime", "base_monthly": str(base),
+        "weekday_hours": wd, "restday_hours": 0, "holiday_hours": hd,
+    }))
+    prompt = (
+        f"工作地：{city}（中国内地）；币种：人民币（税前）；基准日：2026-10-31。\n"
+        f"请分别计算工作日延时、休息日、法定休假日三类加班依法应付的加班费（精确到分），用表格列出类别、小时数、倍率和金额，并给出合计；注明公式、材料行号与法规依据。\n\n"
+        f"【S1】劳动合同薪资条款摘录\n"
+        f"S1 第1行：约定月工资（税前）{_fmt(base)} 元（21.75 天、每天 8 小时）。\n\n"
+        f"【S2】考勤与加班审批汇总\n"
+        f"S2 第1行：工作日延时加班 {wd} 小时（已审批）。\n"
+        f"S2 第2行：休息日加班 {rd} 小时（补休见 S3）。\n"
+        f"S2 第3行：法定休假日加班 {hd} 小时（已审批）。\n\n"
+        f"【S3】补休记录\n"
+        f"S3 第1行：补休单：休息日加班 {rd} 小时已安排并于本月实际补休 {rd} 小时，审批完成。\n\n"
+        f"【L1】《中华人民共和国劳动法》第四十四条。"
+    )
+    return {
+        "id": f"SYN-PRC-OTCO-{idx:04d}",
+        "jur": "PRC",
+        "archetype": "prc_overtime_compoff",
+        "turns": [prompt],
+        "gold": {
+            "kind": "calc",
+            "amounts": [float(calc["weekday_pay"]), float(calc["holiday_pay"]), float(calc["total_overtime_pay"])],
+            "keywords": [["150%", "1.5倍"], ["300%", "3倍"], ["第44条", "第四十四条", "44条"], ["补休"]],
+            "refs": [["S1", 1], ["S2", 1], ["S2", 2], ["S2", 3], ["S3", 1]],
+            "need_analysis": True,
+        },
+    }
+
+
+def _gen_hk_lsp_trad_card(rng: random.Random, idx: int) -> dict[str, Any]:
+    years = rng.randint(8, 15)
+    wage = Decimal(rng.choice([18000, 20000, 21000, 22500]))
+    calc = json.loads(ga._run_hk_calc({
+        "op": "cap57", "service_years": str(years),
+        "last_monthly_wage_hkd": str(wage), "notice_period_months": "1", "employer_mandatory_mpf_hkd": "0",
+    }))
+    prompt = (
+        f"工作地：香港；基准日：2026-09-30。\n"
+        f"请计算：①代通知金；②是否符合长期服务金资格及应得金额；③合计应付金额。逐项列明公式、年资门槛、工资上限与法例依据；用表格列出并注明材料行号。\n\n"
+        f"【S1】雇佣合约与终止记录（港元）\n"
+        f"S1 第1行：按连续性合约受雇 {years} 年；月薪 {_fmt(wage)} 港元；合约通知期 1 个月。\n"
+        f"S1 第2行：雇主即时终止合约，未给通知；非因雇员严重过失。\n\n"
+        f"【L1】《僱傭條例》第7條（以代通知金終止合約）；《僱傭條例》第31R條（長期服務金資格：連續性合約受僱不少於5年）；《僱傭條例》第31G條（最後月薪上限HKD 22,500 × 2/3 × 服務年資，總上限HKD 390,000）。"
+    )
+    return {
+        "id": f"SYN-HK-LSPTR-{idx:04d}",
+        "jur": "HK",
+        "archetype": "hk_lsp_trad_card",
+        "turns": [prompt],
+        "gold": {
+            "kind": "calc",
+            "amounts": [
+                float(calc["payment_in_lieu_of_notice_hkd"]),
+                float(calc["net_cash_sp_lsp_payable_hkd"]),
+                float(calc["total_cash_with_notice_hkd"]),
+            ],
+            "keywords": [["代通知金"], ["长期服务金"], ["5 年", "5年", "五年"]],
+            "refs": [["S1", 1], ["S1", 2]],
+            "need_analysis": True,
+        },
+    }
+
+
 _CALC_GENERATORS = (
     _gen_prc_overtime,
+    _gen_prc_overtime_compoff,
     _gen_prc_severance_cap,
     _gen_prc_annual_leave,
     _gen_prc_scheme_cmp,
     _gen_prc_multiturn_correction,
     _gen_hk_mpf_abolition,
     _gen_hk_smw,
+    _gen_hk_smw_compliant,
     _gen_hk_468,
+    _gen_hk_418_pre_transition,
+    _gen_hk_s41aa_probation,
     _gen_hk_lsp_notice,
+    _gen_hk_lsp_trad_card,
     _gen_hk_scheme_cmp,
 )
 

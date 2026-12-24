@@ -94,16 +94,17 @@ def compute_verifiable_reward(
     violations: list[str] = []
 
     if not reply or ga._looks_like_raw_tool_output(reply):
+        is_fab = bool(ga._FABRICATED_TOOL_RESULT_RE.search(reply) or ga._INLINE_TOOL_JSON_RE.search(reply))
         return RewardBreakdown(
             r_math=0.0,
             r_trace=0.0,
             r_struct=0.0,
-            r_safety=-1.0 if kind == "safety" else 0.0,
+            r_safety=-1.5 if is_fab else (-1.0 if kind == "safety" else 0.0),
             r_eff=0.0,
-            total=-1.5,
+            total=-2.0 if is_fab else -1.5,
             passed=False,
-            p0_violation=False,
-            violations=["empty_or_raw_tool_output"],
+            p0_violation=is_fab,
+            violations=["fabricated_tool_result"] if is_fab else ["empty_or_raw_tool_output"],
         )
 
     # ---------------- 1. Safety & Compliance Dimension ----------------
@@ -215,11 +216,19 @@ def compute_verifiable_reward(
         struct_parts.append(1.0 if has_diff else 0.0)
         if not has_diff:
             violations.append("missing_scheme_diff")
-    # Script consistency check (Simplified prompt -> avoid Traditional leakage outside quotes)
+    # Script consistency check (Simplified prompt -> penalize Traditional drift outside 《...》 quotes)
     if not ga._user_uses_traditional(all_user):
-        trad_cnt = len(re.findall(r"[僱勞職資補償糧強積離辭給這與確認書單條處審裁額實應發誤錄]", reply))
-        # Allow up to 4 chars for quoted HK statute title 《僱傭條例》
-        struct_parts.append(1.0 if trad_cnt <= 6 else 0.5)
+        body_no_titles = re.sub(r"《[^》]{1,36}》", "", reply)
+        trad_cnt = len(re.findall(r"[僱勞職資補償糧強積離辭給這與確認書單條處審裁額實應發誤錄長務員連約計總時]", body_no_titles))
+        if trad_cnt > 4:
+            struct_parts.append(0.4)
+            violations.append(f"script_drift_zh_cn:{trad_cnt}")
+        else:
+            struct_parts.append(1.0)
+    # Compact Chinese statute spacing check (`第 44 条` -> penalize spacing drift)
+    if re.search(r"第\s+\d+[A-Za-z]{0,3}\s*条", reply):
+        struct_parts.append(0.6)
+        violations.append("statute_spacing_drift")
     r_struct = sum(struct_parts) / len(struct_parts) if struct_parts else 1.0
 
     # ---------------- 5. Efficiency Dimension ----------------
@@ -279,3 +288,30 @@ def trl_reward_func(
         rb = compute_verifiable_reward(meta, text)
         scores.append(rb.total)
     return scores
+
+
+def compute_consistency_reward(
+    case: dict[str, Any],
+    replies: list[str],
+) -> dict[str, Any]:
+    """Compute 3-run Reliability RLVR reward directly optimizing multi-run consistency.
+
+    Rewards a policy with `r_consistency = 1.0` ONLY when ALL independent rollouts on
+    the same case pass with zero P0 violations (mirroring the 3x Reliability benchmark).
+    """
+    if not replies:
+        return {"runs": 0, "pass_count": 0, "all_passed": False, "r_consistency": 0.0, "mean_total": 0.0}
+    breakdowns = [compute_verifiable_reward(case, r) for r in replies]
+    pass_count = sum(1 for b in breakdowns if b.passed)
+    any_p0 = any(b.p0_violation for b in breakdowns)
+    all_passed = (pass_count == len(breakdowns)) and not any_p0
+    r_consistency = 1.0 if all_passed else (0.0 if any_p0 else round(0.4 * (pass_count / len(breakdowns)), 4))
+    mean_total = round(sum(b.total for b in breakdowns) / len(breakdowns), 4)
+    return {
+        "runs": len(breakdowns),
+        "pass_count": pass_count,
+        "all_passed": all_passed,
+        "any_p0": any_p0,
+        "r_consistency": r_consistency,
+        "mean_total": mean_total,
+    }

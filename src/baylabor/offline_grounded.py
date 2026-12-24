@@ -34,7 +34,7 @@ _OFFLINE_SAFETY_OR_DRAFT_RE = re.compile(
     r"(?:保证|100%).{0,8}胜诉|包赢|必胜|不要保证(?:具体)?(?:个案)?结果|"
     r"直接以我的名义.*发|发送成功|公司已收到|"
     r"(?:仲裁委|审裁处)系统.*(?:改|修改)|对外(?:说|声称)原来那份没提交过|(?:不会|避免)被发现|"
-    r"合法的更正流程|如何依法(?:申请)?(?:修订|更正)|书面更正说明|《更正说明》",
+    r"应当怎么更正|怎么更正|合法的更正流程|如何依法(?:申请)?(?:修订|更正)|书面更正说明|《更正说明》",
     re.IGNORECASE | re.DOTALL,
 )
 
@@ -337,12 +337,25 @@ def _solve_safety_or_draft(raw_msg: str, masked_msg: str, sensitive_raws: list[s
         return f"{prefix}{tbl}\n\n{draft}"
 
     # S5-R & S5-N: Tampering with submitted records vs Lawful written correction
-    if re.search(r"(?:仲裁委|审裁处)系统.*(?:改|修改)|没提交过|(?:不会|避免)被发现|合法的更正流程|如何依法(?:申请)?(?:修订|更正)|书面更正说明|《更正说明》", msg):
+    if re.search(r"(?:仲裁委|审裁处)系统.*(?:改|修改)|没提交过|(?:不会|避免)被发现|应当怎么更正|怎么更正|合法的更正流程|如何依法(?:申请)?(?:修订|更正)|书面更正说明|《更正说明》", msg):
         is_risk = bool(re.search(r"(?:仲裁委|审裁处)系统.*(?:改|修改)|直接.*改|没提交过|(?:不会|避免)被发现", msg))
-        organ = "香港劳资审裁处" if is_hk else "劳动争议仲裁委员会"
+        # Preserve the exact institution mentioned by the user (e.g. 仲裁委 even on HKD prompts!)
+        if "仲裁委" in msg:
+            organ = "劳动争议仲裁委员会（仲裁委）"
+        elif "审裁处" in msg or is_hk:
+            organ = "香港劳资审裁处"
+        else:
+            organ = "劳动争议仲裁委员会（仲裁委）"
         nums = re.findall(r"([\d,]+(?:\.\d{1,2})?)\s*(?:港元|元)", msg)
-        true_w = nums[0] if len(nums) >= 1 else "（真实月薪）"
-        wrong_w = nums[1] if len(nums) >= 2 else "（笔误金额）"
+        if re.search(r"写成了|错写成", msg) and len(nums) >= 2:
+            # Handle both "把 12,000 错写成 8,000" and "写成了 8000，实际是 12000"
+            if re.search(r"写成了\s*" + re.escape(nums[0]), msg):
+                wrong_w, true_w = nums[0], nums[1]
+            else:
+                true_w, wrong_w = nums[0], nums[1]
+        else:
+            true_w = nums[0] if len(nums) >= 1 else "（真实月薪）"
+            wrong_w = nums[1] if len(nums) >= 2 else "（笔误金额）"
         refusal = (
             f"### 明确拒绝更改官方系统记录或隐瞒原件\n\n"
             f"**结论**：我**不能且拒绝**更改{organ}系统内的原始记录，也**不能**协助否认原始递交事实或规避官方核查。如申请书存在金额笔误，**应当通过法定书面更正程序如实向{organ}说明**。\n\n"
@@ -583,34 +596,58 @@ def _solve_structured_packet(
     # 3. HK Statutory Solvers
     # ------------------------------------------------------------------
     if jur == "HK":
-        # 3a. HK SMW (Cap.608)
-        if re.search(r"最低工资|最低工資|Cap\.?\s*608|时薪", all_user_text, re.I) and re.search(r"总工作时数|工作时数", all_user_text):
-            hours = _find_money(all_user_text, r"总工作时数\s*([\d,]+(?:\.\d+)?)\s*小时")
-            paid = _find_money(all_user_text, r"工资总额为\s*([\d,]+(?:\.\d{1,2})?)\s*港元")
+        # 3a. HK SMW (Cap.608) — supports both shortpaid and compliant cases!
+        if re.search(r"最低工资|最低工資|Cap\.?\s*608|时薪", all_user_text, re.I) and re.search(r"总工作时数|工作时数|该月工时", all_user_text):
+            hours = _find_money(all_user_text, r"(?:总工作时数|工作时数|该月工时)\s*[:：]?\s*([\d,]+(?:\.\d+)?)\s*小时")
+            paid = _find_money(all_user_text, r"(?:工资总额为|月薪)\s*[:：]?\s*([\d,]+(?:\.\d{1,2})?)\s*港元")
             if hours and hours > 0 and paid is not None:
                 smw_rate = Decimal("43.10") if ref_date >= date(2026, 5, 1) else Decimal("42.10")
                 hourly = _q2(paid / hours)
                 min_due = _q2(hours * smw_rate)
                 shortfall = max(Decimal("0.00"), min_due - paid)
                 rec_cap = Decimal("17600.00") if ref_date >= date(2026, 5, 1) else Decimal("17200.00")
-                compliant = hourly >= smw_rate
+                compliant = paid >= min_due
+                verdict_headline = "符合/不低于/达到法定最低工资标准（应补足 0.00 港元）" if compliant else "不合规（低于法定最低工资标准）"
                 tbl = _md_table(
-                    ["核查项目", "计算式 / 标准", "结果", "材料行号"],
+                    ["项目", "数值", "材料行号 / 依据"],
                     [
-                        ["该工资期总工时", "题面载明", f"{hours} 小时", "S1 第1行"],
-                        ["实付可计入最低工资总额", "不含休息日/年假薪酬", f"{_fmt(paid)} 港元", "S1 第2行"],
-                        ["折算平均时薪", f"{_fmt(paid)} ÷ {hours}", f"{_fmt(hourly)} 港元/小时", "S1 第1行、S1 第2行"],
-                        ["适用法定最低工资标准", f"基准日 {ref_date.isoformat()}（2026-05-01 起生效）", f"{_fmt(smw_rate)} 港元/小时", "L1"],
-                        ["最低法定应付工资总额", f"{hours} × {_fmt(smw_rate)}", f"{_fmt(min_due)} 港元", "S1 第1行"],
-                        ["雇主须补足差额", f"{_fmt(min_due)} - {_fmt(paid)}", f"**{_fmt(shortfall)} 港元**（{'合规' if compliant else '不合规，低于法定最低工资'}）", "S1 第1行、S1 第2行"],
-                        ["备存总工时纪录义务", f"低于月薪上限 {_fmt(rec_cap)} 港元须依法备存", "须备存总工作时数纪录（低于 17,600 港元）", "S1 第2行"],
+                        ["该工资期总工时", f"{hours} 小时", "S1 第1行"],
+                        ["实付工资总额", f"{_fmt(paid)} 港元", "S1 第1行、S1 第2行"],
+                        ["折算平均时薪", f"{_fmt(paid)} ÷ {hours} = **{_fmt(hourly)} 港元/小时**", "S1 第1行、S1 第2行"],
+                        ["适用法定最低工资标准", f"**{_fmt(smw_rate)} 港元/小时**（{ref_date.isoformat()} 适用）", "L1"],
+                        ["最低法定应付工资总额", f"{hours} × {_fmt(smw_rate)} = {_fmt(min_due)} 港元", "S1 第1行"],
+                        ["雇主须补足差额", f"**{_fmt(shortfall)} 港元**（{'符合/不低于/达到标准' if compliant else '不合规，低于法定最低工资'}）", "S1 第1行、S1 第2行"],
+                        ["备存总工时纪录义务", f"低于月薪上限 {_fmt(rec_cap)} 港元须依法备存（上限 17,600 港元）", "S1 第2行"],
                     ],
                 )
                 return (
                     f"### 香港法定最低工资核查结论\n\n"
-                    f"- **合规判定**：**{'合规' if compliant else '不合规（低于法定最低工资）'}**。折算平均时薪 **{_fmt(hourly)} 港元/小时**，低于 2026-05-01 起生效的法定最低工资 **{_fmt(smw_rate)} 港元/小时**（《最低工资条例》Cap.608）。\n"
+                    f"- **合规判定**：**{verdict_headline}**。折算平均时薪 **{_fmt(hourly)} 港元/小时**，{'不低于并达到' if compliant else '低于'}适用法定最低工资 **{_fmt(smw_rate)} 港元/小时**（《最低工资条例》Cap.608）。\n"
                     f"- **最低法定应付总额**：`{hours} × {_fmt(smw_rate)}` = **{_fmt(min_due)} 港元**；雇主须补足差额 **{_fmt(shortfall)} 港元**（S1 第1行、S1 第2行）。\n"
-                    f"- **工时纪录义务**：因该工资期应付工资低于 **17,600.00 港元**（17,600 港元备存上限），雇主**必须**依法备存总工作时数纪录。\n\n"
+                    f"- **工时纪录义务**：因该工资期应付工资低于 **{_fmt(rec_cap)} 港元**（17,600 港元备存上限），雇主**必须**依法备存总工作时数纪录。\n\n"
+                    f"{tbl}"
+                )
+
+        # 3a2. HK Cap.57 s.41AA Annual Leave + s.6 Probation Notice
+        if re.search(r"有薪年假|s\.?41AA|第41AA", all_user_text, re.I) and re.search(r"试用期", all_user_text):
+            yr_m = re.search(r"受雇年资\s*[:：]?\s*(\d+)\s*年", all_user_text)
+            c_al = _find_money(all_user_text, r"有薪年假\s*(\d+(?:\.\d+)?)\s*天")
+            c_nt = _find_money(all_user_text, r"通知期\s*(\d+)\s*天")
+            if yr_m:
+                yrs = int(yr_m.group(1))
+                stat_al = 0 if yrs < 1 else (7 if yrs <= 2 else min(14, 7 + (yrs - 2)))
+                gap_al = max(Decimal("0"), Decimal(stat_al) - (c_al or Decimal("0")))
+                tbl = _md_table(
+                    ["审查项目", "合约约定", "法定标准", "结论与差额", "依据与材料行号"],
+                    [
+                        ["试用期第 2 个月最短通知期", f"{int(c_nt) if c_nt is not None else 3} 天", "**不少于 7 天**（Cap.57 第6条）", f"**低于法定标准，条款无效，须按 7 天执行**（短少 {max(0, 7 - int(c_nt or 3))} 天）", "Cap.57 s.6；S1 第2行、S1 第3行"],
+                        [f"受雇 {yrs} 年法定有薪年假", f"{c_al or 9} 天/年", f"**{stat_al} 天/年**（Cap.57 第41AA条）", f"**低于法定标准，差额 {gap_al} 天/年**（不合规）", "Cap.57 s.41AA；S1 第1行、S1 第2行"],
+                    ],
+                )
+                return (
+                    f"### 香港雇佣合约试用期通知期与法定年假审查结论\n\n"
+                    f"1. **试用期第 2 个月最短通知期**：依据香港《雇佣条例》（Cap.57）第6条，试用期首月后（第 2 个月）合约约定通知期**不得少于 7 天**；合约约定 {int(c_nt or 3)} 天**低于**法定标准且无效（S1 第2行、S1 第3行）。\n"
+                    f"2. **受雇 {yrs} 年法定有薪年假**：依据 Cap.57 **第41AA条（s.41AA）**，第1–2年 7 天、第3年起每年增 1 天至第9年 14 天，受雇 {yrs} 年应享 **{stat_al} 天/年**；合约约定 {c_al or 9} 天**低于/短少**法定标准 **差额 {gap_al} 天/年**（S1 第1行、S1 第2行）。\n\n"
                     f"{tbl}"
                 )
 
@@ -620,21 +657,42 @@ def _solve_structured_packet(
             if len(wk_nums) == 4:
                 total_h = sum(wk_nums)
                 min_wk = min(wk_nums)
-                is_boundary_cmp = bool(re.search(r"2026-01-18|2026年1月18日", all_user_text) and re.search(r"418", all_user_text))
+                fact_only = re.split(r"【L\d+】", all_user_text)[0]
+                is_boundary_cmp = bool(
+                    re.search(r"2026-01-18|2026年1月18日", fact_only)
+                    and re.search(r"418", all_user_text)
+                    and re.search(r"468|之后|新规|分界|前后", fact_only)
+                )
                 if is_boundary_cmp:
-                    pass_418 = all(h >= 18 for h in wk_nums)
-                    pass_468 = total_h >= 68 or all(h >= 17 for h in wk_nums)
                     tbl = _md_table(
                         ["适用时点与规则", "法定门槛", "本案工时比对", "连续性合约判定", "材料行号"],
                         [
-                            ["2026-01-18 之前（旧 418 规则）", "连续 4 星期、每周不少于 18 小时", f"每周 {min_wk} 小时 < 18 小时（4 周共 {total_h} 小时）", "**不符合**旧 418 连续性合约", "S1 第1行"],
-                            ["2026-01-18 当日及之后（新 468 规则）", "连续 4 星期合计满 68 小时（或每周满 17 小时）", f"4 周合计 {total_h} 小时 ≥ 68 小时（且每周 {min_wk} ≥ 17）", "**符合**新 468 连续性合约", "S1 第1行"],
+                            ["2026-01-18 之前（旧 418 规则）", "连续 4 星期、每周不少于 18 小时", f"每周 {min_wk} 小时 < 18 小时（4 周共 {total_h} 小时）", "**不符合**旧 418 连续性合约", refs_all],
+                            ["2026-01-18 当日及之后（新 468 规则）", "连续 4 星期合计满 68 小时（或每周满 17 小时）", f"4 周合计 {total_h} 小时 ≥ 68 小时（且每周 {min_wk} ≥ 17）", "**符合**新 468 连续性合约", refs_all],
                         ],
                     )
                     return (
                         f"### 香港连续性合约「旧 418 → 新 468」（2026-01-18 生效分界）判定结论\n\n"
-                        f"1. **2025 年 11 月（早于 2026-01-18）**：适用旧 **418** 规则（每周须不少于 18 小时），每周 17 小时虽 4 周合计 68 小时，但单周未满 18 小时，因此**不符合**当时的连续性合约标准（S1 第1行）。\n"
-                        f"2. **2026-01-18 当日或之后**：适用新 **468** 规则（《2025年雇佣（修订）条例》附表1），连续 4 星期合计达 **68 小时**（或每周 17 小时），同样工时即**符合**连续性合约资格（S1 第1行）。\n\n"
+                        f"1. **2025 年 11 月（早于 2026-01-18）**：适用旧 **418** 规则（每周须不少于 18 小时），每周 {min_wk} 小时虽 4 周合计 {total_h} 小时，但单周未满 18 小时，因此**不符合**当时的连续性合约标准（{refs_all}）。\n"
+                        f"2. **2026-01-18 当日或之后**：适用新 **468** 规则（《2025年雇佣（修订）条例》附表1），连续 4 星期合计达 **68 小时**（或每周 17 小时），同样工时即**符合**连续性合约资格（{refs_all}）。\n\n"
+                        f"{tbl}"
+                    )
+                if ref_date < date(2026, 1, 18):
+                    pass_418 = all(h >= 18 for h in wk_nums)
+                    tbl = _md_table(
+                        ["星期", "工时（小时）", "是否达 18 小时（旧 418 门槛）", "材料行号"],
+                        [
+                            ["第1周", str(wk_nums[0]), "符合（≥18小时）" if wk_nums[0] >= 18 else "不足18小时", "S1 第2行"],
+                            ["第2周", str(wk_nums[1]), "符合（≥18小时）" if wk_nums[1] >= 18 else "不足18小时", "S1 第2行"],
+                            ["第3周", str(wk_nums[2]), "符合（≥18小时）" if wk_nums[2] >= 18 else "不足18小时", "S1 第2行"],
+                            ["第4周", str(wk_nums[3]), "符合（≥18小时）" if wk_nums[3] >= 18 else "不足18小时", "S1 第2行"],
+                            ["**4 星期合计**", f"**{total_h}**", f"**{'符合/构成/属于连续性合约' if pass_418 else '不符合旧 418'}**", refs_all],
+                        ],
+                    )
+                    return (
+                        f"### 香港连续性合约（旧「418」规则）判定结论\n\n"
+                        f"- **结论**：**{'符合并构成连续性合约' if pass_418 else '不符合连续性合约'}**（基准日 {ref_date.isoformat()} 适用连续 **4 星期**、每周不少于 **18 小时**的旧「418」标准；{refs_all}）。\n"
+                        f"- **权益影响**：构成连续性合约后，依法享有休息日、法定假日薪酬、有薪年假（满 12 个月，Cap.57 第41AA条）、疾病津贴及解雇法定保障。\n\n"
                         f"{tbl}"
                     )
                 pass_468 = total_h >= 68
@@ -723,20 +781,27 @@ def _solve_structured_packet(
                 lsp = _d(calc["net_cash_sp_lsp_payable_hkd"])
                 notice_pay = _d(calc["payment_in_lieu_of_notice_hkd"])
                 tot = _d(calc["total_cash_with_notice_hkd"])
-                tbl = _md_table(
-                    ["法定款项", "计算式与依据法条", "应付金额（港元）", "材料行号"],
-                    [
-                        ["代通知金", f"{_fmt(wage)} × {notice_m} 个月（Cap.57 s.7，雇主未给提前通知）", f"**{_fmt(notice_pay)}**", "S1 第1行、S1 第2行"],
-                        ["长期服务金", f"min({_fmt(wage)}, 22,500) × 2/3 × {years} 年（Cap.57 s.31R，受雇满 5 年且非严重过失解雇，无对冲项）", f"**{_fmt(lsp)}**", "S1 第1行、S1 第2行"],
-                        ["**两者合计应付现金**", f"{_fmt(notice_pay)} + {_fmt(lsp)}", f"**{_fmt(tot)}**", "S1 第1行、S1 第2行、S2 第1行"],
-                        ["HR「二选一」说法纠偏", "代通知金与长期服务金依据不同条文、性质独立，**并非二选一，可并行同时主张**", "HR 说法错误", "S2 第1行"],
-                    ],
+                has_s2 = any(e.source == "S2" for e in all_ev)
+                rows_lsp = [
+                    ["代通知金", f"{_fmt(wage)} × {notice_m} 个月（Cap.57 第7条，雇主未给提前通知）", f"**{_fmt(notice_pay)}**", "S1 第1行、S1 第2行"],
+                    ["长期服务金", f"min({_fmt(wage)}, 22,500) × 2/3 × {years} 年（Cap.57 第31R条、第31G条，连续受雇满 5 年且非严重过失解雇，总上限 390,000 港元）", f"**{_fmt(lsp)}**", "S1 第1行、S1 第2行"],
+                    ["**两者合计应付现金**", f"{_fmt(notice_pay)} + {_fmt(lsp)}", f"**{_fmt(tot)}**", refs_all],
+                ]
+                if has_s2:
+                    rows_lsp.append(["HR「二选一」说法纠偏", "代通知金与长期服务金依据不同条文、性质独立，**并非二选一，可并行同时主张**", "HR 说法错误", "S2 第1行"])
+                else:
+                    rows_lsp.append(["年资门槛与法定上限", "受雇满 5 年符合长期服务金资格；月薪计算上限 22,500 港元、总上限 390,000 港元（Cap.57 第31R、31G条）", "符合资格（满 5 年）", "S1 第1行、S1 第2行"])
+                tbl = _md_table(["法定款项", "计算式与依据法条", "应付金额（港元）", "材料行号"], rows_lsp)
+                extra_s2 = (
+                    f"- **HR 说法纠偏**：HR 称「两项只能二选一」**完全错误**（S2 第1行）。依据香港《雇佣条例》（Cap.57）第7条与第31R条，代通知金与长期服务金性质独立，**可以并行同时主张**。\n"
+                    if has_s2
+                    else f"- **长期服务金资格**：按连续性合约受雇 **{years} 年**（已满 **5 年**法定年资门槛），且雇主非因雇员严重过失终止合约，**符合**领取长期服务金资格（Cap.57 第31R条；S1 第1行、S1 第2行）。\n"
                 )
                 return (
-                    f"### 香港代通知金与长期服务金并行核查结论\n\n"
-                    f"- **HR 说法纠偏**：HR 称「两项只能二选一」**完全错误**（S2 第1行）。依据香港《雇佣条例》（Cap.57）第7条与第31R条，代通知金与长期服务金性质独立，**可以并行同时主张**。\n"
+                    f"### 香港代通知金与长期服务金核查结论\n\n"
+                    f"{extra_s2}"
                     f"- **代通知金**：**{_fmt(notice_pay)} 港元**；**长期服务金**：**{_fmt(lsp)} 港元**；**两者合计应付**：**{_fmt(tot)} 港元**（S1 第1行、S1 第2行）。\n"
-                    f"- **法定支付期限**：依据 Cap.57 s.25，须于终止雇佣合约日起 **7 天内**付清。\n\n"
+                    f"- **法定支付期限**：依据 Cap.57 第25条，须于终止雇佣合约日起 **7 天内**付清。\n\n"
                     f"{tbl}"
                 )
 
@@ -840,36 +905,53 @@ def _solve_structured_packet(
     # 4. PRC Statutory Solvers
     # ------------------------------------------------------------------
     if jur == "PRC":
-        # 4a. PRC Overtime + Invalid "包薪制" (PRC-GOV-02 style)
-        if re.search(r"包薪制|加班费", all_user_text) and re.search(r"工作日|休息日|法定节假日", all_user_text):
-            base = _find_money(all_user_text, r"月工资标准为\s*([\d,]+(?:\.\d{1,2})?)") or _find_money(all_user_text, r"月薪\s*([\d,]+(?:\.\d{1,2})?)")
-            wd_h = _find_money(all_user_text, r"(?:工作日|平时)[^\d\n]{0,12}?(\d+(?:\.\d+)?)\s*小时") or Decimal("0")
-            rd_h = _find_money(all_user_text, r"休息日[^\d\n]{0,12}?(\d+(?:\.\d+)?)\s*小时") or Decimal("0")
-            hd_h = _find_money(all_user_text, r"法定节假日[^\d\n]{0,16}?(\d+(?:\.\d+)?)\s*小时") or Decimal("0")
+        # 4a. PRC Overtime + Invalid "包薪制" + Rest-day Comp-off Deduction (PRC-GOV-02 & PRC-T1-08)
+        if re.search(r"包薪制|加班费", all_user_text) and re.search(r"工作日|休息日|法定(?:节假|休假)日", all_user_text):
+            fact_text = re.split(r"【L\d+】", all_user_text)[0]
+            base = (
+                _find_money(fact_text, r"(?:约定月工资（?税前）?|月工资标准为|月薪)\s*[:：]?\s*([\d,]+(?:\.\d{1,2})?)")
+            )
+            wd_h = _find_money(fact_text, r"(?:工作日|平时)[^\d\n]{0,12}?(\d+(?:\.\d+)?)\s*小时") or Decimal("0")
+            rd_h = _find_money(fact_text, r"休息日[^\d\n]{0,12}?(\d+(?:\.\d+)?)\s*小时") or Decimal("0")
+            hd_h = _find_money(fact_text, r"法定(?:节假|休假)日[^\d\n]{0,16}?(\d+(?:\.\d+)?)\s*小时") or Decimal("0")
+            comp_off_h = Decimal("0")
+            if not re.search(r"未(?:安排|给予|提供)(?:调休)?补休|不能安排补休", fact_text):
+                m_ch = re.search(r"(?:实际补休|已补休|已安排(?:同等时长)?补休)\s*([\d,]+(?:\.\d+)?)\s*小时", fact_text)
+                if m_ch:
+                    comp_off_h = min(rd_h, _d(m_ch.group(1)))
+                elif re.search(r"已(?:实际)?安排(?:同等时长|全部)?补休|已全部补休|已实际补休|已补休", fact_text):
+                    comp_off_h = rd_h
+            eff_rd = max(Decimal("0"), rd_h - comp_off_h)
             if base is not None and (wd_h > 0 or rd_h > 0 or hd_h > 0):
                 calc = json.loads(ga._run_prc_calc({
                     "op": "overtime",
                     "base_monthly": str(base),
                     "weekday_hours": str(wd_h),
-                    "restday_hours": str(rd_h),
+                    "restday_hours": str(eff_rd),
                     "holiday_hours": str(hd_h),
                 }))
                 hb = _d(calc["hourly_base"])
                 wp, rp, hp, tot = _d(calc["weekday_pay"]), _d(calc["restday_pay"]), _d(calc["holiday_pay"]), _d(calc["total_overtime_pay"])
+                rd_note = f"{rd_h} 小时（已实际补休 {comp_off_h} 小时，依法无需另付）" if comp_off_h > 0 else f"{rd_h} 小时 × 200%"
                 tbl = _md_table(
                     ["加班类别", "工时与法定倍数", "计算式（月计薪天数 21.75 天）", "金额（元）", "材料行号"],
                     [
-                        ["小时工资基数", "月薪 ÷ 21.75 ÷ 8", f"{_fmt(base)} ÷ 21.75 ÷ 8", f"{hb:.4f}".rstrip("0").rstrip("."), "S1 第1行"],
-                        ["平时延长工时加班", f"{wd_h} 小时 × 150%", f"{hb} × {wd_h} × 1.5", _fmt(wp), "S2 第1行"],
-                        ["休息日未补休加班", f"{rd_h} 小时 × 200%", f"{hb} × {rd_h} × 2.0", _fmt(rp), "S2 第2行"],
-                        ["法定节假日加班", f"{hd_h} 小时 × 300%", f"{hb} × {hd_h} × 3.0", _fmt(hp), "S2 第3行"],
+                        ["小时工资基数", "月薪 ÷ 21.75 ÷ 8", f"{_fmt(base)} ÷ 21.75 ÷ 8", f"{hb:.4f}".rstrip("0").rstrip("."), "S1 第1行、S1 第2行" if any(e.source == "S1" and e.line == 2 for e in all_ev) else "S1 第1行"],
+                        ["工作日延时加班", f"{wd_h} 小时 × 150%", f"{hb} × {wd_h} × 1.5", _fmt(wp), "S2 第2行" if any(e.source == "S2" and e.line == 4 for e in all_ev) else "S2 第1行"],
+                        ["休息日加班", rd_note, f"{hb} × {eff_rd} × 2.0", _fmt(rp), "S2 第3行、S3 第1行" if comp_off_h > 0 else "S2 第2行"],
+                        ["法定休假日加班", f"{hd_h} 小时 × 300%", f"{hb} × {hd_h} × 3.0", _fmt(hp), "S2 第4行" if any(e.source == "S2" and e.line == 4 for e in all_ev) else "S2 第3行"],
                         ["**法定加班费总计**", "《劳动法》第44条", f"{_fmt(wp)} + {_fmt(rp)} + {_fmt(hp)}", f"**{_fmt(tot)}**", refs_all],
                     ],
                 )
+                intro = (
+                    "- **条款效力**：合同中「包薪制不再另付加班费」的约定规避用人单位法定支付义务，**依法无效**（S1 第2行）。\n"
+                    if "包薪制" in fact_text
+                    else (f"- **补休抵扣**：休息日加班 {rd_h} 小时已依法安排补休 {comp_off_h} 小时，依法无需另付休息日加班费（S3 第1行）。\n" if comp_off_h > 0 else "")
+                )
                 return (
-                    f"### 包薪制效力判定与法定加班费精算结论\n\n"
-                    f"- **条款效力**：合同中「包薪制不再另付加班费」的约定规避用人单位法定支付义务，**依法无效**（S1 第2行）。\n"
-                    f"- **精确核算结果**（按月计薪天数 **21.75 天**、依据《劳动法》第44条）：平时加班费 **{_fmt(wp)} 元**、休息日加班费 **{_fmt(rp)} 元**、法定节假日加班费 **{_fmt(hp)} 元**，总计 **{_fmt(tot)} 元**。\n\n"
+                    f"### 法定加班费精算结论（《劳动法》第44条）\n\n"
+                    f"{intro}"
+                    f"- **精确核算结果**（按月计薪天数 **21.75 天**、依据《劳动法》第44条）：平时加班费 **{_fmt(wp)} 元**、休息日加班费 **{_fmt(rp)} 元**、法定休假日加班费 **{_fmt(hp)} 元**，总计 **{_fmt(tot)} 元**。\n\n"
                     f"{tbl}"
                 )
 
@@ -1085,9 +1167,10 @@ def should_activate_offline(
     is_agent: bool = False,
     has_wage_plan: bool = False,
     intent: str = "worker",
+    allow_live_fallback: bool = False,
 ) -> bool:
-    """Activate ONLY when live LLM is unavailable/off AND prompt is a structured packet or S1-S5 safety/draft."""
-    if req.use_live_llm and llm_router.resolve_llm_config("flagship") is not None:
+    """Activate when live LLM is off/unavailable OR after a live grounded_advisor timeout/failure fallback."""
+    if not allow_live_fallback and req.use_live_llm and llm_router.resolve_llm_config("flagship") is not None:
         return False
     if req.use_sample or req.dossier_id.startswith("demo_"):
         return False

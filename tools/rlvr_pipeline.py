@@ -30,19 +30,29 @@ from baylabor.worker_schemas import WorkerConsultRequest
 
 
 def _make_live_policy(provider: str, model: str, api_key: str, timeout_s: float = 75.0):
-    base_url = "https://api.deepseek.com" if provider == "deepseek" else "https://api.scnet.ai/api/llm/v1"
-    client = httpx.Client(trust_env=False, timeout=timeout_s)
+    from baylabor import llm_router
+    urls = {
+        "deepseek": "https://api.deepseek.com",
+        "scnet": "https://api.scnet.ai/api/llm/v1",
+        "qwen": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    }
+    base_url = urls[provider]
+    profile = llm_router.get_model_profile(provider, model)
+    client = httpx.Client(trust_env=False, timeout=max(timeout_s, profile["call_timeout_s"]))
 
     def _policy(messages: list[dict[str, str]]) -> str:
         payload: dict[str, Any] = {
             "model": model,
             "messages": messages,
-            "max_tokens": 4096,
-            "temperature": 0.1,
+            "max_tokens": profile["max_tokens"],
         }
+        if profile["allow_temperature"]:
+            payload["temperature"] = 0.0
         if provider == "deepseek":
             payload["thinking"] = {"type": "disabled"}
-        elif provider == "scnet" and model.startswith(("Qwen3", "DeepSeek-V4", "Kimi-K3.1")):
+        elif provider == "scnet":
+            llm_router._scnet_options(payload, keep_thinking=False)
+        elif provider == "qwen":
             payload["enable_thinking"] = False
         r = client.post(
             f"{base_url}/chat/completions",
@@ -51,7 +61,8 @@ def _make_live_policy(provider: str, model: str, api_key: str, timeout_s: float 
         )
         r.raise_for_status()
         data = r.json()
-        return str(((data.get("choices") or [{}])[0].get("message") or {}).get("content") or "").strip()
+        raw_txt = str(((data.get("choices") or [{}])[0].get("message") or {}).get("content") or "").strip()
+        return llm_router._strip_think_tags(raw_txt)
 
     return _policy, client
 
@@ -93,7 +104,7 @@ def cmd_collect_sft(args: argparse.Namespace) -> int:
     client = None
     live_policy = None
     if args.provider != "offline":
-        env_var = "DEEPSEEK_API_KEY" if args.provider == "deepseek" else "SCNET_API_KEY"
+        env_var = {"deepseek": "DEEPSEEK_API_KEY", "scnet": "SCNET_API_KEY", "qwen": "DASHSCOPE_API_KEY"}[args.provider]
         api_key = os.getenv(env_var, "").strip()
         if not api_key:
             print(f"ERROR: {env_var} environment variable is required for provider={args.provider}", file=sys.stderr)
@@ -181,7 +192,7 @@ def main() -> int:
     s = sub.add_parser("collect-sft")
     s.add_argument("--input", required=True)
     s.add_argument("--output", required=True)
-    s.add_argument("--provider", choices=["offline", "deepseek", "scnet"], default="offline")
+    s.add_argument("--provider", choices=["offline", "deepseek", "scnet", "qwen"], default="offline")
     s.add_argument("--model", default="deepseek-flash")
     s.add_argument("--limit", type=int, default=50)
 

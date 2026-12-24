@@ -248,11 +248,13 @@ def complete(card, prompt, payload, tier):
 def guided_consult(req, *, case_turn=None):
     if case_turn is None:
         from . import grounded_advisor, offline_grounded
+        live_tried = False
         if grounded_advisor.should_activate(req, is_agent=False):
+            live_tried = True
             grounded = grounded_advisor.run_grounded_consultation(req, is_agent=False)
             if grounded is not None:
                 return grounded
-        if offline_grounded.should_activate_offline(req, is_agent=False):
+        if offline_grounded.should_activate_offline(req, is_agent=False, allow_live_fallback=live_tried):
             off_res = offline_grounded.run_offline_grounded_consultation(req, is_agent=False)
             if off_res is not None:
                 return off_res

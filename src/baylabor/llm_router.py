@@ -62,6 +62,48 @@ _SCNET_ERRORS = {
 }
 _SCNET_SWITCHABLE = ("Qwen3", "DeepSeek-V4", "Kimi-K3.1", "GLM-5.2", "GLM-5.1")
 _SCNET_LOW_EFFORT = ("GLM-5.4", "GLM-5.3", "Kimi-K3")
+_THINK_BLOCK_RE = None
+
+
+def _strip_think_tags(text: str) -> str:
+    """Strip leaked <think>/<thought> CoT blocks emitted by some hosted Qwen/DeepSeek/custom endpoints."""
+    global _THINK_BLOCK_RE
+    if not text or "<" not in text:
+        return text
+    if _THINK_BLOCK_RE is None:
+        import re
+        _THINK_BLOCK_RE = re.compile(r"<(?:think|thought|reasoning)>.*?</(?:think|thought|reasoning)>\s*", re.IGNORECASE | re.DOTALL)
+    cleaned = _THINK_BLOCK_RE.sub("", text).strip()
+    return cleaned or text.strip()
+
+
+def get_model_profile(provider: str, model: str, *, custom: bool = False) -> dict[str, Any]:
+    """Return provider/model-aware execution profile so ANY API key performs at peak accuracy & reliability."""
+    prov = (provider or "").lower()
+    m_low = (model or "").lower()
+    is_fast = (
+        "flash" in m_low
+        or "mini" in m_low
+        or "turbo" in m_low
+        or m_low in ("deepseek-chat", "qwen-plus", "qwen-flash")
+    )
+    is_always_reasoning = (
+        (prov == "scnet" and (model or "").startswith(_SCNET_LOW_EFFORT))
+        or "kimi-k3" in m_low
+        or "reasoner" in m_low
+        or "r1" in m_low
+    )
+    allow_temperature = not (custom or is_always_reasoning or "kimi" in m_low or "glm-5.3" in m_low or "glm-5.4" in m_low)
+    return {
+        "provider": prov,
+        "model": model,
+        "is_fast": is_fast and not is_always_reasoning,
+        "is_always_reasoning": is_always_reasoning,
+        "allow_temperature": allow_temperature,
+        "call_timeout_s": 38.0 if (is_fast and not is_always_reasoning) else 68.0,
+        "max_tokens": 4096,
+        "retry_transient": 1,
+    }
 
 
 def _scnet_options(payload, *, keep_thinking: bool = False):
@@ -313,12 +355,14 @@ def call_chat_text(
         return None, refused
     started, result, usage = time.monotonic(), "unavailable", {}
     try:
+        profile = get_model_profile(cfg["provider"], cfg["model"], custom=bool(cfg.get("custom")))
         payload: dict[str, Any] = {
             "model": cfg["model"],
-            "temperature": temperature,
-            "max_tokens": max_tokens,
+            "max_tokens": max(max_tokens, profile["max_tokens"]),
             "messages": [dict(m) for m in messages],
         }
+        if profile["allow_temperature"]:
+            payload["temperature"] = temperature
         official_deepseek = (
             cfg["provider"] == "deepseek"
             and cfg["base_url"] == personal_ai.CATALOG["deepseek"][0]
@@ -335,7 +379,7 @@ def call_chat_text(
                 cfg, payload, timeout, json_mode=False, keep_thinking=keep_thinking
             )
             if raw is None:
-                return None, "deterministic_fallback"
+                return None, result if result in ("timeout", "empty", "limited", "unavailable") else "deterministic_fallback"
         else:
             if cfg["provider"] == "deepseek":
                 payload["thinking"] = {"type": "enabled" if keep_thinking else "disabled"}
@@ -355,7 +399,19 @@ def call_chat_text(
         if isinstance(raw.get("usage"), dict):
             usage = raw["usage"]
         msg = (raw.get("choices") or [{}])[0].get("message") or {}
-        content = str(msg.get("content") or "").strip()
+        content = _strip_think_tags(str(msg.get("content") or "").strip())
+        # Bridge OpenAI-native `tool_calls` array if a provider/custom model emits function calls instead of inline JSON
+        if not content and isinstance(msg.get("tool_calls"), list) and msg["tool_calls"]:
+            tc = msg["tool_calls"][0]
+            fn = tc.get("function") or {}
+            fname = fn.get("name")
+            fargs = fn.get("arguments")
+            if fname:
+                try:
+                    parsed_args = json.loads(fargs) if isinstance(fargs, str) else (fargs or {})
+                except Exception:
+                    parsed_args = {}
+                content = json.dumps({"tool": fname, "args": parsed_args}, ensure_ascii=False)
         if not content:
             result = "empty"
             return None, "empty"

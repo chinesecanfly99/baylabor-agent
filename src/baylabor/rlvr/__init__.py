@@ -9,12 +9,13 @@ PRC + HK neuro-symbolic labor-law models via Rejection-Sampling SFT and GRPO:
 """
 from .data_factory import generate_dataset, generate_verifiable_cases
 from .env import BayLaborRLVREnv, StepResult
-from .rewards import RewardBreakdown, compute_verifiable_reward, trl_reward_func
+from .rewards import RewardBreakdown, compute_consistency_reward, compute_verifiable_reward, trl_reward_func
 
 __all__ = [
     "BayLaborRLVREnv",
     "RewardBreakdown",
     "StepResult",
+    "compute_consistency_reward",
     "compute_verifiable_reward",
     "generate_dataset",
     "generate_verifiable_cases",

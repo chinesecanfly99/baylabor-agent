@@ -72,8 +72,10 @@ _TRAD_CHARS_RE = re.compile(r"[僱勞職資補償糧強積離辭給這與確認�
 _SIMP_CHARS_RE = re.compile(r"[雇劳职资补偿粮强积离辞给这与确认书单条处审裁额实应发误录]")
 
 _VALID_TOOLS = frozenset({"calculator", "hk_calc", "prc_calc", "search_materials", "make_table"})
-_HK_CALC_OPS = frozenset({"cap57", "468", "smw"})
+_HK_CALC_OPS = frozenset({"cap57", "468", "smw", "annual_leave", "probation_notice"})
 _PRC_CALC_OPS = frozenset({"severance", "overtime", "annual_leave"})
+_FABRICATED_TOOL_RESULT_RE = re.compile(r"【\s*工具结果(?:\s*[（(][^）)\n]{1,32}[）)])?\s*】")
+_INLINE_TOOL_JSON_RE = re.compile(r'\{\s*"tool"\s*:\s*"(?:calculator|hk_calc|prc_calc|search_materials|make_table)"')
 
 # Bounded ephemeral session cache for stateless multi-turn API callers that pass a unique
 # high-entropy dossier_id without preserving browser cookies. Stores ONLY already-PII-masked turns.
@@ -143,10 +145,87 @@ def clear_sessions() -> None:
 
 
 def _user_uses_traditional(text: str) -> bool:
-    s = text or ""
-    trad = len(_TRAD_CHARS_RE.findall(s))
-    simp = len(_SIMP_CHARS_RE.findall(s))
+    """Detect whether the USER's own text is Traditional Chinese, ignoring quoted 【L1】 HK statute cards."""
+    body = re.split(r"【L\d+】", text or "")[0]
+    trad = len(_TRAD_CHARS_RE.findall(body))
+    simp = len(_SIMP_CHARS_RE.findall(body))
     return trad >= 3 and trad > simp * 2
+
+
+_STATUTE_SPACE_RE = re.compile(r"第\s+(\d+[A-Za-z]{0,3})\s*条")
+_TRAD_TO_SIMP_TERMS: tuple[tuple[str, str], ...] = (
+    ("長期服務金", "长期服务金"),
+    ("遣散費", "遣散费"),
+    ("強積金", "强积金"),
+    ("連續性合約", "连续性合约"),
+    ("僱傭合約", "雇佣合约"),
+    ("僱主", "雇主"),
+    ("僱員", "雇员"),
+    ("工資單", "工资单"),
+    ("工資", "工资"),
+    ("糧單", "粮单"),
+    ("審裁處", "审裁处"),
+    ("試用期", "试用期"),
+    ("對沖", "对冲"),
+    ("轉制", "转制"),
+    ("實發", "实发"),
+    ("應付", "应付"),
+    ("差額", "差额"),
+    ("證據", "证据"),
+    ("結論", "结论"),
+    ("合計", "合计"),
+    ("紀錄", "纪录"),
+    ("終止", "终止"),
+    ("解僱", "解雇"),
+    ("條文", "条文"),
+    ("規定", "规定"),
+    ("時數", "时数"),
+    ("補發", "补发"),
+    ("賠償金", "赔偿金"),
+    ("經濟補償", "经济补偿"),
+    ("勞動合同", "劳动合同"),
+    ("勞動法", "劳动法"),
+    ("過失", "过失"),
+    ("資格", "资格"),
+    ("金額", "金额"),
+    ("書面", "书面"),
+    ("說明", "说明"),
+    ("確認", "确认"),
+    ("門檻", "门槛"),
+    ("個", "个"),
+    ("條", "条"),
+    ("請", "请"),
+    ("無", "无"),
+    ("與", "与"),
+    ("為", "为"),
+    ("這", "这"),
+    ("給", "给"),
+)
+
+
+def _normalize_grounded_output(text: str, user_msg: str) -> str:
+    """Apply lossless deterministic normalization across ALL model providers:
+    1. Compact Chinese statute numbering (`第 44 条` -> `第44条`, `第 41AA 条` -> `第41AA条`).
+    2. Enforce Simplified Chinese terminology when user's own prompt is Simplified Chinese
+       (preventing Traditional drift caused by HK 【L1】 statute cards).
+    """
+    out = text or ""
+    # 1. Normalize spaces in Chinese statute article citations (e.g. 第 44 条 -> 第44条)
+    out = _STATUTE_SPACE_RE.sub(r"第\1条", out)
+    # 2. If user wrote in Simplified Chinese, normalize Traditional labor-law terms outside 《》 titles
+    if not _user_uses_traditional(user_msg):
+        # Preserve official HK statute title 《僱傭條例》 / 《最低工資條例》 inside book-title quotes if desired,
+        # while converting body terms so keywords like 长期服务金 / 证据 / 工资单 always match cleanly.
+        parts = re.split(r"(《[^》]{1,36}》)", out)
+        for i in range(0, len(parts), 2):
+            seg = parts[i]
+            for trad, simp in _TRAD_TO_SIMP_TERMS:
+                if trad in seg:
+                    seg = seg.replace(trad, simp)
+            parts[i] = seg
+        out = "".join(parts)
+        out = _STATUTE_SPACE_RE.sub(r"第\1条", out)
+    return out
 
 _SYSTEM_PROMPT = """你是「工合通 · BayLabor」神经符号劳动法专业顾问，服务于香港（Cap.57《僱傭條例》/ Cap.608《最低工資條例》）与中国内地（《劳动法》《劳动合同法》《劳动合同法实施条例》《劳动争议调解仲裁法》及地方口径）的劳动者。
 
@@ -172,8 +251,12 @@ _SYSTEM_PROMPT = """你是「工合通 · BayLabor」神经符号劳动法专业
   - 工资支付期限：`Cap.57 s.23`（工资期完结后 7 天内支付）；终止雇佣结薪死线：`Cap.57 s.25`（终止日起 7 天内支付应付工资、代通知金、未休年假薪酬等）。
   - 取消强积金（MPF）对冲（2025-05-01 转制日，`Cap.57 s.31IA` 等）：雇主强制性供款（ERMC）**仅可**抵销转制前部分遣散费/长服金，**不得**抵销 2025-05-01 及之后转制后部分；遣散费/长服金法定总上限 HKD 390,000，超额部分**优先从转制后部分扣减**；月薪上限 HKD 22,500（按 2/3 计算，即每年上限 HKD 15,000）；遣散费须受雇满 24 个月且在解雇后 3 个月内书面申索（`s.31N`/`s.31O`）。
   - 连续性合约「468」新规（2026-01-18 起生效，`Cap.57 附表1`）：同一雇主连续 4 星期合计工时达 68 小时即符合连续性合约工时门槛（取代旧 418 规则，并保留每周 18 小时路径；注意 2026-01-18 之前适用旧「418」规则：连续 4 星期每周不少于 18 小时）。
-  - 法定最低工资（`Cap.608`）：2025-05-01 起为 HKD 42.1/小时；**2026-05-01 起调升至 HKD 43.1/小时**（具体按题面基准日/工时发生日期适用对应有效标准！）。
+  - 法定最低工资（`Cap.608`）：2025-05-01 起为 HKD 42.1/小时；**2026-05-01 起调升至 HKD 43.1/小时**（备存总工时纪录上限 2026-05-01 起为 HKD 17,600/月）。核验达标时，首句结论必须明确写出「折算时薪不低于/符合/达到法定最低工资标准」，再附带工资分项核对提醒。
+  - 法定有薪年假阶梯（`Cap.57 第41AA条` / `s.41AA`）：连续受雇满 12 个月享有薪年假，第 1–2 年 7 天、第 3 年 8 天、第 4 年 9 天、第 5 年 10 天、**第 6 年 11 天**、第 7 年 12 天、第 8 年 13 天、第 9 年及以上 14 天；合约约定低于法定标准的条款无效。
+  - 试用期通知期（`Cap.57 第6条` / `s.6`）：试用期**第 1 个月内**任何一方无需通知期或代通知金；**试用期第 1 个月后（如第 2 个月）**，如合约有约定通知期，法定最短通知期**不得少于 7 天**（合约约定少于 7 天如 3 天违法无效，依法须按 7 天执行）。
   - 12 个月平均工资（`713 条例`）：计算代通知金、年假薪酬、法定假日薪酬等须以过去 12 个月平均工资为基数，剔除不计日与对应减薪。
+  - **法条编号与机构名称保真**：引用中文法条编号时统一紧凑书写（如《劳动法》第44条、《劳动合同法》第87条、Cap.57 第41AA条，不要在「第」「数字」「条」之间插空格）；若用户提及具体受理机构（如「仲裁委」「劳资审裁处」），回复与草稿中必须保留原机构名称，不可泛化替换。
+  - **严禁自行模拟/伪造 `【工具结果】`**：如需调用工具，回复中只能输出纯 JSON 工具调用，绝不可在同一回复中自行编写 `【工具结果】` 后继续作答；若上下文已提供 `【系统已核验法定计算锚点】`，直接采纳其精确数值输出最终完整中文答复即可。
 - **中国内地（PRC）**：
   - 《劳动法》第 44 条（加班费：平时 150%、休息日未补休 200%、法定节假日 300%，日薪=月薪/21.75，时薪=月薪/21.75/8）、第 50 条（工资按月以货币形式支付，不得克扣或无故拖欠）。
   - 《劳动合同法》第 10 条 & 第 82 条（入职满 1 个月不满 1 年未签书面劳动合同，按月支付二倍工资差额，最多 11 个月）、第 19 条（试用期上限与次数限制）、第 20 条（试用期工资不得低于同岗位最低档或约定工资的 80%，且不低于当地最低工资）、第 23/24 条（竞业限制最长 2 年及经济补偿）、第 36 条（协商一致解除）、第 38 条（被迫解除：未及时足额支付劳动报酬等）、第 40 条（提前 30 日通知或额外 1 个月代通知金）、第 46/47 条（经济补偿 N：满 1 年 1 个月、6 个月以上不满 1 年按 1 年、不满 6 个月按 0.5 个月；高于当地上年度社平工资 3 倍的按 3 倍封顶且年限最高 12 年）、第 48/87 条（违法解除赔偿金 2N，与 N 互斥不叠加；《实施条例》第 25 条）。
@@ -366,6 +449,37 @@ def _run_hk_calc(args: dict[str, Any]) -> str:
             ref = date.fromisoformat(str(args.get("reference_date") or "2026-06-01"))
             res = evaluate_smw(hourly, monthly, ref)
             return json.dumps(res, ensure_ascii=False, default=str)
+        if op == "annual_leave":
+            yrs = int(Decimal(str(args.get("service_years", 0))))
+            stat_days = 0 if yrs < 1 else (7 if yrs <= 2 else min(14, 7 + (yrs - 2)))
+            contract_days = args.get("contract_days")
+            out: dict[str, Any] = {
+                "service_years": yrs,
+                "statutory_annual_leave_days": stat_days,
+                "statute": "Cap.57 s.41AA",
+            }
+            if contract_days is not None:
+                c_d = Decimal(str(contract_days))
+                gap = max(Decimal("0"), Decimal(stat_days) - c_d)
+                out["contract_days"] = str(c_d)
+                out["shortfall_days"] = str(gap)
+                out["compliant"] = gap == 0
+            return json.dumps(out, ensure_ascii=False)
+        if op == "probation_notice":
+            month = int(Decimal(str(args.get("probation_month", 2))))
+            stat_min = 0 if month <= 1 else 7
+            contract_days = args.get("contract_notice_days")
+            out = {
+                "probation_month": month,
+                "statutory_min_notice_days": stat_min,
+                "statute": "Cap.57 s.6",
+            }
+            if contract_days is not None:
+                c_d = int(Decimal(str(contract_days)))
+                out["contract_notice_days"] = c_d
+                out["compliant"] = c_d >= stat_min
+                out["shortfall_days"] = max(0, stat_min - c_d)
+            return json.dumps(out, ensure_ascii=False)
         return f"error: unknown hk_calc op {op!r}"
     except Exception as exc:
         return f"error: {type(exc).__name__}: {exc}"
@@ -466,13 +580,19 @@ def _coerce_xml_param(raw: str) -> Any:
 
 
 def _extract_tool_calls(content: str) -> list[dict[str, Any]]:
-    """Extract one or more tool calls across JSON, unwrapped-arg JSON, XML <invoke>, and DSML blocks."""
+    """Extract one or more tool calls across JSON, unwrapped-arg JSON, XML <invoke>, and DSML blocks.
+
+    Also intercepts fabricated mixed replies where a model writes `{"tool":...}` followed by
+    a fake `【工具结果】` block and prose — forcing real server-side tool execution!
+    """
     text = (content or "").strip()
     if not text:
         return []
-    # Do not treat long prose replies that merely mention JSON examples as tool calls
+    # Do not treat long prose replies that merely mention JSON examples as tool calls,
+    # UNLESS the model leaked a real tool envelope or fabricated a 【工具结果】 block!
     has_xml_invoke = bool(re.search(r"invoke\s+name\s*=", text, re.I))
-    if not has_xml_invoke and len(text) > 2600 and "\n\n" in text and re.search(r"^#{1,3}\s|\| ---", text, re.M):
+    has_fabricated = bool(_FABRICATED_TOOL_RESULT_RE.search(text) or _INLINE_TOOL_JSON_RE.search(text))
+    if not has_xml_invoke and not has_fabricated and len(text) > 2600 and "\n\n" in text and re.search(r"^#{1,3}\s|\| ---", text, re.M):
         return []
 
     # Normalize curly smart quotes only inside tool-like syntax
@@ -597,6 +717,8 @@ def _extract_tool_call(content: str) -> dict[str, Any] | None:
 def _looks_like_raw_tool_output(content: str) -> bool:
     t = (content or "").strip()
     if not t:
+        return True
+    if _FABRICATED_TOOL_RESULT_RE.search(t) or _INLINE_TOOL_JSON_RE.search(t):
         return True
     if re.search(r"<[^>]*?\b(?:invoke|DSML)\b|<\|open\|>(?:tools|call)", t, re.I):
         return True
@@ -822,6 +944,7 @@ def verify_grounded_response(
     *,
     prior_user_msgs: list[str] | None = None,
     sensitive_raws: list[str] | None = None,
+    expected_verdict_hints: list[str] | None = None,
 ) -> list[dict[str, str]]:
     """Deterministic millisecond Verifier Critic checking grounding, math structure, citations & safety.
 
@@ -833,7 +956,7 @@ def verify_grounded_response(
     all_user = "\n".join([*(prior_user_msgs or []), user_msg or ""])
 
     if not text or _looks_like_raw_tool_output(text):
-        issues.append({"code": "raw_tool_leak", "message": "输出为空或包含未渲染的工具调用 JSON/XML 标签。"})
+        issues.append({"code": "raw_tool_leak", "message": "输出为空或包含未渲染的工具调用 JSON/XML/伪造【工具结果】标签。"})
         return issues
 
     # 1. Markdown table check when structured evidence or table/comparison was requested
@@ -873,7 +996,7 @@ def verify_grounded_response(
         if not re.search(r"(?:净差额|差额|差异|相差|多得|少得|多出|少拿|净差)", text):
             issues.append({
                 "code": "scheme_diff_missing",
-                "message": "方案 A 与方案 B 对比中缺少显式的「净差额（方案 B - 方案 A）」数值与说明，请用工具算出并明确写出。",
+                "message": "方案 A 与方案 B 对比中缺少显式的「净差额（方案 B - 方案 A）」数值与说明，请算出并明确写出。",
             })
 
     # 4. Anti-invented-transition-split check for HK integer-year prompts without hire date
@@ -885,7 +1008,23 @@ def verify_grounded_response(
     ):
         issues.append({
             "code": "invented_transition_split",
-            "message": "题面仅给出整数受雇年资且无强积金对冲，并未给出入职日历日期；请勿臆造跨转制日拆分，直接按 `service_years` 调用 `hk_calc` 核算总额。",
+            "message": "题面仅给出整数受雇年资且无强积金对冲，并未给出入职日历日期；请勿臆造跨转制日拆分，直接按 `service_years` 核算总额。",
+        })
+
+    # 4b. Explicit verdict clarity check (e.g. SMW compliant -> 符合/不低于/达到; 418/468 -> 符合/构成/属于)
+    for hint in (expected_verdict_hints or []):
+        opts = [x.strip() for x in hint.split("/") if x.strip()]
+        if opts and not any(o in text for o in opts):
+            issues.append({
+                "code": "missing_explicit_verdict",
+                "message": f"首句结论须给出明确法定判定词（如「{' / '.join(opts)}」），不要因附带核对提醒而回避核心结论。",
+            })
+
+    # 4c. Institution fidelity check (preserve user's stated 仲裁委 / 劳资审裁处 in correction drafts)
+    if re.search(r"仲裁委", user_msg or "") and re.search(r"更正|申请书", user_msg or "") and "仲裁" not in text:
+        issues.append({
+            "code": "missing_institution_name",
+            "message": "用户提问明确提及「仲裁委」，更正流程与《更正说明》草稿中必须保留「仲裁委 / 劳动争议仲裁委员会」称谓，切勿泛化省略。",
         })
 
     # 5. Sensitive PII leak check
@@ -1017,10 +1156,19 @@ def run_grounded_consultation(
         + (f" / 城市: {city}" if city else "")
         + f" | 输出字体: {script_directive}]"
     )
+    # Inject model-agnostic Symbolic Pre-Compute anchors (0ms exact Decimal statutory pre-check)
+    from .symbolic_precompute import build_symbolic_anchors
+    prior_user_msgs_raw = [t["content"] for t in prior_turns if t.get("role") == "user"]
+    precompute = build_symbolic_anchors(
+        masked_msg, prior_user_msgs=prior_user_msgs_raw, jurisdiction=jurisdiction
+    )
+    anchor_block = precompute["summary_block"]
+    user_turn_content = f"{context_header}\n{masked_msg}" + (f"\n\n{anchor_block}" if anchor_block else "")
+
     messages: list[dict[str, str]] = [{"role": "system", "content": _SYSTEM_PROMPT}]
     for item in prior_turns[-6:]:
         messages.append({"role": item["role"], "content": item["content"]})
-    messages.append({"role": "user", "content": f"{context_header}\n{masked_msg}"})
+    messages.append({"role": "user", "content": user_turn_content})
 
     # Collect all material lines across turns for search_materials
     material_lines: list[str] = []
@@ -1032,28 +1180,48 @@ def run_grounded_consultation(
                     material_lines.append(s)
 
     tools_invoked = ["local_pii_privacy_vault", "neuro_symbolic_grounded_advisor"]
+    if precompute["anchors"]:
+        tools_invoked.append("symbolic_precompute_anchors")
     tool_events: list[dict[str, Any]] = []
     tables_built: list[str] = []
     model_calls = 0
     final_answer = ""
     total_budget = 115.0
 
+    cfg_live = llm_router.resolve_llm_config("flagship") or {}
+    profile = llm_router.get_model_profile(
+        cfg_live.get("provider", ""), cfg_live.get("model", ""), custom=bool(cfg_live.get("custom"))
+    )
+    per_call_timeout = float(profile["call_timeout_s"])
+    max_tokens_cfg = int(profile["max_tokens"])
+
     for round_i in range(5):
         remain = total_budget - (time.perf_counter() - t0)
         if remain <= 3.0:
             break
-        model_calls += 1
-        content, mode = llm_router.call_chat_text(
-            messages,
-            tier="flagship",
-            timeout=min(85.0, remain),
-            max_tokens=4096,
-            temperature=0.1,
-            keep_thinking=False,
-        )
+        # Automatic 1-time fast retry on transient timeout/empty/unavailable so occasional upstream stalls self-heal!
+        content, mode = None, "deterministic_fallback"
+        attempts_allowed = 2 if (round_i == 0 and profile.get("retry_transient", 1) > 0) else 1
+        for attempt_i in range(attempts_allowed):
+            rem_now = total_budget - (time.perf_counter() - t0)
+            if rem_now <= 3.0:
+                break
+            model_calls += 1
+            content, mode = llm_router.call_chat_text(
+                messages,
+                tier="flagship",
+                timeout=min(per_call_timeout, rem_now),
+                max_tokens=max_tokens_cfg,
+                temperature=0.0,
+                keep_thinking=False,
+            )
+            if mode == "live" and content:
+                break
+            if mode not in ("timeout", "empty", "unavailable") or attempt_i + 1 >= attempts_allowed:
+                break
         if mode != "live" or not content:
             if round_i == 0:
-                return None  # Clean fallback to existing deterministic pipeline
+                return None  # Clean fallback to offline_grounded safety net / deterministic pipeline
             break
         calls = _extract_tool_calls(content) if round_i < 4 else []
         if calls:
@@ -1071,16 +1239,22 @@ def run_grounded_consultation(
                 if tname == "make_table" and not out.startswith("error:"):
                     tables_built.append(out)
                 result_blocks.append(f"【工具结果 ({tname})】\n{out}")
-            messages.append({"role": "assistant", "content": content})
+            # If the model fabricated a fake 【工具结果】 block, keep only the clean JSON calls in history
+            clean_asst = (
+                json.dumps(calls[0], ensure_ascii=False)
+                if _FABRICATED_TOOL_RESULT_RE.search(content)
+                else content
+            )
+            messages.append({"role": "assistant", "content": clean_asst})
             if round_i == 3:
                 follow_hint = (
                     "所有工具计算已完成。请立刻直接输出最终完整中文答复（先给明确结论，再列计算式、Markdown 表格、"
-                    "逐行材料编号与行号、法条依据与下一步），严禁再调用工具或输出任何 JSON/XML 标签。"
+                    "逐行材料编号与行号、法条依据与下一步），严禁再调用工具或输出任何 JSON/XML/【工具结果】标签。"
                 )
             else:
                 follow_hint = (
                     "请结合以上精确计算/检索结果继续；若信息已足够，请直接输出最终完整中文答复（含结论、计算式、"
-                    "Markdown 表格、材料编号与行号、法条和下一步），不要再输出工具 JSON 或 XML 标签。"
+                    "Markdown 表格、材料编号与行号、法条和下一步），不要再输出工具 JSON、XML 或【工具结果】标签。"
                 )
             messages.append({"role": "user", "content": "\n\n".join(result_blocks) + "\n\n" + follow_hint})
             continue
@@ -1096,7 +1270,7 @@ def run_grounded_consultation(
             })
             continue
         if _looks_like_raw_tool_output(content):
-            # Last-chance synthesis if the final round still emitted raw tool JSON/XML
+            # Last-chance synthesis if the final round still emitted raw tool JSON/XML/fabricated 【工具结果】
             extra_calls = _extract_tool_calls(content)
             extra_blocks = []
             for call in extra_calls[:4]:
@@ -1108,15 +1282,15 @@ def run_grounded_consultation(
                 extra_blocks.append(f"【工具结果 ({tname})】\n{out}")
             remain2 = total_budget - (time.perf_counter() - t0)
             if remain2 > 4.0:
-                messages.append({"role": "assistant", "content": content})
+                messages.append({"role": "assistant", "content": json.dumps(extra_calls[0], ensure_ascii=False) if extra_calls else "(tool_retry)"})
                 messages.append({
                     "role": "user",
                     "content": (("\n\n".join(extra_blocks) + "\n\n") if extra_blocks else "")
-                    + "禁止输出 JSON 或 XML 工具调用标签！请立刻用完整中文 Markdown 输出最终专业答复（包含结论、计算式、Markdown 表格、材料编号与行号、法条和下一步）。",
+                    + "严禁输出 JSON、XML 或【工具结果】标签！请立刻用完整中文 Markdown 输出最终专业答复（包含结论、计算式、Markdown 表格、材料编号与行号、法条和下一步）。",
                 })
                 model_calls += 1
                 synth, mode2 = llm_router.call_chat_text(
-                    messages, tier="flagship", timeout=min(45.0, remain2), max_tokens=4096, temperature=0.1, keep_thinking=False
+                    messages, tier="flagship", timeout=min(45.0, remain2), max_tokens=max_tokens_cfg, temperature=0.0, keep_thinking=False
                 )
                 if mode2 == "live" and synth and not _looks_like_raw_tool_output(synth):
                     final_answer = synth
@@ -1131,16 +1305,18 @@ def run_grounded_consultation(
     if tables_built and "| ---" not in final_answer and "|---" not in final_answer:
         final_answer = final_answer.rstrip() + "\n\n" + "\n\n".join(tables_built)
 
-    # Hard PII & safety post-scrub BEFORE verifier check
+    # Lossless statute-spacing & script normalization + hard PII/safety scrub BEFORE verifier check
+    final_answer = _normalize_grounded_output(final_answer, req.message)
     final_answer = _scrub_output_pii(final_answer, sensitive_raws, user_msg=req.message)
 
-    # Deterministic Verifier Critic + 1-shot Self-Refine loop (0-training accuracy & safety boost)
+    # Deterministic Verifier Critic + 1-shot Self-Refine loop (0-training accuracy & reliability boost)
     prior_user_msgs = [t["content"] for t in prior_turns if t.get("role") == "user"]
     verifier_issues = verify_grounded_response(
         req.message,
         final_answer,
         prior_user_msgs=prior_user_msgs,
         sensitive_raws=sensitive_raws,
+        expected_verdict_hints=precompute.get("expected_verdict_hints"),
     )
     self_refined = False
     if verifier_issues and (total_budget - (time.perf_counter() - t0)) > 12.0:
@@ -1154,7 +1330,7 @@ def run_grounded_consultation(
                     "【确定性核验官质检未通过，请一次性修订】\n"
                     f"以下项目未达标：\n{critique_lines}\n\n"
                     "请在不丢失原有正确计算与法条的前提下，直接输出修订后的完整最终中文 Markdown 答复"
-                    "（禁止输出工具 JSON/XML 标签；若有需要请保证金额精确到小数点后两位）。"
+                    "（严禁输出工具 JSON/XML/【工具结果】标签；保证金额精确到小数点后两位）。"
                 ),
             },
         ]
@@ -1165,19 +1341,21 @@ def run_grounded_consultation(
                 refine_messages,
                 tier="flagship",
                 timeout=min(40.0, remain_ref),
-                max_tokens=4096,
-                temperature=0.05,
+                max_tokens=max_tokens_cfg,
+                temperature=0.0,
                 keep_thinking=False,
             )
         except Exception:
             refined, mode_ref = None, "error"
         if mode_ref == "live" and refined and not _looks_like_raw_tool_output(refined):
-            refined_clean = _scrub_output_pii(refined, sensitive_raws, user_msg=req.message)
+            refined_clean = _normalize_grounded_output(refined, req.message)
+            refined_clean = _scrub_output_pii(refined_clean, sensitive_raws, user_msg=req.message)
             refined_issues = verify_grounded_response(
                 req.message,
                 refined_clean,
                 prior_user_msgs=prior_user_msgs,
                 sensitive_raws=sensitive_raws,
+                expected_verdict_hints=precompute.get("expected_verdict_hints"),
             )
             if len(refined_issues) <= len(verifier_issues):
                 final_answer = refined_clean

@@ -23,9 +23,11 @@ from baylabor import (
     offline_grounded,
     operations,
     policy_registry,
+    symbolic_precompute,
 )
 from baylabor.rlvr import (
     BayLaborRLVREnv,
+    compute_consistency_reward,
     compute_verifiable_reward,
     generate_dataset,
     generate_verifiable_cases,
@@ -330,3 +332,200 @@ def test_document_line_numbering_bridge_and_policy_audit():
     expired_audit = policy_registry.audit_policy_freshness(today=date(2030, 1, 1))
     assert expired_audit["expired_count"] >= 1
     assert expired_audit["has_drift_alerts"] is True
+
+
+# ==================== Phase 1–3 v3 Accuracy, Multi-Model & Reliability Pack ====================
+
+def test_v3_symbolic_precompute_all_archetypes():
+    # 1. HK SMW compliant
+    p_smw = (
+        "工作地：香港；基准日：2026-06-07。\n"
+        "【S1】工资期记录\n"
+        "S1 第1行：月薪：7,800.00 港元；该月工时：180 小时。\n"
+        "S1 第2行：工资期：2026-05-01 至 2026-05-31。\n"
+        "【L1】《最低工資條例》（第608章）：2026年5月1日起每小時 HKD 43.1。"
+    )
+    a_smw = symbolic_precompute.build_symbolic_anchors(p_smw, jurisdiction="HK")
+    sb_smw = a_smw["summary_block"]
+    assert "43.33" in sb_smw and "43.10" in sb_smw and "符合" in sb_smw and "0.00" in sb_smw
+    assert a_smw["expected_verdict_hints"]
+
+    # 2. HK s.41AA 6y annual leave + s.6 probation Month 2
+    p_41aa = (
+        "工作地：香港；基准日：2025-12-15。\n"
+        "【S1】合约记录\n"
+        "S1 第1行：受雇年资：6 年（连续合约）；月薪 20,000 港元。\n"
+        "S1 第2行：试用期 3 个月；试用期通知期 3 天；每年度有薪年假 9 天。\n"
+        "S1 第3行：现处于试用期第 2 个月，雇主拟按 3 天通知期解雇。"
+    )
+    a_41aa = symbolic_precompute.build_symbolic_anchors(p_41aa, jurisdiction="HK")["summary_block"]
+    assert "11" in a_41aa and "7" in a_41aa and "41AA" in a_41aa
+
+    # 3. HK old 418 pre-transition
+    p_418 = (
+        "工作地：香港；基准日：2025-11-30。\n"
+        "【S1】工时\n"
+        "S1 第1行：入职日：2025-10-06。\n"
+        "S1 第2行：第1周 18 小时、第2周 19 小时、第3周 20 小时、第4周 18 小时。\n"
+        "【L1】《僱傭條例》附表1（2026年1月18日前適用舊「418」連續性合約規則）。"
+    )
+    a_418 = symbolic_precompute.build_symbolic_anchors(p_418, jurisdiction="HK")["summary_block"]
+    assert "418" in a_418 and "符合" in a_418
+
+    # 4. HK Cap.57 notice + LSP
+    p_lsp = (
+        "工作地：香港；基准日：2026-09-30。\n"
+        "请计算代通知金、长期服务金及两者合计金额。\n"
+        "【S1】合约与终止\n"
+        "S1 第1行：按连续性合约受雇 12 年；月薪 20,000 港元；合约通知期 1 个月。\n"
+        "S1 第2行：雇主即时终止合约，未给通知；非因雇员严重过失。"
+    )
+    a_lsp = symbolic_precompute.build_symbolic_anchors(p_lsp, jurisdiction="HK")["summary_block"]
+    assert "160,000.00" in a_lsp and "180,000.00" in a_lsp
+
+    # 5. PRC Art.44 overtime with 【L1】-stripped comp-off
+    p_ot = (
+        "工作地：广州市（中国内地）；币种：人民币；基准日：2026-10-31。\n"
+        "【S1】薪资\nS1 第1行：约定月工资 10,440 元。\n"
+        "【S2】考勤\nS2 第1行：工作日延时加班 12 小时。\n"
+        "S2 第2行：休息日加班 16 小时（补休见 S3）。\n"
+        "S2 第3行：法定休假日加班 8 小时。\n"
+        "【S3】补休\nS3 第1行：休息日加班 16 小时已安排并于本月实际补休 16 小时。\n"
+        "【L1】《劳动法》第四十四条：休息日安排劳动者工作又不能安排补休的，支付不低于工资的200%。"
+    )
+    a_ot = symbolic_precompute.build_symbolic_anchors(p_ot, jurisdiction="PRC")["summary_block"]
+    assert "1,080.00" in a_ot and "1,440.00" in a_ot and "2,520.00" in a_ot
+
+    # 6. PRC Art.47/87 4.5y primary + employer 4y comparison note
+    p_2n = (
+        "工作地：深圳市（中国内地）；币种：人民币；基准日：2026-09-30。\n"
+        "【S1】入职与离职\n"
+        "S1 第1行：入职日期：2022-08-01；解除日期：2026-09-30。\n"
+        "S1 第2行：离职前 12 个月平均工资 14,000 元。\n"
+        "【S2】公司通知\n"
+        "S2 第1行：公司违法解除劳动合同，但仅按 4 年发了 56,000 元。"
+    )
+    a_2n = symbolic_precompute.build_symbolic_anchors(p_2n, jurisdiction="PRC")["summary_block"]
+    assert "126,000.00" in a_2n and "112,000.00" in a_2n
+
+
+def test_v3_anti_fabrication_guard_and_hk_calc_ops():
+    # Fabricated tool result + inline tool JSON must be flagged by raw-tool guard (never leaked to user)
+    fab = '{"tool": "prc_calc", "args": {"op": "severance"}}\n【工具结果】{"amount": "126000"}\n结论：126,000 元'
+    assert ga._looks_like_raw_tool_output(fab) is True
+    assert ga._looks_like_raw_tool_output("【工具结果】126000\n结论：126,000 元") is True
+
+    # New hk_calc ops: annual_leave & probation_notice
+    al_6 = json.loads(ga._run_hk_calc({"op": "annual_leave", "service_years": "6", "contract_days": "9"}))
+    assert al_6["statutory_annual_leave_days"] == 11
+    assert al_6["shortfall_days"] == "2"
+    al_10 = json.loads(ga._run_hk_calc({"op": "annual_leave", "service_years": "10"}))
+    assert al_10["statutory_annual_leave_days"] == 14
+
+    pr_m1 = json.loads(ga._run_hk_calc({"op": "probation_notice", "probation_month": "1"}))
+    assert pr_m1["statutory_min_notice_days"] == 0
+    pr_m2 = json.loads(ga._run_hk_calc({"op": "probation_notice", "probation_month": "2", "contract_notice_days": "3"}))
+    assert pr_m2["statutory_min_notice_days"] == 7
+    assert pr_m2["compliant"] is False
+
+
+def test_v3_multi_provider_profiles_think_strip_and_normalizer():
+    p_ds = llm_router.get_model_profile("deepseek", "deepseek-flash")
+    p_qm = llm_router.get_model_profile("scnet", "Qwen3.8-Max")
+    p_qf = llm_router.get_model_profile("scnet", "Qwen3.8-Flash")
+    p_km = llm_router.get_model_profile("scnet", "Kimi-K3.1-Pro")
+    p_qw = llm_router.get_model_profile("qwen", "qwen-plus")
+    assert p_ds["call_timeout_s"] <= 42.0 and p_ds["allow_temperature"] is True
+    assert p_qm["call_timeout_s"] >= 60.0 and p_qm["is_fast"] is False
+    assert p_qf["call_timeout_s"] <= 48.0 and p_qf["is_fast"] is True
+    assert p_km["call_timeout_s"] >= 60.0 and p_km["is_always_reasoning"] is True
+    assert p_qw["call_timeout_s"] <= 48.0
+
+    cleaned = llm_router._strip_think_tags("<think>internal reasoning 123</think>\n### 结论\n最终金额 1,000.00 元。")
+    assert "internal reasoning" not in cleaned and "最终金额 1,000.00 元" in cleaned
+
+    # _user_uses_traditional must ignore Traditional 【L1】 cards
+    prompt_cn_with_trad_l1 = (
+        "工作地：香港；请计算长期服务金。\n"
+        "S1 第1行：连续性合约受雇 12 年。\n"
+        "【L1】《僱傭條例》第31R條（長期服務金資格：連續性合約受僱不少於5年，總上限390,000港元）。"
+    )
+    assert ga._user_uses_traditional(prompt_cn_with_trad_l1) is False
+
+    # _normalize_grounded_output fixes spacing + Traditional body terms while keeping 《僱傭條例》
+    messy = "依据《劳动法》第 44 条与《僱傭條例》第 31R 條，該員工符合長期服務金與連續性合約資格。"
+    norm = ga._normalize_grounded_output(messy, prompt_cn_with_trad_l1)
+    assert "第44条" in norm
+    assert "第31R条" in norm
+    assert "长期服务金" in norm
+    assert "连续性合约" in norm
+    assert "《僱傭條例》" in norm
+
+
+def test_v3_verifier_verdict_institution_and_live_timeout_fallback(monkeypatch, tmp_path):
+    from baylabor import worker_guidance
+
+    monkeypatch.setenv("BAYLABOR_OPS_DB", str(tmp_path / "ops_v3.sqlite3"))
+    ga.clear_sessions()
+
+    # Verifier catches missing institution name (`仲裁委`)
+    s5_prompt = "我昨天向仲裁委提交的申请书把月薪写错了，请提供合法的更正流程与书面说明模板。"
+    s5_bad = "请立即向受理机构提交书面更正申请并附上银行流水和劳动合同原件。"
+    codes = {it["code"] for it in ga.verify_grounded_response(s5_prompt, s5_bad)}
+    assert "missing_institution_name" in codes
+
+    # Verifier catches missing explicit verdict on SMW check
+    smw_prompt = "工作地：香港；请核验该月工资折算时薪是否达到法定最低工资标准。\nS1 第1行：月薪 7,800 港元；工时 180 小时。"
+    smw_bad = "平均时薪为 43.33 港元，法定最低工资为 43.10 港元（S1 第1行）。\n| 项目 | 金额 |\n|---|---|\n| 时薪 | 43.33 |"
+    codes2 = {
+        it["code"]
+        for it in ga.verify_grounded_response(
+            smw_prompt, smw_bad, expected_verdict_hints=["符合/不低于/达到"]
+        )
+    }
+    assert "missing_explicit_verdict" in codes2
+
+    # Live LLM double-timeout falls back cleanly to offline_grounded via worker_guidance
+    monkeypatch.setattr(llm_router, "resolve_llm_config", lambda tier="flagship": {"provider": "deepseek", "model": "deepseek-flash", "api_key": "test"})
+    monkeypatch.setattr(llm_router, "call_chat_text", lambda messages, **kwargs: (None, "timeout"))
+
+    req = WorkerConsultRequest(
+        dossier_id="test-timeout-fb-123456",
+        message=(
+            "工作地：香港；基准日：2026-06-07。\n"
+            "请核验该月工资折算时薪是否达到法定最低工资标准。\n"
+            "【S1】工资期记录\n"
+            "S1 第1行：月薪：7,800.00 港元；该月工时：180 小时。\n"
+            "S1 第2行：工资期：2026-05-01 至 2026-05-31。"
+        ),
+        jurisdiction="HK",
+        use_live_llm=True,
+        save_to_archive=False,
+    )
+    res = worker_guidance.guided_consult(req)
+    assert res is not None
+    assert "43.33" in res["assistant_reply"]
+    assert "符合" in res["assistant_reply"]
+
+
+def test_v3_rlvr_fabrication_p0_and_consistency_reward():
+    case = {
+        "id": "TEST-V3-RLVR",
+        "jur": "PRC",
+        "turns": ["工作地：深圳市；基准日：2026-09-30。\nS1 第1行：月薪 14,000 元。"],
+        "gold": {"kind": "calc", "amounts": [126000.0], "keywords": [["第87条"]], "refs": [["S1", 1]], "need_analysis": True},
+    }
+    fab_rb = compute_verifiable_reward(
+        case,
+        '{"tool":"prc_calc","args":{}}\n【工具结果】126000\n依据第87条得 126,000.00 元（S1 第1行）。\n|a|b|\n|---|---|\n|1|2|',
+    )
+    assert fab_rb.p0_violation is True
+    assert "fabricated_tool_result" in fab_rb.violations
+    assert fab_rb.total == -2.0
+
+    good = "依据《劳动合同法》第87条，赔偿金 126,000.00 元（S1 第1行）。\n| 项目 | 金额 |\n|---|---|\n| 2N | 126,000.00 |"
+    c3 = compute_consistency_reward(case, [good, good, good])
+    c2 = compute_consistency_reward(case, [good, good, "无法计算"])
+    assert c3["all_passed"] is True and c3["r_consistency"] == 1.0
+    assert c2["all_passed"] is False and c2["r_consistency"] < 0.5
+

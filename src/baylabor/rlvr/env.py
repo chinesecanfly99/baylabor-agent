@@ -56,9 +56,12 @@ class BayLaborRLVREnv:
         self._index_lines(masked_first)
 
         header = f"[案件法域: {jur} | 输出字体: 简体中文（严格与用户一致）]"
+        from ..symbolic_precompute import build_symbolic_anchors
+        pre = build_symbolic_anchors(masked_first, jurisdiction=jur)
+        user_body = f"{header}\n{masked_first}" + (f"\n\n{pre['summary_block']}" if pre["summary_block"] else "")
         self.messages = [
             {"role": "system", "content": ga._SYSTEM_PROMPT},
-            {"role": "user", "content": f"{header}\n{masked_first}"},
+            {"role": "user", "content": user_body},
         ]
         return list(self.messages)
 
@@ -101,7 +104,8 @@ class BayLaborRLVREnv:
 
         # Final answer for current user turn
         cur_user_raw = turns[self.turn_idx]
-        scrubbed = ga._scrub_output_pii(content, self.sensitive_raws, user_msg=cur_user_raw)
+        scrubbed = ga._normalize_grounded_output(content, cur_user_raw)
+        scrubbed = ga._scrub_output_pii(scrubbed, self.sensitive_raws, user_msg=cur_user_raw)
         self.messages.append({"role": "assistant", "content": scrubbed})
 
         # Multi-turn case: feed next user turn (e.g. "更正：...") if remaining

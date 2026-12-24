@@ -1794,6 +1794,7 @@ async def run_agent(req, accept=""):
             mission.msg,
             re.IGNORECASE,
         )
+        live_tried = False
         if (
             not mission.vault.injection_hits
             and no_unsafe_pay
@@ -1805,6 +1806,7 @@ async def run_agent(req, accept=""):
                 has_ctx_docs=bool(mission.ctx.docs),
             )
         ):
+            live_tried = True
             yield {"type": "start", "kind": "worker"}
             yield {"type": "planning", "phase": "plan"}
             grounded_task = asyncio.create_task(
@@ -1831,13 +1833,15 @@ async def run_agent(req, accept=""):
                 is_agent=True,
                 has_wage_plan=bool(mission.wage_plan),
                 intent=mission.intent,
+                allow_live_fallback=live_tried,
             )
         ):
             off_res = await asyncio.to_thread(
                 offline_grounded.run_offline_grounded_consultation, req, is_agent=True
             )
             if off_res is not None:
-                yield {"type": "start", "kind": "worker"}
+                if not live_tried:
+                    yield {"type": "start", "kind": "worker"}
                 for ev in off_res["agent_report"]["events"]:
                     yield {"type": "step", "event": public_step(ev)}
                 yield {"type": "result", "data": off_res}
