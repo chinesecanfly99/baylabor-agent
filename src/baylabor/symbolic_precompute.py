@@ -41,6 +41,19 @@ def _find_money(text: str, pattern: str) -> Decimal | None:
         return None
 
 
+def _find_latest_money(text: str, pattern: str) -> Decimal | None:
+    """Return the LAST matching numeric value so multi-turn corrections override Turn 1 facts."""
+    matches = list(re.finditer(pattern, text, re.IGNORECASE))
+    if not matches:
+        return None
+    for m in reversed(matches):
+        try:
+            return _d(m.group(1))
+        except Exception:
+            continue
+    return None
+
+
 def _extract_ref_date(text: str) -> date:
     m = re.search(r"(?:基准日|基準日)\s*[:：]\s*(\d{4}-\d{2}-\d{2})", text)
     if m:
@@ -122,10 +135,10 @@ def build_symbolic_anchors(
         # 1. HK Cap.608 Statutory Minimum Wage (SMW)
         if re.search(r"最低工资|最低工資|Cap\.?\s*608|时薪", all_text, re.I):
             hours = (
-                _find_money(all_text, r"(?:该月工时|总工作时数|工作时数)\s*[:：]?\s*([\d,]+(?:\.\d+)?)\s*小时")
+                _find_latest_money(all_text, r"(?:该月工时|总工作时数|工作时数)\s*[:：]?\s*([\d,]+(?:\.\d+)?)\s*小时")
             )
             paid = (
-                _find_money(all_text, r"(?:工资总额为|月薪)\s*[:：]?\s*([\d,]+(?:\.\d{1,2})?)\s*港元")
+                _find_latest_money(all_text, r"(?:工资总额为|月薪)\s*[:：]?\s*([\d,]+(?:\.\d{1,2})?)\s*港元")
             )
             if hours and hours > 0 and paid is not None:
                 smw_rate = Decimal("43.10") if ref_date >= date(2026, 5, 1) else Decimal("42.10")
@@ -230,17 +243,17 @@ def build_symbolic_anchors(
         # 4. HK Cap.57 Severance / Long Service Payment + Notice Pay
         if re.search(r"长期服务金|長期服務金|遣散费|遣散費", all_text):
             from .grounded_advisor import _run_hk_calc
-            pre_y = _find_money(all_text, r"转制日?前[^\n]{0,20}?(?:年资|服务年资)[^\d]{0,6}?整?\s*(\d+(?:\.\d+)?)\s*年")
-            post_y = _find_money(all_text, r"转制日?后[^\n]{0,20}?(?:年资|服务年资)[^\d]{0,6}?整?\s*(\d+(?:\.\d+)?)\s*年")
-            int_y = _find_money(all_text, r"受雇整?\s*(\d+(?:\.\d+)?)\s*年")
-            pre_w = _find_money(all_text, r"转制前最后(?:一个)?(?:月工资|月薪|工资)为?\s*([\d,]+(?:\.\d{1,2})?)")
+            pre_y = _find_latest_money(all_text, r"转制日?前[^\n]{0,20}?(?:年资|服务年资)[^\d]{0,6}?整?\s*(\d+(?:\.\d+)?)\s*年")
+            post_y = _find_latest_money(all_text, r"转制日?后[^\n]{0,20}?(?:年资|服务年资)[^\d]{0,6}?整?\s*(\d+(?:\.\d+)?)\s*年")
+            int_y = _find_latest_money(all_text, r"受雇整?\s*(\d+(?:\.\d+)?)\s*年")
+            pre_w = _find_latest_money(all_text, r"转制前最后(?:一个)?(?:月工资|月薪|工资)(?:为)?\s*[:：]?\s*([\d,]+(?:\.\d{1,2})?)")
             post_w = (
-                _find_money(all_text, r"(?:终止(?:雇佣)?前最后(?:一个)?(?:月工资|月薪|工资)为?|最后月薪)\s*([\d,]+(?:\.\d{1,2})?)")
-                or _find_money(all_text, r"月薪\s*[:：]?\s*([\d,]+(?:\.\d{1,2})?)")
+                _find_latest_money(all_text, r"(?:终止(?:雇佣)?前)?最后(?:一个)?(?:月工资|月薪|工资)(?:为)?\s*[:：]?\s*([\d,]+(?:\.\d{1,2})?)")
+                or _find_latest_money(all_text, r"月薪(?:为)?\s*[:：]?\s*([\d,]+(?:\.\d{1,2})?)")
             )
-            ermc = _find_money(all_text, r"ERMC[）)]?[^\d\n]{0,12}?([\d,]+(?:\.\d{1,2})?)") or Decimal("0")
-            ervc = _find_money(all_text, r"ERVC[）)]?[^\d\n]{0,12}?([\d,]+(?:\.\d{1,2})?)") or Decimal("0")
-            notice_m = _find_money(all_text, r"通知期为?\s*(\d+(?:\.\d+)?)\s*个月")
+            ermc = _find_latest_money(all_text, r"ERMC[）)]?[^\d\n]{0,12}?([\d,]+(?:\.\d{1,2})?)") or Decimal("0")
+            ervc = _find_latest_money(all_text, r"ERVC[）)]?[^\d\n]{0,12}?([\d,]+(?:\.\d{1,2})?)") or Decimal("0")
+            notice_m = _find_latest_money(all_text, r"通知期为?\s*(\d+(?:\.\d+)?)\s*个月")
             if notice_m is None and re.search(r"代通知金", all_text) and re.search(r"1\s*个月", all_text):
                 notice_m = Decimal("1")
             if post_w is not None and (pre_y is not None or post_y is not None or int_y is not None):
@@ -251,6 +264,11 @@ def build_symbolic_anchors(
                     "employer_voluntary_mpf_hkd": str(ervc),
                     "notice_period_months": str(notice_m or Decimal("0")),
                 }
+                cross_no_date = (
+                    pre_y is None
+                    and post_y is None
+                    and bool(re.search(r"入职日期早于\s*2025-05-01|2025-05-01\s*前入职", all_text))
+                )
                 if pre_y is not None or post_y is not None:
                     calc_args["pre_years"] = str(pre_y or Decimal("0"))
                     calc_args["post_years"] = str(post_y or Decimal("0"))
@@ -264,17 +282,27 @@ def build_symbolic_anchors(
                 stat_tot = _d(calc["statutory_total_sp_lsp_hkd"])
                 anchors.append({"kind": "hk_cap57", **calc})
                 extra_cmp = ""
-                offer_a = _find_money(all_text, r"方案\s*A[^\n]{0,40}?([\d,]+(?:\.\d{1,2})?)\s*港元")
+                offer_a = _find_latest_money(all_text, r"方案\s*A[^\n]{0,40}?([\d,]+(?:\.\d{1,2})?)\s*港元")
                 if offer_a is not None and re.search(r"方案\s*B", all_text, re.I):
                     extra_cmp = f"；方案 A（HKD {_fmt(offer_a)}）与方案 B（HKD {_fmt(tot_cash)}）净差额 = **HKD {_fmt(tot_cash - offer_a)}**"
-                lines.append(
-                    f"- **HK Cap.57 遣散费/长期服务金与代通知金精确核算**（严格按整数年资，勿自造跨日历多算1天）："
-                    f"法定遣散费/长期服务金总额 = **HKD {_fmt(stat_tot)}**（转制前 HKD {_fmt(_d(calc['pre_transition_portion_hkd']))} / 转制后 HKD {_fmt(_d(calc['post_transition_portion_hkd']))}）；"
-                    f"ERMC 合法抵销 HKD {_fmt(_d(calc['ermc_offset_applied_to_pre_only_hkd']))}、ERVC 抵销 HKD {_fmt(_d(calc['ervc_offset_applied_hkd']))}；"
-                    f"现金净付遣散费/长期服务金 = **HKD {_fmt(sp_lsp)}**；"
-                    f"代通知金 = **HKD {_fmt(notice_pay)}**；"
-                    f"两者合计应付现金 = **HKD {_fmt(tot_cash)}**{extra_cmp}。"
-                )
+                if cross_no_date and ermc > 0:
+                    after_ermc = max(Decimal("0.00"), stat_tot - ermc)
+                    after_both = max(Decimal("0.00"), after_ermc - ervc)
+                    lines.append(
+                        f"- **HK Cap.57 第31G条遣散费/长期服务金精确核算**（严格按整 {int_y} 年核算，**严禁推算虚构入职日历日期导致多算1天**）："
+                        f"`min({_fmt(post_w)}, 22,500) × 2/3 × {int_y}` = 法定总额 **HKD {_fmt(stat_tot)}**（法定总上限 HKD 390,000）；"
+                        f"因入职早于 2025-05-01 转制日，ERMC（HKD {_fmt(ermc)}）**仅可对冲转制前部分，严禁对冲转制后部分**（若全额对冲转制前部分后净现金约 **HKD {_fmt(after_ermc)}**）；"
+                        f"ERVC（HKD {_fmt(ervc)}）依第31IA/31Y条可同时抵销转制前及转制后部分（若雇主动用则净现金约 **HKD {_fmt(after_both)}**）。"
+                    )
+                else:
+                    lines.append(
+                        f"- **HK Cap.57 遣散费/长期服务金与代通知金精确核算**（严格按最新事实与整数年资核算，勿自造跨日历多算1天）："
+                        f"法定遣散费/长期服务金总额 = **HKD {_fmt(stat_tot)}**（转制前 HKD {_fmt(_d(calc['pre_transition_portion_hkd']))} / 转制后 HKD {_fmt(_d(calc['post_transition_portion_hkd']))}）；"
+                        f"ERMC 合法抵销 HKD {_fmt(_d(calc['ermc_offset_applied_to_pre_only_hkd']))}、ERVC 抵销 HKD {_fmt(_d(calc['ervc_offset_applied_hkd']))}；"
+                        f"现金净付遣散费/长期服务金 = **HKD {_fmt(sp_lsp)}**；"
+                        f"代通知金 = **HKD {_fmt(notice_pay)}**；"
+                        f"两者合计应付现金 = **HKD {_fmt(tot_cash)}**{extra_cmp}。"
+                    )
 
     if jur == "PRC":
         from .grounded_advisor import _run_prc_calc
@@ -282,11 +310,11 @@ def build_symbolic_anchors(
         # 1. PRC Overtime (Labor Law Art. 44, handling rest-day comp-off deduction!)
         if re.search(r"加班费|加班", all_text) and re.search(r"工作日|平时|休息日|法定", all_text):
             base = (
-                _find_money(all_text, r"(?:约定月工资(?:（?税前）?)?|月工资标准为|固定月薪)\s*[:：]?\s*([\d,]+(?:\.\d{1,2})?)")
+                _find_latest_money(all_text, r"(?:约定月工资(?:（?税前）?)?|月工资标准为|固定月薪)\s*[:：]?\s*([\d,]+(?:\.\d{1,2})?)")
             )
-            wd_h = _find_money(all_text, r"(?:工作日延时加班|工作日延长工作时间加班|平时加班)\s*([\d,]+(?:\.\d+)?)\s*小时") or Decimal("0")
-            rd_h = _find_money(all_text, r"休息日加班\s*([\d,]+(?:\.\d+)?)\s*小时") or Decimal("0")
-            hd_h = _find_money(all_text, r"法定(?:休假|节假)日(?:（[^）]+）)?加班\s*([\d,]+(?:\.\d+)?)\s*小时") or Decimal("0")
+            wd_h = _find_latest_money(all_text, r"(?:工作日延时加班|工作日延长工作时间加班|平时加班)\s*([\d,]+(?:\.\d+)?)\s*小时") or Decimal("0")
+            rd_h = _find_latest_money(all_text, r"休息日加班\s*([\d,]+(?:\.\d+)?)\s*小时") or Decimal("0")
+            hd_h = _find_latest_money(all_text, r"法定(?:休假|节假)日(?:（[^）]+）)?加班\s*([\d,]+(?:\.\d+)?)\s*小时") or Decimal("0")
             fact_text = re.split(r"【L\d+】", all_text)[0]
             comp_off_h = Decimal("0")
             if not re.search(r"未(?:安排|给予|提供)(?:调休)?补休|不能安排补休", fact_text):
@@ -320,11 +348,11 @@ def build_symbolic_anchors(
             m_hire = re.search(r"入职日期\s*[:：]\s*(\d{4}-\d{2}-\d{2})", all_text)
             m_end = re.search(r"(?:解除日期|离职日期|辞退日期)\s*[:：]\s*(\d{4}-\d{2}-\d{2})", all_text)
             avg_w = (
-                _find_money(all_text, r"(?:解除前|离职前)\s*12\s*个月平均工资(?:为)?\s*[:：]?\s*([\d,]+(?:\.\d{1,2})?)")
-                or _find_money(all_text, r"固定月薪\s*[:：]?\s*([\d,]+(?:\.\d{1,2})?)")
+                _find_latest_money(all_text, r"(?:解除前|离职前)\s*12\s*个月平均工资(?:为)?\s*[:：]?\s*([\d,]+(?:\.\d{1,2})?)")
+                or _find_latest_money(all_text, r"固定月薪\s*[:：]?\s*([\d,]+(?:\.\d{1,2})?)")
             )
-            city_avg = _find_money(all_text, r"(?:职工月平均工资标准为|社平工资(?:标准)?为)\s*([\d,]+(?:\.\d{1,2})?)")
-            paid_already = _find_money(all_text, r"(?:协商解除名义支付|已支付|已付|发了)\s*([\d,]+(?:\.\d{1,2})?)\s*元")
+            city_avg = _find_latest_money(all_text, r"(?:职工月平均工资标准为|社平工资(?:标准)?为)\s*([\d,]+(?:\.\d{1,2})?)")
+            paid_already = _find_latest_money(all_text, r"(?:协商解除名义支付|已支付|已付|发了)\s*([\d,]+(?:\.\d{1,2})?)\s*元")
             if m_hire and m_end and avg_w:
                 full_y, rem_m, n_val = _prc_completed_months(date.fromisoformat(m_hire.group(1)), date.fromisoformat(m_end.group(1)))
                 args_n: dict[str, Any] = {"op": "severance", "avg_wage": str(avg_w), "n_months": str(n_val), "multiplier": 1}

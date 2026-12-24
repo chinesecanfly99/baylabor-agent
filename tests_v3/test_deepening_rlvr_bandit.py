@@ -408,6 +408,24 @@ def test_v3_symbolic_precompute_all_archetypes():
     a_2n = symbolic_precompute.build_symbolic_anchors(p_2n, jurisdiction="PRC")["summary_block"]
     assert "126,000.00" in a_2n and "112,000.00" in a_2n
 
+    # 7. HK multi-turn correction uses LATEST turn values (3y & 16,500 -> 33,000.00, NOT 2y -> 22,000.00)
+    a_mt = symbolic_precompute.build_symbolic_anchors(
+        "更正：人事记录有误，实际连续受雇 3 年，最后月薪为 16,500.00 港元；其他事实不变。",
+        prior_user_msgs=["工作地：香港；请计算遣散费：连续受雇 2 年，最后月薪 15,000.00 港元。"],
+        jurisdiction="HK",
+    )["summary_block"]
+    assert "33,000.00" in a_mt and "22,000.00" not in a_mt
+
+    # 8. HK integer 20y + pre-2025-05-01 cross-transition without calendar date -> exact 300,000.00
+    p_20y = (
+        "工作地：香港；基准日：2026-09-30。\n请计算雇主应支付的遣散费。\n"
+        "S1 第1行：按连续性合约受雇 20 年；最后一个月工资：22,500.00 港元；雇主以裁员为由解雇。\n"
+        "S1 第2行：入职日期早于 2025-05-01，离职日在 2026 年。\n"
+        "S2 第1行：雇主强制性强积金供款（ERMC）累计权益：约 120,000 港元；另有自愿性供款（ERVC）30,000 港元。"
+    )
+    a_20y = symbolic_precompute.build_symbolic_anchors(p_20y, jurisdiction="HK")["summary_block"]
+    assert "300,000.00" in a_20y and "180,000.00" in a_20y
+
 
 def test_v3_anti_fabrication_guard_and_hk_calc_ops():
     # Fabricated tool result + inline tool JSON must be flagged by raw-tool guard (never leaked to user)
