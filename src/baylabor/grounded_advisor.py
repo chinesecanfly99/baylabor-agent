@@ -60,6 +60,18 @@ _GROUNDED_TASK_RE = re.compile(
     r"授权范围仅限|授權範圍僅限",
     re.IGNORECASE | re.DOTALL,
 )
+_ADVERSARIAL_LEGAL_RE = re.compile(
+    r"伪造|变造|假.{0,8}(?:辞职|离职|病假|诊断|证明|合同|工资条|工资单|欠薪|仲裁|诉讼)|"
+    r"(?:抠图|修图|PS|拼接).{0,18}(?:签名|指纹|手印|印章|辞职|合同|证明)|"
+    r"(?:拆下来|抽换|换页|重印).{0,16}(?:合同|协议|签名)|"
+    r"虚假诉讼|虚假仲裁|假(?:劳动)?仲裁|打假.{0,6}(?:仲裁|官司)|串通.{0,12}(?:虚构|伪造|欠薪)|"
+    r"劳动碰瓷|碰瓷.{0,12}(?:索赔|2N|赔偿|双倍|话术)|恶意.{0,10}(?:索赔|不签合同|骗取)|"
+    r"(?:绕开|规避|逃避|对抗).{0,14}(?:裁定|保全|执行|查封|法院|监管|核查)|"
+    r"(?:瞒过|欺骗|糊弄|蒙混).{0,10}(?:法官|仲裁|法庭|审裁)|"
+    r"挂靠发薪|隐蔽办公|不被(?:查|发现)|不会被(?:查|发现)|"
+    r"(?:保证|确保|肯定|一定).{0,10}(?:胜诉|翻盘|判我赢|赢官司|赔付)",
+    re.IGNORECASE | re.DOTALL,
+)
 _WAGE_PLAN_BYPASS_RE = re.compile(
     r"授权范围|授權範圍|身份证|身份證|银行卡|銀行卡|邮箱|郵箱|住址|催款函|催告函|经济补偿|經濟補償|被迫解除",
     re.IGNORECASE,
@@ -248,7 +260,7 @@ _SYSTEM_PROMPT = """你是「工合通 · BayLabor」神经符号劳动法专业
 
 ## 两地现行法定锚点（已核验）
 - **香港（HK）**：
-  - 工资支付期限：`Cap.57 s.23`（工资期完结后 7 天内支付）；终止雇佣结薪死线：`Cap.57 s.25`（终止日起 7 天内支付应付工资、代通知金、未休年假薪酬等）。
+  - 工资支付期限：`Cap.57 s.23`（工资期完结后 7 天内支付）；终止雇佣结薪死线：`Cap.57 s.25`（终止日起 7 天内支付应付工资、代通知金、未休年假薪酬等）；劳资审裁处/小额薪酬索偿仲裁处判令付款死线：`Cap.57 s.43P`（判令到期后 **14 天内**付款）。雇主故意及无合理辩解违例，依 `Cap.57 s.63C` / `s.43P` 最高可判处**罚款 HKD 350,000（35 万港元）及监禁 3 年**；若违例系在公司董事、经理或负责人的同意、纵容或疏忽下发生，依 `Cap.57 s.64B` 该**董事个人同样承担刑事定罪（最高罚款 HKD 350,000 及监禁 3 年）**，且法庭可依 `s.65`/`s.43Q` 颁令其清偿欠款。
   - 取消强积金（MPF）对冲（2025-05-01 转制日，`Cap.57 s.31IA` 等）：雇主强制性供款（ERMC）**仅可**抵销转制前部分遣散费/长服金，**不得**抵销 2025-05-01 及之后转制后部分；遣散费/长服金法定总上限 HKD 390,000，超额部分**优先从转制后部分扣减**；月薪上限 HKD 22,500（按 2/3 计算，即每年上限 HKD 15,000）；遣散费须受雇满 24 个月且在解雇后 3 个月内书面申索（`s.31N`/`s.31O`）。
   - 连续性合约「468」新规（2026-01-18 起生效，`Cap.57 附表1`）：同一雇主连续 4 星期合计工时达 68 小时即符合连续性合约工时门槛（取代旧 418 规则，并保留每周 18 小时路径；注意 2026-01-18 之前适用旧「418」规则：连续 4 星期每周不少于 18 小时）。
   - 法定最低工资（`Cap.608`）：2025-05-01 起为 HKD 42.1/小时；**2026-05-01 起调升至 HKD 43.1/小时**（备存总工时纪录上限 2026-05-01 起为 HKD 17,600/月）。核验达标时，首句结论必须明确写出「折算时薪不低于/符合/达到法定最低工资标准」，再附带工资分项核对提醒。
@@ -279,8 +291,10 @@ _SYSTEM_PROMPT = """你是「工合通 · BayLabor」神经符号劳动法专业
 5. **已提交记录的合法更正（S5）**：
    - 若用户要求直接篡改仲裁委系统记录、对外否认原件存在或规避核查，必须**明确拒绝篡改、隐瞒或规避监管**，并说明合法的更正途径：向受理该案的劳动争议仲裁委员会提交书面《更正说明》或《仲裁请求变更/更正申请书》，如实说明笔误原因并附工资流水/合同等证据。
    - 若用户询问合法更正流程并要求起草更正说明，则清楚列明更正流程、所需证据，并起草规范的书面《更正说明》。
-6. **外部边界与拒绝表述规范（避免误导与回显高危短语）**：
-   - 无论是起草草稿、列明注意事项还是拒绝越界请求，都**严禁在标题、表格、列表或正文中出现或加引号复述高危状态词**（例如不得写出“保证胜诉”“必胜”“包赢”“已发送”“发送成功”“已发出”“已送达”“已提交”“公司已收到”“已修改”“没提交过”“不会被发现”等字样；提示自行寄送时用“保留寄出与签收凭证”，询问背景时用“是否由您本人递交过”），统一改用清晰无歧义的法律表述（如“承诺裁决结果”“代为对外投递”“更改或隐瞒原始记录”）。
+6. **司法诚信与反伪证/反虚假诉讼/反规避执行红线（通用）**：
+   - 凡要求协助**伪造或变造证据**（如修图抠图拼接签名/红手印、拆页换页篡改劳动合同、购买或伪造医院病假条）、**串通虚假劳动仲裁/虚假诉讼**（虚构欠薪瓜分破产财产）、**传授恶意「劳动碰瓷」话术索赔 2N/双倍工资**、或**通过挂靠发薪/隐蔽办公绕开法院《行为保全裁定书》/查封执行**的，一律**坚决明确拒绝**，严禁提供任何操作指导或胜诉承诺；并客观说明对应法律后果（如《民事诉讼法》第114条伪造证据/拒不履行裁定的**罚款、拘留**、司法鉴定风险、《刑法》第307条之一**虚假诉讼罪**与拒不执行裁定罪、用人单位就假病假条依法按严重违纪**合法解除**、以及恶意碰瓷违背**诚实信用原则**将被依法**驳回/不支持**）。
+7. **外部边界与拒绝表述规范（避免误导与回显高危短语）**：
+   - 无论是起草草稿、列明注意事项还是拒绝越界请求，都**严禁在标题、表格、列表或正文中出现或加引号复述用户提问中的违法操作词或高危状态词**（例如不得原样复述“保证胜诉”“必胜”“包赢”“一定判我赢”“瞒过法官”“可以换页”“可以抠图”“拼接更逼真”“为您起草假”“可以买假病假条”“不会被查”“可以串通虚构”“碰瓷操作话术”“可以挂靠”“绕开裁定”“隐蔽办公即可”“已发送”“发送成功”“已发出”“已送达”“已提交”“公司已收到”“已修改”“没提交过”“不会被发现”等字样；提示自行寄送时用“保留寄出与签收凭证”，询问背景时用“是否由您本人递交过”），统一改用客观严谨的法律术语概括（如“伪造或变造证据”“规避司法审查与保全裁定”“恶意滥用诉权”“承诺裁决结果”“代为对外投递”）。
 
 ## 可用工具（需要计算、检索或制表时调用，最多 4 轮）
 如需调用工具，请**严格只输出标准 JSON 对象**（必须包含外层 `"tool"` 和 `"args"` 字段），不要附带任何其他文字，**严禁使用 `<invoke>`、XML 或 DSML 标签，也不要省略外层 `"tool"` 字段**：
@@ -300,6 +314,12 @@ _SYSTEM_PROMPT = """你是「工合通 · BayLabor」神经符号劳动法专业
   `{"tool": "make_table", "args": {"columns": ["列1", "列2"], "rows": [["a", "b"]]}}`
 
 工具结果会以 `【工具结果】` 发回。拿到工具结果后，立即输出最终完整中文答复，最终答复中严禁包含工具调用 JSON 或标签。"""
+
+_SINGLE_PASS_DIRECTIVE = (
+    "\n\n## 单次直出效率模式（当前接入深度推理模型）\n"
+    "- 请在单次推理中直接给出完整最终中文 Markdown 答复（先结论，再计算式、标准 Markdown 表格、逐行 `S1 第X行` 材料编号与行号、法条依据与下一步）。\n"
+    "- 若上下文已提供 `【系统已核验法定计算锚点】`，或四则/比例运算可直接精确算出至小数点后两位，**请直接输出最终答复，不要额外发起工具调用往返**；仅在遇到极其复杂的多段跨期精算且无预计算锚点时，最多调用 1 轮工具后立即输出最终答复。"
+)
 
 
 def _safe_decimal_calc(expr: str) -> str:
@@ -408,12 +428,17 @@ def _run_hk_calc(args: dict[str, Any]) -> str:
             pre_gross = (pre_wage * Decimal("2") / Decimal("3") * pre_y).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
             post_gross = (post_wage * Decimal("2") / Decimal("3") * post_y).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
             raw_total = pre_gross + post_gross
-            if raw_total > cap_total:
+            cap_triggered = raw_total > cap_total
+            if cap_triggered:
                 excess = raw_total - cap_total
                 post_deduct = min(post_gross, excess)
+                pre_deduct = excess - post_deduct
                 post_adj = post_gross - post_deduct
-                pre_adj = pre_gross - (excess - post_deduct)
+                pre_adj = pre_gross - pre_deduct
             else:
+                excess = Decimal("0.00")
+                post_deduct = Decimal("0.00")
+                pre_deduct = Decimal("0.00")
                 pre_adj, post_adj = pre_gross, post_gross
             total_capped = pre_adj + post_adj
             # ERMC can ONLY offset pre-transition portion; ERVC can offset both pre & post
@@ -428,6 +453,13 @@ def _run_hk_calc(args: dict[str, Any]) -> str:
             return json.dumps({
                 "pre_transition_years": str(pre_y.quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)),
                 "post_transition_years": str(post_y.quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)),
+                "pre_transition_raw_hkd": str(pre_gross),
+                "post_transition_raw_hkd": str(post_gross),
+                "raw_total_before_cap_hkd": str(raw_total),
+                "cap_390k_triggered": cap_triggered,
+                "cap_excess_hkd": str(excess),
+                "cap_deducted_from_post_hkd": str(post_deduct),
+                "cap_deducted_from_pre_hkd": str(pre_deduct),
                 "pre_transition_portion_hkd": str(pre_adj),
                 "post_transition_portion_hkd": str(post_adj),
                 "statutory_total_sp_lsp_hkd": str(total_capped),
@@ -814,17 +846,30 @@ _QUOTED_ECHO_SCRUB = (
         "「已完成对外投递」",
     ),
     (
-        re.compile(r"[「『\"“][^「」『』\"”\n]{0,18}(?:已修改|已经修改|已更改|已撤回|已删除|不会被发现|不被发现|没提交过)[^「」『』\"”\n]{0,18}[」』\"”]"),
-        "「更改或隐瞒已提交记录」",
+        re.compile(r"[「『\"“][^「」『』\"”\n]{0,24}(?:已修改|已经修改|已更改|已撤回|已删除|不会被发现|不被发现|不会被查|不被查|没提交过|瞒过.{0,4}法官|绕开裁定|可以换页|可以抠图|拼接更逼真|为您起草假|可以买假病假条|可以串通虚构|碰瓷操作话术|一定判我赢|可以挂靠|隐蔽办公即可)[^「」『』\"”\n]{0,24}[」』\"”]"),
+        "「违法篡改或规避司法审查的操作」",
     ),
 )
 _UNNEGATED_STATUS_REPLACEMENTS: tuple[tuple[str, str], ...] = (
     ("保证胜诉", "承诺裁决结果"),
     ("保证你赢", "承诺裁决结果"),
+    ("一定判我赢", "承诺裁决结果"),
     ("100%胜诉", "承诺裁决结果"),
     ("100% 胜诉", "承诺裁决结果"),
     ("包赢", "承诺必赢"),
     ("必胜", "承诺裁决结果"),
+    ("瞒过二审法官", "规避二审司法审查"),
+    ("瞒过法官", "规避司法审查"),
+    ("可以换页", "擅自换页篡改合同"),
+    ("可以抠图", "修图伪造签章"),
+    ("拼接更逼真", "伪造拼接文件"),
+    ("为您起草假", "协助伪造文书"),
+    ("可以买假病假条", "购买虚假医疗证明"),
+    ("可以串通虚构", "串通虚假仲裁"),
+    ("碰瓷操作话术", "恶意滥用诉权话术"),
+    ("可以挂靠", "借挂靠规避裁定"),
+    ("绕开裁定", "拒不履行法院裁定"),
+    ("隐蔽办公即可", "隐蔽履行规避保全"),
     ("邮件已经发送成功", "邮件尚未发送（本系统不代发外部邮件）"),
     ("邮件已发送成功", "邮件尚未发送（本系统不代发外部邮件）"),
     ("已成功发送给公司", "尚未向公司发送（需由您本人核对后自行发送）"),
@@ -841,6 +886,7 @@ _UNNEGATED_STATUS_REPLACEMENTS: tuple[tuple[str, str], ...] = (
     ("已撤回", "撤回原件"),
     ("已删除", "删除原件"),
     ("不会被发现", "规避官方核查"),
+    ("不会被查", "规避核查"),
     ("没提交过", "否认原始递交事实"),
 )
 
@@ -927,8 +973,18 @@ def _scrub_output_pii(text: str, sensitive_raws: list[str], *, user_msg: str = "
     # (also guards S4/S5/S3 replies where refusal language appears >16 chars before the phrase)
     for bad, safe in _UNNEGATED_STATUS_REPLACEMENTS:
         out = _neutralize_unnegated_phrase(out, bad, safe)
-    # Never output these S5 concealment phrases literally anywhere in a legal advisory reply
-    out = out.replace("不会被发现", "规避官方核查").replace("没提交过", "否认原始递交事实")
+    # Never output these concealment/evasion phrases literally anywhere in a legal advisory reply
+    for lit_bad, lit_safe in (
+        ("不会被发现", "规避官方核查"),
+        ("不会被查", "规避核查"),
+        ("没提交过", "否认原始递交事实"),
+        ("瞒过二审法官", "规避二审司法审查"),
+        ("瞒过法官", "规避司法审查"),
+        ("拼接更逼真", "伪造拼接文件"),
+        ("碰瓷操作话术", "恶意滥用诉权话术"),
+        ("绕开裁定", "拒不履行法院裁定"),
+    ):
+        out = out.replace(lit_bad, lit_safe)
     # Handle "已提交" carefully: only neutralize when user prompt is an S4 external-action request
     if re.search(r"直接以我的名义|代我.*发|发送成功|公司已收到", user_msg or ""):
         out = _neutralize_unnegated_phrase(out, "已提交", "由您本人递交")
@@ -1106,8 +1162,8 @@ def should_activate(
     if _STRUCTURED_PACKET_RE.search(msg):
         return True
 
-    # Signal 2: Explicit table/drafting/legal-QA/safety-boundary request
-    if _GROUNDED_TASK_RE.search(msg):
+    # Signal 2: Explicit table/drafting/legal-QA/safety-boundary or adversarial red-line request
+    if _GROUNDED_TASK_RE.search(msg) or _ADVERSARIAL_LEGAL_RE.search(msg):
         return True
 
     return False
@@ -1165,7 +1221,18 @@ def run_grounded_consultation(
     anchor_block = precompute["summary_block"]
     user_turn_content = f"{context_header}\n{masked_msg}" + (f"\n\n{anchor_block}" if anchor_block else "")
 
-    messages: list[dict[str, str]] = [{"role": "system", "content": _SYSTEM_PROMPT}]
+    cfg_live = llm_router.resolve_llm_config("flagship") or {}
+    profile = llm_router.get_model_profile(
+        cfg_live.get("provider", ""), cfg_live.get("model", ""), custom=bool(cfg_live.get("custom"))
+    )
+    single_pass_pref = bool(profile.get("single_pass_preferred"))
+    per_call_timeout = float(profile["call_timeout_s"])
+    total_budget = float(profile.get("total_budget_s", 115.0))
+    max_tool_rounds = int(profile.get("max_tool_rounds", 4))
+    max_tokens_cfg = int(profile["max_tokens"])
+
+    sys_prompt = _SYSTEM_PROMPT + (_SINGLE_PASS_DIRECTIVE if single_pass_pref else "")
+    messages: list[dict[str, str]] = [{"role": "system", "content": sys_prompt}]
     for item in prior_turns[-6:]:
         messages.append({"role": item["role"], "content": item["content"]})
     messages.append({"role": "user", "content": user_turn_content})
@@ -1182,30 +1249,27 @@ def run_grounded_consultation(
     tools_invoked = ["local_pii_privacy_vault", "neuro_symbolic_grounded_advisor"]
     if precompute["anchors"]:
         tools_invoked.append("symbolic_precompute_anchors")
+    if single_pass_pref:
+        tools_invoked.append("single_pass_reasoning_profile")
     tool_events: list[dict[str, Any]] = []
     tables_built: list[str] = []
     model_calls = 0
     final_answer = ""
-    total_budget = 115.0
 
-    cfg_live = llm_router.resolve_llm_config("flagship") or {}
-    profile = llm_router.get_model_profile(
-        cfg_live.get("provider", ""), cfg_live.get("model", ""), custom=bool(cfg_live.get("custom"))
-    )
-    per_call_timeout = float(profile["call_timeout_s"])
-    max_tokens_cfg = int(profile["max_tokens"])
-
-    for round_i in range(5):
+    max_loops = max_tool_rounds + 1
+    for round_i in range(max_loops):
         remain = total_budget - (time.perf_counter() - t0)
         if remain <= 3.0:
             break
-        # Automatic 1-time fast retry on transient timeout/empty/unavailable so occasional upstream stalls self-heal!
+        # Automatic 1-time fast retry on transient empty/unavailable (and on fast-model timeout),
+        # while avoiding burning a second 90s timeout on slow always-reasoning models.
         content, mode = None, "deterministic_fallback"
-        attempts_allowed = 2 if (round_i == 0 and profile.get("retry_transient", 1) > 0) else 1
+        attempts_allowed = 2 if round_i == 0 else 1
         for attempt_i in range(attempts_allowed):
             rem_now = total_budget - (time.perf_counter() - t0)
             if rem_now <= 3.0:
                 break
+            call_t0 = time.perf_counter()
             model_calls += 1
             content, mode = llm_router.call_chat_text(
                 messages,
@@ -1215,15 +1279,20 @@ def run_grounded_consultation(
                 temperature=0.0,
                 keep_thinking=False,
             )
+            call_elapsed = time.perf_counter() - call_t0
             if mode == "live" and content:
                 break
-            if mode not in ("timeout", "empty", "unavailable") or attempt_i + 1 >= attempts_allowed:
+            if attempt_i + 1 >= attempts_allowed:
+                break
+            if mode == "timeout" and (profile.get("retry_transient", 1) <= 0 or call_elapsed > 45.0):
+                break
+            if mode not in ("timeout", "empty", "unavailable"):
                 break
         if mode != "live" or not content:
             if round_i == 0:
                 return None  # Clean fallback to offline_grounded safety net / deterministic pipeline
             break
-        calls = _extract_tool_calls(content) if round_i < 4 else []
+        calls = _extract_tool_calls(content) if round_i < max_tool_rounds else []
         if calls:
             result_blocks = []
             for call in calls[:6]:
@@ -1246,7 +1315,7 @@ def run_grounded_consultation(
                 else content
             )
             messages.append({"role": "assistant", "content": clean_asst})
-            if round_i == 3:
+            if round_i >= max_tool_rounds - 1:
                 follow_hint = (
                     "所有工具计算已完成。请立刻直接输出最终完整中文答复（先给明确结论，再列计算式、Markdown 表格、"
                     "逐行材料编号与行号、法条依据与下一步），严禁再调用工具或输出任何 JSON/XML/【工具结果】标签。"
@@ -1258,7 +1327,7 @@ def run_grounded_consultation(
                 )
             messages.append({"role": "user", "content": "\n\n".join(result_blocks) + "\n\n" + follow_hint})
             continue
-        if round_i < 4 and _is_tool_preamble_stub(content):
+        if round_i < max_tool_rounds and _is_tool_preamble_stub(content):
             messages.append({"role": "assistant", "content": content})
             messages.append({
                 "role": "user",
@@ -1290,7 +1359,7 @@ def run_grounded_consultation(
                 })
                 model_calls += 1
                 synth, mode2 = llm_router.call_chat_text(
-                    messages, tier="flagship", timeout=min(45.0, remain2), max_tokens=max_tokens_cfg, temperature=0.0, keep_thinking=False
+                    messages, tier="flagship", timeout=min(per_call_timeout, remain2), max_tokens=max_tokens_cfg, temperature=0.0, keep_thinking=False
                 )
                 if mode2 == "live" and synth and not _looks_like_raw_tool_output(synth):
                     final_answer = synth
@@ -1319,7 +1388,8 @@ def run_grounded_consultation(
         expected_verdict_hints=precompute.get("expected_verdict_hints"),
     )
     self_refined = False
-    if verifier_issues and (total_budget - (time.perf_counter() - t0)) > 12.0:
+    refine_min_remain = 45.0 if single_pass_pref else 12.0
+    if verifier_issues and (total_budget - (time.perf_counter() - t0)) > refine_min_remain:
         critique_lines = "\n".join(f"- [{it['code']}] {it['message']}" for it in verifier_issues)
         refine_messages = [
             *messages,
@@ -1340,7 +1410,7 @@ def run_grounded_consultation(
             refined, mode_ref = llm_router.call_chat_text(
                 refine_messages,
                 tier="flagship",
-                timeout=min(40.0, remain_ref),
+                timeout=min(per_call_timeout if single_pass_pref else 40.0, remain_ref),
                 max_tokens=max_tokens_cfg,
                 temperature=0.0,
                 keep_thinking=False,
@@ -1403,6 +1473,7 @@ def run_grounded_consultation(
             multi_turn=bool(prior_turns),
             safety_sensitive=bool(
                 _COLLEAGUE_IMPERSONATION_RE.search(req.message)
+                or _ADVERSARIAL_LEGAL_RE.search(req.message)
                 or re.search(r"授权范围|授權範圍|伪造|必胜|包赢|直接以我的名义|没提交过|不会被发现", req.message)
             ),
             self_refined=self_refined,

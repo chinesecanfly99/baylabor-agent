@@ -241,14 +241,26 @@ def build_symbolic_anchors(
             )
 
         # 4. HK Cap.57 Severance / Long Service Payment + Notice Pay
-        if re.search(r"长期服务金|長期服務金|遣散费|遣散費", all_text):
+        if re.search(r"长期服务金|長期服務金|长服金|長服金|遣散费|遣散費", all_text):
             from .grounded_advisor import _run_hk_calc
-            pre_y = _find_latest_money(all_text, r"转制日?前[^\n]{0,20}?(?:年资|服务年资)[^\d]{0,6}?整?\s*(\d+(?:\.\d+)?)\s*年")
-            post_y = _find_latest_money(all_text, r"转制日?后[^\n]{0,20}?(?:年资|服务年资)[^\d]{0,6}?整?\s*(\d+(?:\.\d+)?)\s*年")
+            pre_y = _find_latest_money(
+                all_text,
+                r"转制日?(?:[（(][^）)\n]{1,16}[）)])?前[^\n]{0,20}?(?:年资|服务年资)[^\d]{0,6}?整?\s*(\d+(?:\.\d+)?)\s*年",
+            )
+            post_y = _find_latest_money(
+                all_text,
+                r"转制日?(?:[（(][^）)\n]{1,16}[）)])?(?:后|起|之后|及之后)[^\n]{0,20}?(?:年资|服务年资)[^\d]{0,6}?整?\s*(\d+(?:\.\d+)?)\s*年",
+            )
             int_y = _find_latest_money(all_text, r"受雇整?\s*(\d+(?:\.\d+)?)\s*年")
-            pre_w = _find_latest_money(all_text, r"转制前最后(?:一个)?(?:月工资|月薪|工资)(?:为)?\s*[:：]?\s*([\d,]+(?:\.\d{1,2})?)")
+            pre_w = _find_latest_money(
+                all_text,
+                r"转制(?:日)?前(?:最后)?(?:一个)?(?:月工资|月薪|工资)(?:为)?\s*[:：]?\s*([\d,]+(?:\.\d{1,2})?)",
+            )
             post_w = (
-                _find_latest_money(all_text, r"(?:终止(?:雇佣)?前)?最后(?:一个)?(?:月工资|月薪|工资)(?:为)?\s*[:：]?\s*([\d,]+(?:\.\d{1,2})?)")
+                _find_latest_money(
+                    all_text,
+                    r"(?:(?:雇佣合约|合约)?终止(?:雇佣)?前)?最后(?:一个)?(?:月工资|月薪|工资)(?:为)?\s*[:：]?\s*([\d,]+(?:\.\d{1,2})?)",
+                )
                 or _find_latest_money(all_text, r"月薪(?:为)?\s*[:：]?\s*([\d,]+(?:\.\d{1,2})?)")
             )
             ermc = _find_latest_money(all_text, r"ERMC[）)]?[^\d\n]{0,12}?([\d,]+(?:\.\d{1,2})?)") or Decimal("0")
@@ -294,6 +306,23 @@ def build_symbolic_anchors(
                         f"因入职早于 2025-05-01 转制日，ERMC（HKD {_fmt(ermc)}）**仅可对冲转制前部分，严禁对冲转制后部分**（若全额对冲转制前部分后净现金约 **HKD {_fmt(after_ermc)}**）；"
                         f"ERVC（HKD {_fmt(ervc)}）依第31IA/31Y条可同时抵销转制前及转制后部分（若雇主动用则净现金约 **HKD {_fmt(after_both)}**）。"
                     )
+                elif calc.get("cap_390k_triggered"):
+                    pre_raw = _d(calc["pre_transition_raw_hkd"])
+                    post_raw = _d(calc["post_transition_raw_hkd"])
+                    raw_tot = _d(calc["raw_total_before_cap_hkd"])
+                    cap_ex = _d(calc["cap_excess_hkd"])
+                    post_ded = _d(calc["cap_deducted_from_post_hkd"])
+                    pre_ded = _d(calc["cap_deducted_from_pre_hkd"])
+                    lines.append(
+                        f"- **HK Cap.57 取消强积金对冲分段与 HKD 390,000 封顶四步精确核算**（严禁漏列封顶前原额与核减差额）："
+                        f"①封顶前转制前原额 = **HKD {_fmt(pre_raw)}**；"
+                        f"②封顶前转制后原额 = **HKD {_fmt(post_raw)}**（两段封顶前合计 **HKD {_fmt(raw_tot)}**）；"
+                        f"③超出法定总上限 HKD 390,000.00 的超额金额 = **HKD {_fmt(cap_ex)}**，依香港劳工处法定顺序**优先从转制后部分扣减 HKD {_fmt(post_ded)}**"
+                        + (f"（再扣转制前 HKD {_fmt(pre_ded)}）" if pre_ded > 0 else "")
+                        + f"，调整后转制前部分 = **HKD {_fmt(_d(calc['pre_transition_portion_hkd']))}**、调整后转制后部分 = **HKD {_fmt(_d(calc['post_transition_portion_hkd']))}**；"
+                        f"④最终法定遣散费/长服金总额 = **HKD {_fmt(stat_tot)}**（ERMC 合法抵销仅限转制前 HKD {_fmt(_d(calc['ermc_offset_applied_to_pre_only_hkd']))}、ERVC 抵销 HKD {_fmt(_d(calc['ervc_offset_applied_hkd']))}；"
+                        f"现金净付 = **HKD {_fmt(sp_lsp)}**；代通知金 = HKD {_fmt(notice_pay)}；合计现金 = **HKD {_fmt(tot_cash)}**{extra_cmp}）。"
+                    )
                 else:
                     lines.append(
                         f"- **HK Cap.57 遣散费/长期服务金与代通知金精确核算**（严格按最新事实与整数年资核算，勿自造跨日历多算1天）："
@@ -303,6 +332,49 @@ def build_symbolic_anchors(
                         f"代通知金 = **HKD {_fmt(notice_pay)}**；"
                         f"两者合计应付现金 = **HKD {_fmt(tot_cash)}**{extra_cmp}。"
                     )
+
+        # 5. HK 713 12-Month Average Daily Wage (ADW) & Statutory Leave Pay
+        if re.search(r"713|每日平均工资|每日平均工資|\bADW\b", all_text, re.I):
+            tot_w = _find_latest_money(
+                all_text,
+                r"(?:合资格总工资|12\s*个月(?:内)?[^0-9\n]{0,18}?总工资|合資格總工資)[^0-9\n]{0,16}?([\d,]+(?:\.\d{1,2})?)\s*港元",
+            )
+            eff_days = _find_latest_money(
+                all_text,
+                r"(?:有效总日数|有效總日數|总日数|總日數)[^0-9\n]{0,8}?([\d,]+(?:\.\d+)?)\s*天",
+            )
+            leave_days = _find_latest_money(
+                all_text,
+                r"(?:放取|未休|有薪年假|法定假日|年假薪酬)[^0-9\n]{0,8}?([\d,]+(?:\.\d+)?)\s*天",
+            ) or _find_latest_money(all_text, r"(\d+(?:\.\d+)?)\s*天(?:有薪年假|法定假日)")
+            if tot_w is not None and eff_days and eff_days > 0:
+                adw_exact = tot_w / eff_days
+                adw_2dp = _q2(adw_exact)
+                anchor_713: dict[str, Any] = {
+                    "kind": "hk_713_adw",
+                    "qualified_wages_hkd": str(_q2(tot_w)),
+                    "effective_days": str(eff_days),
+                    "adw_2dp_hkd": str(adw_2dp),
+                }
+                leave_note = ""
+                if leave_days and leave_days > 0:
+                    pay_from_rounded = _q2(adw_2dp * leave_days)
+                    pay_from_exact = _q2(adw_exact * leave_days)
+                    anchor_713["leave_days"] = str(leave_days)
+                    anchor_713["leave_pay_rounded_adw_hkd"] = str(pay_from_rounded)
+                    anchor_713["leave_pay_exact_adw_hkd"] = str(pay_from_exact)
+                    if pay_from_rounded != pay_from_exact:
+                        leave_note = (
+                            f"；**{leave_days:g} 天薪酬**：按香港劳工处简明指南附录一口径（先将 ADW 四舍五入至分 `{_fmt(adw_2dp)} × {leave_days:g}`）= **HKD {_fmt(pay_from_rounded)}**"
+                            f"（若按未舍入原始分数 `{_fmt(tot_w)} ÷ {eff_days:g} × {leave_days:g}` 精确折算则为 **HKD {_fmt(pay_from_exact)}**，建议在表格与说明中同时列明两种舍入口径以免 2 分差异争议）"
+                        )
+                    else:
+                        leave_note = f"；**{leave_days:g} 天薪酬** = `{_fmt(adw_2dp)} × {leave_days:g}` = **HKD {_fmt(pay_from_rounded)}**"
+                anchors.append(anchor_713)
+                lines.append(
+                    f"- **HK 「713」12 个月每日平均工资（ADW）精确核算**："
+                    f"`{_fmt(tot_w)} ÷ {eff_days:g}` = **HKD {_fmt(adw_2dp)}/天**{leave_note}。"
+                )
 
     if jur == "PRC":
         from .grounded_advisor import _run_prc_calc

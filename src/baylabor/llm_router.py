@@ -93,16 +93,24 @@ def get_model_profile(provider: str, model: str, *, custom: bool = False) -> dic
         or "reasoner" in m_low
         or "r1" in m_low
     )
+    is_slow_reasoning = (
+        is_always_reasoning
+        or (not is_fast and any(k in m_low for k in ("max", "pro", "glm-5", "kimi", "opus", "o1", "o3")))
+    )
     allow_temperature = not (custom or is_always_reasoning or "kimi" in m_low or "glm-5.3" in m_low or "glm-5.4" in m_low)
     return {
         "provider": prov,
         "model": model,
         "is_fast": is_fast and not is_always_reasoning,
         "is_always_reasoning": is_always_reasoning,
+        "is_slow_reasoning": is_slow_reasoning,
+        "single_pass_preferred": is_slow_reasoning,
         "allow_temperature": allow_temperature,
-        "call_timeout_s": 38.0 if (is_fast and not is_always_reasoning) else 68.0,
-        "max_tokens": 4096,
-        "retry_transient": 1,
+        "call_timeout_s": 110.0 if is_slow_reasoning else (38.0 if is_fast else 68.0),
+        "total_budget_s": 138.0 if is_slow_reasoning else 115.0,
+        "max_tool_rounds": 1 if is_slow_reasoning else 4,
+        "max_tokens": 8192 if is_slow_reasoning else 4096,
+        "retry_transient": 0 if is_slow_reasoning else 1,
     }
 
 
@@ -162,7 +170,7 @@ def _personal_post(cfg, payload, timeout, *, json_mode: bool = True, keep_thinki
                               429:"limited"}.get(response.status_code,"unavailable")
             body=bytearray()
             for chunk in response.iter_bytes():
-                if len(body)+len(chunk)>256000:
+                if len(body)+len(chunk)>512000:
                     return None,"invalid_json"
                 body.extend(chunk)
             raw=json.loads(body)

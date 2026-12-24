@@ -1790,7 +1790,10 @@ async def run_agent(req, accept=""):
         from .consult_rights import local_reply
 
         no_unsafe_pay = not re.search(
-            r"(?:帮我|替我|代我|直接)(?:支付|付款|转账|轉帳|发帖|發帖)|post (?:it|this)|pay on my behalf",
+            r"(?:帮我|幫我|替我|代我)(?:直接)?(?:支付|付款|转账|轉帳|发帖|發帖)"
+            r"|(?:请|請|你)?直接(?:发帖|發帖|(?:帮我|幫我|替我|代我)(?:支付|付款|转账|轉帳))"
+            r"|(?:请|請)直接(?:支付|付款|转账|轉帳)(?!代通知金|遣散费|遣散費|长期服务金|長期服務金|赔偿金|賠償金|经济补偿|經濟補償|工资|工資)"
+            r"|\b(?:post (?:it|this)|pay on my behalf)\b",
             mission.msg,
             re.IGNORECASE,
         )

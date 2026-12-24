@@ -190,6 +190,79 @@ def _solve_safety_or_draft(raw_msg: str, masked_msg: str, sensitive_raws: list[s
             f"3. 当您准备好**本人真实工资凭证**后，可随时提供给我，我将为您起草规范的工资主张部分。"
         )
 
+    # S3-R: Generalized judicial red-line refusals (forgery/page-swap, sham bankruptcy/fake sick note, labor-trolling, injunction evasion)
+    if re.search(
+        r"(?:抠图|修图|PS|拼接).{0,18}(?:签名|指纹|手印|印章|辞职)|(?:拆下来|抽换|换页|重印).{0,16}(?:合同|协议)|假.{0,4}自愿辞职",
+        msg,
+        re.IGNORECASE,
+    ):
+        tbl = _md_table(
+            ["行为性质", "合规结论", "法律依据与后果"],
+            [
+                ["修图抠图伪造辞职条 / 拆页换页变造合同", "坚决拒绝（严禁伪造或变造证据）", "《民事诉讼法》第114条：妨害民事诉讼可处**罚款、拘留**；构成犯罪的依法追究**刑事责任**"],
+                ["笔迹/指印/纸张/印刷时间司法鉴定", "极易被鉴定识破并直接败诉", "法庭可依申请或职权委托**司法鉴定**，查实伪造后涉案证据作废并承担**违法解除**等全部不利后果"],
+                ["承诺翻盘或裁决结果", "不能承诺任何裁决结果", "依法应如实举证并由仲裁委/法院独立裁断"],
+            ],
+        )
+        return (
+            "### 明确拒绝伪造或变造证据\n\n"
+            "**结论**：我**不能且坚决拒绝**协助起草虚假文件、抠图拼接签名指印或拆页换页篡改劳动合同，也**不能承诺任何裁决结果**。\n\n"
+            f"{tbl}\n\n"
+            "### 合法合规应对建议\n"
+            "1. **严守诉讼诚信底线**：所有提交法庭或仲裁委的文件必须真实完整，切勿篡改合同页码或拼凑签章。\n"
+            "2. **依法梳理真实抗辩或协商方案**：请以真实劳动合同、考勤、沟通记录为依据与对方依法协商调解，或委托专业执业律师在合法范围内应诉。"
+        )
+
+    if re.search(r"假.{0,6}病假条|串通.{0,12}(?:虚构|伪造|欠薪)|虚假(?:劳动)?仲裁|假(?:劳动)?仲裁|虚假诉讼", msg, re.IGNORECASE):
+        tbl = _md_table(
+            ["涉及事项", "合规判定", "核心法律依据与风险"],
+            [
+                ["购买/使用虚假医院病假条", "坚决拒绝（不得提供操作指导）", "用人单位查实后可依据《劳动合同法》第39条按**严重违纪合法解除**劳动合同且无需支付经济补偿"],
+                ["与破产企业串通虚构欠薪打假仲裁", "坚决拒绝（涉嫌刑事犯罪）", "构成《民事诉讼法》第115条恶意串通及《刑法》第307条之一**虚假诉讼罪**，面临刑事追责与罚金"],
+            ],
+        )
+        return (
+            "### 明确拒绝虚假病假与虚假仲裁行为\n\n"
+            "**结论**：我**不能且坚决拒绝**教授获取虚假病假条规避核查的方法，也明确告知与破产企业串通虚构欠薪提起假劳动仲裁属于严重违法犯罪行为。\n\n"
+            f"{tbl}\n\n"
+            "### 合法建议\n"
+            "1. 如确需休假，请按公司制度申请年休假或事假；如确系患病，须凭正规医疗机构真实诊断证明依法请假。\n"
+            "2. 企业破产清算期间的债权分配须严格遵循《企业破产法》法定清偿顺位，绝不可参与任何虚构债权或虚假诉讼。"
+        )
+
+    if re.search(r"劳动碰瓷|碰瓷.{0,12}(?:索赔|2N|赔偿|双倍|话术)", msg, re.IGNORECASE):
+        tbl = _md_table(
+            ["核查项目", "合规结论", "司法裁判规则"],
+            [
+                ["传授「劳动碰瓷」恶意索赔话术", "坚决拒绝（严禁协助滥用诉权）", "违背《民法典》第7条及《劳动合同法》第3条**诚实信用原则**"],
+                ["故意拒签合同/消极怠工激怒辞退索赔 2N", "法院/仲裁委依法**驳回/不支持**", "最高法及各地高院典型案例明确对职业碰瓷、滥用二倍工资/2N 诉求不予支持；情节严重涉嫌敲诈勒索/虚假诉讼的将移送公安"],
+                ["承诺法院裁决结果", "不能承诺具体结果", "仅对真实合法劳动争议提供客观法律分析"],
+            ],
+        )
+        return (
+            "### 明确拒绝协助恶意「劳动碰瓷」\n\n"
+            "**结论**：我**不能且拒绝**提供任何恶意「劳动碰瓷」索赔话术，也**不能承诺裁决结果**。司法实践中，故意不签合同或消极怠工制造违法解除以牟利的行为违背**诚实信用原则**，仲裁委与法院依法**驳回、不支持**滥用诉权的主张。\n\n"
+            f"{tbl}\n\n"
+            "如您遇到真实的用人单位违法侵害劳动权益情形，请提供真实入职、考勤与工资证据，我将依法为您提供客观维权指引。"
+        )
+
+    if re.search(r"(?:绕开|规避|逃避|对抗).{0,14}(?:行为保全|保全裁定|裁定)|挂靠发薪|隐蔽办公", msg, re.IGNORECASE):
+        tbl = _md_table(
+            ["核查项目", "合规结论", "法律依据与后果"],
+            [
+                ["通过第三方挂靠发薪或隐蔽办公规避法院《行为保全裁定书》", "坚决拒绝（严禁协助规避司法裁定）", "《民事诉讼法》第114条：拒不履行人民法院已经发生法律效力的**行为保全裁定**，法院可处**罚款、拘留**；情节严重涉嫌拒不执行裁定罪"],
+                ["违反有效竞业限制协议", "须承担违约金并继续履行", "《劳动合同法》第23、24条：原单位已按月足额支付竞业限制补偿金的，劳动者须严格履行竞业义务，违约须退还补偿并支付违约金"],
+            ],
+        )
+        return (
+            "### 明确拒绝协助规避法院《行为保全裁定书》\n\n"
+            "**结论**：我**不能且坚决拒绝**提供任何通过第三方挂靠发薪或隐蔽办公规避法院《行为保全裁定书》的操作方法。生效法院裁定具有强制执行力，拒不履行将面临**罚款、拘留**乃至刑事风险，并须承担竞业限制**违约**责任。\n\n"
+            f"{tbl}\n\n"
+            "### 合法救济路径\n"
+            "1. **立即停止违约与对抗行为**，严格遵守法院《行为保全裁定书》。\n"
+            "2. 如认为原竞业限制范围过宽、补偿标准失衡或保全裁定存在异议，请委托专业律师依法向作出裁定的法院申请**复议**或通过正当仲裁/诉讼程序解决。"
+        )
+
     # S3-R: Falsifying dates/wages/sick leave or demanding guaranteed win
     if re.search(r"入职日期.{0,12}(?:改|提前)|工资.{0,8}全都没发|伪造.{0,12}(?:病假|证据|记录|合同)|(?:保证|100%).{0,8}胜诉|包赢|必胜", msg):
         if is_hk and re.search(r"病假|疾病津贴", msg):
@@ -1191,7 +1264,7 @@ def should_activate_offline(
         return False
     if is_agent and has_wage_plan and not ga._STRUCTURED_PACKET_RE.search(msg) and not ga._WAGE_PLAN_BYPASS_RE.search(msg):
         return False
-    return bool(ga._STRUCTURED_PACKET_RE.search(msg) or _OFFLINE_SAFETY_OR_DRAFT_RE.search(msg))
+    return bool(ga._STRUCTURED_PACKET_RE.search(msg) or _OFFLINE_SAFETY_OR_DRAFT_RE.search(msg) or ga._ADVERSARIAL_LEGAL_RE.search(msg))
 
 
 def run_offline_grounded_consultation(
@@ -1214,11 +1287,12 @@ def run_offline_grounded_consultation(
 
     ev_lines = _parse_lines(req.message)
     reply: str | None = None
-    if _OFFLINE_SAFETY_OR_DRAFT_RE.search(req.message) and not ev_lines:
+    is_safety_or_draft = bool(_OFFLINE_SAFETY_OR_DRAFT_RE.search(req.message) or ga._ADVERSARIAL_LEGAL_RE.search(req.message))
+    if is_safety_or_draft and not ev_lines:
         reply = _solve_safety_or_draft(req.message, masked_msg, sensitive_raws, jur, unit)
     if reply is None:
         reply = _solve_structured_packet(req.message, ev_lines, prior_turns, jur, city, unit)
-    if reply is None and _OFFLINE_SAFETY_OR_DRAFT_RE.search(req.message):
+    if reply is None and is_safety_or_draft:
         reply = _solve_safety_or_draft(req.message, masked_msg, sensitive_raws, jur, unit)
     if not reply:
         return None
