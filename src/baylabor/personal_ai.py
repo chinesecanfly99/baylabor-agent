@@ -91,7 +91,7 @@ def bind(req: Request):
 
 def config():
     route = current.get()
-    link = route.link if route else None
+    link = getattr(route, "link", None) if route else None
     if not link or link.expires <= time.monotonic() or _links.get(route.identity) is not link:
         if route:
             route.status = "expired"
@@ -144,7 +144,7 @@ def _decode(raw):
             return None
         if not valid_selection(provider, model, custom) or secret in model:
             return None
-        if is_subscription_key(secret) or not re.fullmatch(r"sk-[A-Za-z0-9._~-]{15,220}", secret):
+        if is_subscription_key(secret, provider) or not re.fullmatch(r"sk-[A-Za-z0-9._~-]{15,220}", secret):
             return None
         return challenge, dict(provider=provider, model=model, api_key=secret,
                                base_url=CATALOG[provider][0], personal=True, think=think,
@@ -180,7 +180,7 @@ async def connect(req: Request):
         checks.append(dict(cfg,model=execution,think=False,custom=False))
     try:
         statuses = await asyncio.wait_for(asyncio.gather(
-            *(asyncio.to_thread(verify_personal, item) for item in checks)), 8)
+            *(asyncio.to_thread(verify_personal, item) for item in checks)), 15)
         status = next((s for s in statuses if s!="ok"),"ok")
     except TimeoutError:
         return failure("timeout", 504)

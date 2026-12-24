@@ -39,7 +39,7 @@ const personalAI=(()=>{
   text('pkId',manual()?'':id);
   text('pkRoute',manual()?tr('仅填模型 ID。需支持对话和 JSON 回复。','只填模型 ID。須支援對話和 JSON 回覆。','Enter only the model ID. Requires chat and JSON replies.'):
    direct?tr('跟随官方更新','跟隨官方更新','Tracks official releases'):
-   provider.value==='scnet'?tr('使用 SCNet.AI 通用按量密钥，模型权限以验证结果为准。','使用 SCNet.AI 通用按量密鑰，模型權限以驗證結果為準。','Use a SCNet.AI pay-as-you-go key. Testing confirms model access.'):
+   provider.value==='scnet'?tr('支持 SCNet.AI 通用按量及 Token Plan 密钥，模型权限以验证结果为准。','支援 SCNet.AI 通用按量及 Token Plan 密鑰，模型權限以驗證結果為準。','Supports SCNet.AI pay-as-you-go and Token Plan keys. Testing confirms model access.'):
    provider.value==='qwen'?tr('使用百炼北京地域密钥','使用百煉北京地域密鑰','Bailian · Beijing key'):
    tr('使用千问 AI 平台密钥','使用千問 AI 平台密鑰','Qianwen platform key'));
   text('pkVersion',tr('版本说明 ↗','版本說明 ↗','Versions ↗'));
@@ -144,14 +144,14 @@ const personalAI=(()=>{
    reveal(false);custom.focus();
    return say(tr('请填写有效的模型 ID，不要粘贴网址或密钥。','請填寫有效的模型 ID，請勿貼上網址或密鑰。','Enter a valid model ID, not a URL or key.'));
   }
-  if(/^sk-(tp|sp)-/.test(field.value.trim())){
+  if(/^sk-sp-/.test(field.value.trim())||(/^sk-tp-/.test(field.value.trim())&&provider.value!=='scnet')){
    erase();field.focus();
-   return say(tr('套餐密钥无法在这里使用。请改用通用按量 API Key。','套餐密鑰無法在此使用。請改用通用按量 API Key。','Use a pay-as-you-go API key. Subscription keys are unsupported.'));
+   return say(tr('该套餐密钥不支持所选平台。海光 SCNet.AI 支持 sk-tp-，其他平台请用通用按量 API Key。','此套餐密鑰不支援所選平台。海光 SCNet.AI 支援 sk-tp-，其他平台請用通用按量 API Key。','This subscription key is not supported on the selected provider. SCNet.AI accepts sk-tp-; use a pay-as-you-go API key elsewhere.'));
   }
   if(!/^sk-[A-Za-z0-9._~-]{15,220}$/.test(field.value.trim())){reveal(false);field.focus();return say(failure('invalid'))}
   if(!$('pkConsent').checked){reveal(false);$('pkConsent').focus();return say(tr('请先确认测试与费用说明。','請先確認測試與收費說明。','Confirm testing and billing first.'))}
   const d=activePractice(),v=++version,name=provider.value,analysis=name==='deepseek'&&!manual()&&think.checked;
-  const ctrl=controller=new AbortController(),timer=setTimeout(()=>{if(controller===ctrl)reset(failure("timeout"))},14000);
+  const ctrl=controller=new AbortController(),timer=setTimeout(()=>{if(controller===ctrl)reset(failure("timeout"))},22000);
   reveal(false);describe();say(tr('正在验证所选模型…','驗證所選模型中…','Checking model access…'));
   let code='unavailable';
   try{

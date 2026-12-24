@@ -233,7 +233,7 @@ def follow_up(token):
 def complete(card, prompt, payload, tier):
     lang = card["lang"]
     vault = EphemeralPrivacyVault()
-    result, mode = llm_router.call_chat_json(prompt, payload, tier, 7)
+    result, mode = llm_router.call_chat_json(prompt, payload, tier, 15)
     tool = result.pop("tool", None) if isinstance(result,dict) else None
     if mode == "live" and validate_note(result, lang, vault):
         card.update(mode="live", tier=tier, reason=result["reason"], draft=result["draft"])
@@ -246,6 +246,12 @@ def complete(card, prompt, payload, tier):
 
 
 def guided_consult(req, *, case_turn=None):
+    if case_turn is None:
+        from . import grounded_advisor
+        if grounded_advisor.should_activate(req, is_agent=False):
+            grounded = grounded_advisor.run_grounded_consultation(req, is_agent=False)
+            if grounded is not None:
+                return grounded
     return supplement(run_worker_consultation(req, case_turn=case_turn), req)
 
 

@@ -25,8 +25,8 @@ _init = Lock()
 class Limits(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     enabled: bool = True
-    daily: int = Field(100, ge=0, le=100000)
-    per_user: int = Field(10, ge=0, le=10000)
+    daily: int = Field(2000, ge=0, le=100000)
+    per_user: int = Field(200, ge=0, le=10000)
     sponsor: bool = True
     # Optional overrides are tied to the active provider by the server.
     fast: str = Field("", max_length=96, pattern=r"^[A-Za-z0-9._:/-]*$")

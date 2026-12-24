@@ -27,7 +27,7 @@ from .privacy_vault import EphemeralPrivacyVault
 
 PROVIDER_PRESETS: dict[str, dict[str, str]] = {
     "scnet": {
-        "label": "海光 SCNet.AI（按量付费）",
+        "label": "海光 SCNet.AI（按量付费 / Token Plan）",
         "base_url": CATALOG["scnet"][0],
         "flagship_model": "Qwen3.8-Max",
         "fast_model": "Qwen3.8-Flash",
@@ -114,7 +114,7 @@ def get_runtime_llm_credentials(tier: str = "flagship") -> dict[str, str] | None
         )
 
     if rt_key or (rt_provider == "ollama_private" and rt_base):
-        if is_subscription_key(rt_key):
+        if is_subscription_key(rt_key, rt_provider):
             return None
         resolved_provider = rt_provider
         resolved_base = (rt_base or preset["base_url"]).rstrip("/")
@@ -141,7 +141,7 @@ def get_runtime_llm_credentials(tier: str = "flagship") -> dict[str, str] | None
 
     qw_key = provider_key("qianwen", "QIANWEN_API_KEY")
     if qw_key:
-        if is_subscription_key(qw_key):
+        if is_subscription_key(qw_key, "qianwen"):
             return None
         preset=PROVIDER_PRESETS["qianwen"]
         name="fast" if tier=="fast" else "flagship"
@@ -154,7 +154,14 @@ def get_runtime_llm_credentials(tier: str = "flagship") -> dict[str, str] | None
     oa_key = provider_key("openai", "OPENAI_API_KEY")
 
     env_key = scnet_key or dash_key or ds_key or arb_key or oa_key
-    if not env_key or is_subscription_key(env_key):
+    env_hint = (
+        "scnet" if scnet_key else
+        "qwen" if dash_key else
+        "deepseek" if ds_key else
+        "env" if arb_key else
+        "openai"
+    )
+    if not env_key or is_subscription_key(env_key, env_hint):
         return None
 
     # Legacy installations used SCNET_* for Bailian. Do not let a leftover

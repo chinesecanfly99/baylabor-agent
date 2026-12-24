@@ -259,6 +259,7 @@ def _extract_worker_numbers(text: str) -> dict[str, Any]:
     # 1. Role-aware explicit dates (B11 & J12 fix: NEVER reverse "2026-11-30离职，2023-05-01入职" or overwrite hire_date!)
     hire_cue_re = re.compile(r"(?:入职|入職|受雇|受僱|开始工作|開始工作|起算|入司|返工日期|joined|hired|started(?:\s+work(?:ing)?)?|start\s+date|commencement)", re.IGNORECASE)
     term_cue_re = re.compile(r"(?:最后工作日|最後工作日|离职|離職|终止|終止|辞退|辭退|解雇|解僱|辞职|辭職|截止|结束|結束|最後返工日|left\s+(?:on|the company)|last\s+(?:working\s+)?day|termination|leaving\s+date)", re.IGNORECASE)
+    non_emp_date_re = re.compile(r"(?:基准日|基準日|截至|入账|入賬|转账|轉賬|付款|发薪|發薪|到账|到賬|发布|發布|生效|施行|更新|快照|回单|回單|流水|发来|發來|提交|签署|簽署|承诺|承諾|报销|報銷)", re.IGNORECASE)
     unlabeled_dates: list[str] = []
     for m in re.finditer(r"(20\d{2})[-年/.](\d{1,2})[-月/.](\d{1,2})日?", text):
         try:
@@ -292,19 +293,19 @@ def _extract_worker_numbers(text: str) -> dict[str, Any]:
                     out["termination_date"] = iso
                 else:
                     out["hire_date"] = iso
-        else:
+        elif not non_emp_date_re.search(pre_clause) and not non_emp_date_re.search(post_clause):
             unlabeled_dates.append(iso)
 
     if unlabeled_dates:
         if "hire_date" not in out and "termination_date" not in out:
-            if len(unlabeled_dates) >= 2:
+            if len(unlabeled_dates) >= 2 and unlabeled_dates[0] <= unlabeled_dates[1]:
                 out["hire_date"] = unlabeled_dates[0]
                 out["termination_date"] = unlabeled_dates[1]
-            else:
+            elif len(unlabeled_dates) == 1:
                 out["_unlabeled_single_date"] = unlabeled_dates[0]
-        elif "hire_date" in out and "termination_date" not in out:
+        elif "hire_date" in out and "termination_date" not in out and unlabeled_dates[0] >= out["hire_date"]:
             out["termination_date"] = unlabeled_dates[0]
-        elif "termination_date" in out and "hire_date" not in out:
+        elif "termination_date" in out and "hire_date" not in out and unlabeled_dates[0] <= out["termination_date"]:
             out["hire_date"] = unlabeled_dates[0]
 
     # 2. Tenure in years + optional months (CN + Traditional CN + EN spelled numbers — B10 & J09 fix!)

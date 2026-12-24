@@ -67,18 +67,32 @@ def test_gateway_change_clears_previous_destination_key_and_models():
     assert llm_router.resolve_llm_config() is None
 
 
-@pytest.mark.parametrize("prefix", ["sk-tp-", "sk-sp-"])
-def test_subscription_key_never_sent_or_billed(monkeypatch, prefix):
-    value = prefix + secrets.token_hex(24)
-    monkeypatch.setenv("SCNET_API_KEY", value)
+def test_subscription_key_policy_blocks_sp_and_non_scnet_tp(monkeypatch):
+    sp = "sk-sp-" + secrets.token_hex(24)
+    monkeypatch.setenv("SCNET_API_KEY", sp)
     monkeypatch.setenv("DEEPSEEK_API_KEY", "another-site-key")
     assert llm_router.call_chat_json("JSON", "Check") == (None, "deterministic_fallback")
-    settings.update_llm_gateway_config(provider="scnet", api_key=value)
+    settings.update_llm_gateway_config(provider="scnet", api_key=sp)
     assert llm_router.resolve_llm_config() is None
     with TestClient(app, headers={"X-BayLabor-Space": "guest"}) as client:
-        res = connect(client, value)
-        assert res.status_code == 400 and value not in res.text
+        res = connect(client, sp)
+        assert res.status_code == 400 and sp not in res.text
     assert not personal_ai._links and operations.overview("scnet")["calls"] == []
+
+    # sk-tp- (SCNet Token Plan) is accepted on SCNet but rejected on non-SCNet providers.
+    tp = "sk-tp-" + secrets.token_hex(24)
+    settings.update_llm_gateway_config(provider="scnet", api_key="__CLEAR__")
+    monkeypatch.delenv("SCNET_API_KEY", raising=False)
+    monkeypatch.setenv("DEEPSEEK_API_KEY", tp)
+    monkeypatch.setenv("BAYLABOR_LLM_PROVIDER", "deepseek")
+    assert llm_router.resolve_llm_config() is None
+    monkeypatch.setenv("SCNET_API_KEY", tp)
+    monkeypatch.setenv("BAYLABOR_LLM_PROVIDER", "scnet")
+    resolved = llm_router.resolve_llm_config("fast")
+    assert resolved and resolved["provider"] == "scnet" and resolved["api_key"] == tp
+    settings.update_llm_gateway_config(provider="scnet", api_key=tp)
+    resolved_rt = llm_router.resolve_llm_config("fast")
+    assert resolved_rt and resolved_rt["provider"] == "scnet" and resolved_rt["api_key"] == tp
 
 
 def connect(client, key, executor=""):

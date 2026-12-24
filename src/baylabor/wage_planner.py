@@ -29,12 +29,13 @@ preparing a consultation, review for simple verification. On a short confirmatio
 requested task. When failed is present, choose a different allowed tool that still helps with
 requested, or review if none fits. Preserve prior_priority when it is set. Never send or file.
 Choose one evidence priority: bank if payment/arrival disputed, hours for time or overtime,
-deduction for withheld amounts, payroll for the agreed amount. Prior priority is a hint on short
-follow-ups only. Do not generate amounts, URLs, prose, legal conclusions, or extra fields."""
+deduction for withheld amounts, payroll for the agreed amount. Never leave evidence empty; if unsure,
+use payroll. Prior priority is a hint on short follow-ups only. Do not generate amounts, URLs, prose,
+legal conclusions, or extra fields."""
 
 
 async def _decide(agent, data, deadline, max_calls):
-    left = min(5.5, deadline - time.monotonic())
+    left = min(16.0, deadline - time.monotonic())
     if left < 0.5 or agent.calls >= max_calls:
         agent.unavailable = True
         agent.events.append({"tool": "planner", "by": "guard", "status": "budget"})
@@ -56,6 +57,12 @@ async def _decide(agent, data, deadline, max_calls):
         )
         if mode != "live":
             raise OSError()
+        if isinstance(obj, dict):
+            obj = dict(obj)
+            if obj.get("evidence") in ("", None):
+                obj["evidence"] = "payroll"
+            if obj.get("gap") == "":
+                obj["gap"] = None
         decision = Decision.model_validate(obj)
         if decision.tool not in allowed or decision.gap not in (missing or [None]):
             raise ValueError()
@@ -218,7 +225,7 @@ async def advise(agent, order, budget, max_calls):
         "requested": note.requested,
     }
     # The second call shares the same budget and receives no raw failed output.
-    deadline = min(agent.start + budget, time.monotonic() + 8)
+    deadline = min(agent.start + budget, time.monotonic() + 25)
     decision = await _decide(agent, data, deadline, max_calls)
     if not decision:
         order["planning_failed"] = True

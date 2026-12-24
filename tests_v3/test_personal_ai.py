@@ -216,8 +216,11 @@ def test_catalog_verification_and_inference(rig, provider, model):
         assert "json" in body["messages"][0]["content"].lower()
         if provider == "deepseek":
             assert body["thinking"] == {"type":"disabled"} and "enable_thinking" not in body
-        elif provider == "scnet" and model.startswith(("GLM-", "Kimi-")):
+        elif provider == "scnet" and model.startswith(("GLM-5.4", "GLM-5.3", "Kimi-K3")) and not model.startswith("Kimi-K3.1"):
+            assert body.get("reasoning_effort") == "low"
             assert not set(body).intersection({"enable_thinking", "thinking", "temperature"})
+        elif provider == "scnet" and model.startswith(("Kimi-K3.1", "GLM-5.2", "GLM-5.1")):
+            assert body["enable_thinking"] is False and "temperature" not in body and "thinking" not in body
         else:
             assert body["enable_thinking"] is False and "thinking" not in body
         if model.startswith("kimi-"):

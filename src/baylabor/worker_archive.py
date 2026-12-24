@@ -533,6 +533,11 @@ def delete_paycheck_month(dossier_id: str, wage_period: str) -> bool:
 
 def delete_dossier(dossier_id: str) -> bool:
     did = (dossier_id or "").strip()
+    try:
+        from . import grounded_advisor
+        grounded_advisor.evict_session(did)
+    except Exception:
+        pass
     with _LOCK:
         _DOSSIERS, _EPHEMERAL_SESSIONS = _stores()
         r1 = _DOSSIERS.pop(did, None) is not None
@@ -541,6 +546,11 @@ def delete_dossier(dossier_id: str) -> bool:
 
 
 def clear_all_dossiers() -> int:
+    try:
+        from . import grounded_advisor
+        grounded_advisor.clear_sessions()
+    except Exception:
+        pass
     with _LOCK:
         _DOSSIERS, _EPHEMERAL_SESSIONS = _stores()
         n = max(len(_DOSSIERS), len(_EPHEMERAL_SESSIONS))

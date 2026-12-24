@@ -118,8 +118,8 @@ async def inspect(p, result):
     role = llm_router.agent_role.set("interaction")
     try:
         data, mode = await asyncio.wait_for(
-            asyncio.to_thread(llm_router.call_chat_json, prompt, payload, "fast", 2.5),
-            3,
+            asyncio.to_thread(llm_router.call_chat_json, prompt, payload, "fast", 8),
+            9,
         )
         if (
             mode == "live"
